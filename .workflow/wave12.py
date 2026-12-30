@@ -99,7 +99,7 @@ Remove or annotate dead-code warnings so `cargo check` is warning-free for these
 async def run_task(t):
     prompt = f"""Read C:\\Users\\AvadaGroup\\.gemini\\config\\plugins\\pstack\\skills\\poteto-mode\\worker.md before anything else.
 
-You are working on the Aether Rust + WebAssembly computational physics studio in `d:\\tools\\random`.
+You are working on the Aether Rust + WebAssembly computational physics studio in `d:\\tools\\random\\aether`.
 
 Target file(s): `{t["file"]}` — edit/create ONLY these files. Other agents are editing different files concurrently in the same workspace, so do NOT touch other files and do NOT run `cargo build`/`cargo test`/`git`.
 

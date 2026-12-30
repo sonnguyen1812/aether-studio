@@ -2,7 +2,7 @@ phase("Wave 38 — Command palette UI (Ctrl+K), sample exams, visual reading gui
 
 COMMON = """Read C:\\Users\\AvadaGroup\\.gemini\\config\\plugins\\pstack\\skills\\poteto-mode\\worker.md before anything else.
 
-You are working on the Aether Rust + WebAssembly computational physics studio in `d:\\tools\\random`.
+You are working on the Aether Rust + WebAssembly computational physics studio in `d:\\tools\\random\\aether`.
 
 Target file(s): `{file}` — edit/create ONLY these files. Other agents are editing different files concurrently in the same workspace, so do NOT touch other files and do NOT run `cargo build`/`cargo test`/`git`/`node`.
 

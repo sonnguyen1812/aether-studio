@@ -1,6 +1,6 @@
 # Contributing to Aether
 
-Practical guide for contributing to **Aether**, a Rust + WebAssembly computational physics studio in `d:\tools\random`.
+Practical guide for contributing to **Aether**, a Rust + WebAssembly computational physics studio in `d:\tools\random\aether`.
 
 ## 1. Repository layout
 

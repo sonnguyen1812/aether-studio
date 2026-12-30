@@ -1,6 +1,6 @@
 # Đóng góp cho Aether
 
-Tài liệu đóng góp cho **Aether** — phòng thí nghiệm vật lý tính toán viết bằng Rust + WebAssembly — trong `d:\tools\random`.
+Tài liệu đóng góp cho **Aether** — phòng thí nghiệm vật lý tính toán viết bằng Rust + WebAssembly — trong `d:\tools\random\aether`.
 
 ## 1. Cấu trúc kho mã
 
