@@ -15,6 +15,7 @@ pub mod epidemic;
 pub mod erosion;
 pub mod falling_sand;
 pub mod fluid;
+pub mod fourier_optics;
 pub mod fractal;
 pub mod galton;
 pub mod gpe;
@@ -24,6 +25,8 @@ pub mod ising;
 pub mod kuramoto;
 pub mod lenia;
 pub mod lorenz;
+pub mod magnetic_pendulum;
+pub mod mhd;
 pub mod nbody;
 pub mod orbital3d;
 pub mod pendulum;
@@ -39,6 +42,7 @@ pub mod sandpile;
 pub mod seismic;
 pub mod soliton;
 pub mod sph;
+pub mod spin_wave;
 pub mod traffic;
 pub mod vortex;
 pub mod wave;
@@ -93,6 +97,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "percolation" => Some(Box::new(percolation::PercolationSim::new(width, height, seed))),
         "gpe" => Some(Box::new(gpe::GpeSim::new(width, height, seed))),
         "elastic_beam" => Some(Box::new(elastic_beam::ElasticBeamSim::new(width, height, seed))),
+        "magnetic_pendulum" => Some(Box::new(magnetic_pendulum::MagneticPendulumSim::new(width, height, seed))),
+        "spin_wave" => Some(Box::new(spin_wave::SpinWaveSim::new(width, height, seed))),
+        "mhd" => Some(Box::new(mhd::MhdSim::new(width, height, seed))),
+        "fourier_optics" => Some(Box::new(fourier_optics::FourierOpticsSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -144,5 +152,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &percolation::PercolationSim::META,
         &gpe::GpeSim::META,
         &elastic_beam::ElasticBeamSim::META,
+        &magnetic_pendulum::MagneticPendulumSim::META,
+        &spin_wave::SpinWaveSim::META,
+        &mhd::MhdSim::META,
+        &fourier_optics::FourierOpticsSim::META,
     ]
 }
