@@ -1958,3 +1958,425 @@ html[data-theme="paper"] [data-empty-state] {
     transform: none !important;
   }
 }
+
+/* Export State / Import State controls (dark & paper themes, mobile touch targets) */
+.state-actions,
+.export-state-actions,
+.import-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#export-state-btn,
+#import-state-btn,
+#state-export-btn,
+#state-import-btn,
+.export-state-btn,
+.import-state-btn,
+.state-export-btn,
+.state-import-btn,
+.btn-export-state,
+.btn-import-state,
+button[id*="export-state"],
+button[id*="import-state"],
+button[class*="export-state"],
+button[class*="import-state"],
+button[data-action="export-state"],
+button[data-action="import-state"],
+button[aria-label*="export state" i],
+button[title*="export state" i],
+button[aria-label*="import state" i],
+button[title*="import state" i] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+}
+
+#export-state-btn svg,
+#import-state-btn svg,
+#state-export-btn svg,
+#state-import-btn svg,
+.export-state-btn svg,
+.import-state-btn svg,
+.state-export-btn svg,
+.state-import-btn svg,
+.btn-export-state svg,
+.btn-import-state svg,
+button[id*="export-state"] svg,
+button[id*="import-state"] svg,
+button[class*="export-state"] svg,
+button[class*="import-state"] svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: block;
+}
+
+#export-state-btn,
+#state-export-btn,
+.export-state-btn,
+.state-export-btn,
+.btn-export-state,
+button[id*="export-state"],
+button[class*="export-state"],
+button[data-action="export-state"] {
+  border-color: var(--copper-dim);
+  color: var(--text);
+}
+
+#import-state-btn,
+#state-import-btn,
+.import-state-btn,
+.state-import-btn,
+.btn-import-state,
+button[id*="import-state"],
+button[class*="import-state"],
+button[data-action="import-state"] {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+#export-state-btn:hover:not(:disabled),
+#import-state-btn:hover:not(:disabled),
+#state-export-btn:hover:not(:disabled),
+#state-import-btn:hover:not(:disabled),
+.export-state-btn:hover:not(:disabled),
+.import-state-btn:hover:not(:disabled),
+.state-export-btn:hover:not(:disabled),
+.state-import-btn:hover:not(:disabled),
+.btn-export-state:hover:not(:disabled),
+.btn-import-state:hover:not(:disabled),
+button[id*="export-state"]:hover:not(:disabled),
+button[id*="import-state"]:hover:not(:disabled),
+button[class*="export-state"]:hover:not(:disabled),
+button[class*="import-state"]:hover:not(:disabled),
+button[data-action="export-state"]:hover:not(:disabled),
+button[data-action="import-state"]:hover:not(:disabled),
+button[aria-label*="export state" i]:hover:not(:disabled),
+button[title*="export state" i]:hover:not(:disabled),
+button[aria-label*="import state" i]:hover:not(:disabled),
+button[title*="import state" i]:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--copper-dim);
+  color: var(--text);
+}
+
+#export-state-btn:active:not(:disabled),
+#import-state-btn:active:not(:disabled),
+#state-export-btn:active:not(:disabled),
+#state-import-btn:active:not(:disabled),
+.export-state-btn:active:not(:disabled),
+.import-state-btn:active:not(:disabled),
+.state-export-btn:active:not(:disabled),
+.state-import-btn:active:not(:disabled),
+.btn-export-state:active:not(:disabled),
+.btn-import-state:active:not(:disabled),
+button[id*="export-state"]:active:not(:disabled),
+button[id*="import-state"]:active:not(:disabled),
+button[class*="export-state"]:active:not(:disabled),
+button[class*="import-state"]:active:not(:disabled),
+button[data-action="export-state"]:active:not(:disabled),
+button[data-action="import-state"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+#export-state-btn.active,
+#export-state-btn[aria-pressed="true"],
+#import-state-btn.active,
+#import-state-btn[aria-pressed="true"],
+.export-state-btn.active,
+.export-state-btn[aria-pressed="true"],
+.import-state-btn.active,
+.import-state-btn[aria-pressed="true"],
+.state-export-btn.active,
+.state-export-btn[aria-pressed="true"],
+.state-import-btn.active,
+.state-import-btn[aria-pressed="true"] {
+  background: var(--copper-wash);
+  border-color: var(--copper);
+  color: #fbead6;
+}
+
+#export-state-btn.copied,
+#import-state-btn.copied,
+.export-state-btn.copied,
+.import-state-btn.copied {
+  background: rgba(111, 179, 200, 0.12);
+  border-color: var(--cyanotype);
+  color: var(--cyanotype);
+}
+
+#export-state-btn.danger,
+#import-state-btn.danger,
+.export-state-btn.danger,
+.import-state-btn.danger {
+  border-color: rgba(207, 106, 90, 0.45);
+  color: #e6b0a7;
+}
+
+#export-state-btn.danger:hover:not(:disabled),
+#import-state-btn.danger:hover:not(:disabled),
+.export-state-btn.danger:hover:not(:disabled),
+.import-state-btn.danger:hover:not(:disabled) {
+  background: rgba(207, 106, 90, 0.14);
+  border-color: var(--terracotta);
+  color: #f6d5d0;
+}
+
+#export-state-btn:focus-visible,
+#import-state-btn:focus-visible,
+#state-export-btn:focus-visible,
+#state-import-btn:focus-visible,
+.export-state-btn:focus-visible,
+.import-state-btn:focus-visible,
+.state-export-btn:focus-visible,
+.state-import-btn:focus-visible,
+.btn-export-state:focus-visible,
+.btn-import-state:focus-visible,
+button[id*="export-state"]:focus-visible,
+button[id*="import-state"]:focus-visible,
+button[class*="export-state"]:focus-visible,
+button[class*="import-state"]:focus-visible,
+button[data-action="export-state"]:focus-visible,
+button[data-action="import-state"]:focus-visible,
+button[aria-label*="export state" i]:focus-visible,
+button[title*="export state" i]:focus-visible,
+button[aria-label*="import state" i]:focus-visible,
+button[title*="import state" i]:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
+
+/* Paper theme: Export State / Import State controls */
+:root[data-theme="paper"] #export-state-btn,
+:root[data-theme="paper"] #import-state-btn,
+:root[data-theme="paper"] #state-export-btn,
+:root[data-theme="paper"] #state-import-btn,
+:root[data-theme="paper"] .export-state-btn,
+:root[data-theme="paper"] .import-state-btn,
+:root[data-theme="paper"] .state-export-btn,
+:root[data-theme="paper"] .state-import-btn,
+:root[data-theme="paper"] .btn-export-state,
+:root[data-theme="paper"] .btn-import-state,
+html[data-theme="paper"] #export-state-btn,
+html[data-theme="paper"] #import-state-btn,
+html[data-theme="paper"] #state-export-btn,
+html[data-theme="paper"] #state-import-btn,
+html[data-theme="paper"] .export-state-btn,
+html[data-theme="paper"] .import-state-btn,
+html[data-theme="paper"] .state-export-btn,
+html[data-theme="paper"] .state-import-btn,
+html[data-theme="paper"] .btn-export-state,
+html[data-theme="paper"] .btn-import-state,
+html[data-theme="paper"] button[id*="export-state"],
+html[data-theme="paper"] button[id*="import-state"],
+html[data-theme="paper"] button[class*="export-state"],
+html[data-theme="paper"] button[class*="import-state"],
+html[data-theme="paper"] button[data-action="export-state"],
+html[data-theme="paper"] button[data-action="import-state"] {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+:root[data-theme="paper"] #export-state-btn,
+:root[data-theme="paper"] #state-export-btn,
+:root[data-theme="paper"] .export-state-btn,
+:root[data-theme="paper"] .state-export-btn,
+:root[data-theme="paper"] .btn-export-state,
+html[data-theme="paper"] #export-state-btn,
+html[data-theme="paper"] #state-export-btn,
+html[data-theme="paper"] .export-state-btn,
+html[data-theme="paper"] .state-export-btn,
+html[data-theme="paper"] .btn-export-state,
+html[data-theme="paper"] button[id*="export-state"],
+html[data-theme="paper"] button[class*="export-state"],
+html[data-theme="paper"] button[data-action="export-state"] {
+  background: var(--copper-wash);
+  border-color: var(--copper);
+  color: var(--copper-dim);
+}
+
+:root[data-theme="paper"] #import-state-btn,
+:root[data-theme="paper"] #state-import-btn,
+:root[data-theme="paper"] .import-state-btn,
+:root[data-theme="paper"] .state-import-btn,
+:root[data-theme="paper"] .btn-import-state,
+html[data-theme="paper"] #import-state-btn,
+html[data-theme="paper"] #state-import-btn,
+html[data-theme="paper"] .import-state-btn,
+html[data-theme="paper"] .state-import-btn,
+html[data-theme="paper"] .btn-import-state,
+html[data-theme="paper"] button[id*="import-state"],
+html[data-theme="paper"] button[class*="import-state"],
+html[data-theme="paper"] button[data-action="import-state"] {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+:root[data-theme="paper"] #export-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] #import-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] #state-export-btn:hover:not(:disabled),
+:root[data-theme="paper"] #state-import-btn:hover:not(:disabled),
+:root[data-theme="paper"] .export-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] .import-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] .state-export-btn:hover:not(:disabled),
+:root[data-theme="paper"] .state-import-btn:hover:not(:disabled),
+:root[data-theme="paper"] .btn-export-state:hover:not(:disabled),
+:root[data-theme="paper"] .btn-import-state:hover:not(:disabled),
+html[data-theme="paper"] #export-state-btn:hover:not(:disabled),
+html[data-theme="paper"] #import-state-btn:hover:not(:disabled),
+html[data-theme="paper"] #state-export-btn:hover:not(:disabled),
+html[data-theme="paper"] #state-import-btn:hover:not(:disabled),
+html[data-theme="paper"] .export-state-btn:hover:not(:disabled),
+html[data-theme="paper"] .import-state-btn:hover:not(:disabled),
+html[data-theme="paper"] .state-export-btn:hover:not(:disabled),
+html[data-theme="paper"] .state-import-btn:hover:not(:disabled),
+html[data-theme="paper"] .btn-export-state:hover:not(:disabled),
+html[data-theme="paper"] .btn-import-state:hover:not(:disabled),
+html[data-theme="paper"] button[id*="export-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[id*="import-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[class*="export-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[class*="import-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[data-action="export-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[data-action="import-state"]:hover:not(:disabled) {
+  background: rgba(154, 86, 28, 0.20);
+  border-color: var(--copper);
+  color: var(--copper-dim);
+}
+
+:root[data-theme="paper"] #import-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] #state-import-btn:hover:not(:disabled),
+:root[data-theme="paper"] .import-state-btn:hover:not(:disabled),
+:root[data-theme="paper"] .state-import-btn:hover:not(:disabled),
+:root[data-theme="paper"] .btn-import-state:hover:not(:disabled),
+html[data-theme="paper"] #import-state-btn:hover:not(:disabled),
+html[data-theme="paper"] #state-import-btn:hover:not(:disabled),
+html[data-theme="paper"] .import-state-btn:hover:not(:disabled),
+html[data-theme="paper"] .state-import-btn:hover:not(:disabled),
+html[data-theme="paper"] .btn-import-state:hover:not(:disabled),
+html[data-theme="paper"] button[id*="import-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[class*="import-state"]:hover:not(:disabled),
+html[data-theme="paper"] button[data-action="import-state"]:hover:not(:disabled) {
+  background: rgba(34, 108, 130, 0.10);
+  border-color: var(--cyanotype);
+  color: #1a5768;
+}
+
+html[data-theme="paper"] #export-state-btn.copied,
+html[data-theme="paper"] #import-state-btn.copied,
+html[data-theme="paper"] .export-state-btn.copied,
+html[data-theme="paper"] .import-state-btn.copied {
+  background: rgba(34, 108, 130, 0.10);
+  border-color: var(--cyanotype);
+  color: #1a5768;
+}
+
+html[data-theme="paper"] #export-state-btn.danger,
+html[data-theme="paper"] #import-state-btn.danger,
+html[data-theme="paper"] .export-state-btn.danger,
+html[data-theme="paper"] .import-state-btn.danger {
+  background: var(--surface-2);
+  border-color: rgba(168, 69, 51, 0.45);
+  color: var(--terracotta);
+}
+
+@media (max-width: 760px) {
+  .state-actions,
+  .export-state-actions,
+  .import-state-actions {
+    gap: 6px;
+    padding: 0;
+  }
+
+  #export-state-btn,
+  #import-state-btn,
+  #state-export-btn,
+  #state-import-btn,
+  .export-state-btn,
+  .import-state-btn,
+  .state-export-btn,
+  .state-import-btn,
+  .btn-export-state,
+  .btn-import-state,
+  button[id*="export-state"],
+  button[id*="import-state"],
+  button[class*="export-state"],
+  button[class*="import-state"],
+  button[data-action="export-state"],
+  button[data-action="import-state"],
+  button[aria-label*="export state" i],
+  button[title*="export state" i],
+  button[aria-label*="import state" i],
+  button[title*="import state" i] {
+    flex: 1 1 calc(50% - 3px);
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #export-state-btn,
+  #import-state-btn,
+  #state-export-btn,
+  #state-import-btn,
+  .export-state-btn,
+  .import-state-btn,
+  .state-export-btn,
+  .state-import-btn,
+  .btn-export-state,
+  .btn-import-state,
+  button[id*="export-state"],
+  button[id*="import-state"],
+  button[class*="export-state"],
+  button[class*="import-state"],
+  button[data-action="export-state"],
+  button[data-action="import-state"] {
+    transition: none !important;
+  }
+
+  #export-state-btn:active:not(:disabled),
+  #import-state-btn:active:not(:disabled),
+  #state-export-btn:active:not(:disabled),
+  #state-import-btn:active:not(:disabled),
+  .export-state-btn:active:not(:disabled),
+  .import-state-btn:active:not(:disabled),
+  .state-export-btn:active:not(:disabled),
+  .state-import-btn:active:not(:disabled),
+  .btn-export-state:active:not(:disabled),
+  .btn-import-state:active:not(:disabled),
+  button[id*="export-state"]:active:not(:disabled),
+  button[id*="import-state"]:active:not(:disabled),
+  button[class*="export-state"]:active:not(:disabled),
+  button[class*="import-state"]:active:not(:disabled),
+  button[data-action="export-state"]:active:not(:disabled),
+  button[data-action="import-state"]:active:not(:disabled) {
+    transform: none !important;
+  }
+}

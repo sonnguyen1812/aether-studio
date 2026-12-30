@@ -1106,3 +1106,164 @@ Notes on current build status:
 - **Physics / Math**: Lorentz transformation of light directions gives aberration `cos θ' = (cos θ - β)/(1 - β cos θ)` and solid-angle compression `dΩ' = dΩ / [γ²(1 - β cos θ)²]`. Combined with photon energy shift `D`, intensity is beamed as `D^4` (or `D^3` for specific intensity), concentrating radiation into a forward cone of width `~ 1/γ`.
 - **Follow-up Question**: At `β = 0.9` (`γ ≈ 2.29`), what fraction of solid angle lies inside the forward `1/γ` cone, and how does that relate to relativistic beaming in astrophysical jets?
 
+
+
+---
+
+## 47. Spiral Galaxy Density Waves (`spiral_galaxy`)
+
+### Experiment 77: Differential Rotation and Spiral Density-Wave Pattern Speed
+- **Simulation / Preset**: `spiral_galaxy` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Galactic rotation curve / central mass `M`, disk radius, pattern speed `Ω_p`, number of spiral arms `m`, Toomre stability parameter `Q`
+- **Procedure**:
+  1. Once implemented, initialize a differentially rotating stellar/gas disk with an imposed two-arm (`m = 2`) density-wave perturbation.
+  2. Measure angular velocity `Ω(r)` and epicyclic frequency `κ(r)` across radii; verify the wave pattern rotates rigidly at `Ω_p` while stars pass through the arms.
+  3. Sweep `Ω_p` across the corotation radius where `Ω(r) = Ω_p` and inspect inner/outer Lindblad resonances where `m(Ω(r) - Ω_p) = ±κ(r)`.
+  4. Vary disk self-gravity and observe whether a steady trailing spiral wave or transient clumps dominate.
+- **What to Measure / Observe**: Pattern speed `Ω_p`, orbital speed `v_c = r Ω(r)`, epicyclic frequency `κ(r)`, arm pitch angle, and surface-density contrast between arm and inter-arm regions.
+- **Physics / Math**: Lin-Shu density-wave theory treats spiral arms as self-sustaining gravitational waves rather than fixed material sheets. For a flat rotation curve `v_c = const`, `Ω = v_c / r` and `κ = √2 Ω`; stars on epicyclic orbits compress gas as they cross the wave, while the pattern phase speed stays rigid at `Ω_p`. Resonances occur at `Ω_p = Ω ± κ/m`, and Toomre stability `Q = κ σ / (π G Σ) > 1` suppresses local axisymmetric collapse.
+- **Follow-up Question**: At the corotation radius `Ω(r) = Ω_p`, what is the relative velocity between stars and the spiral arms, and why do spiral star-forming shocks typically sit slightly inside corotation?
+
+### Experiment 78: Toomre Q Stability, Swing Amplification, and Transient Spirals
+- **Simulation / Preset**: `spiral_galaxy` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Toomre `Q`, disk surface density `Σ`, velocity dispersion `σ`, shear rate `dΩ/d ln r`, seed perturbation
+- **Procedure**:
+  1. Start a shearing disk with a small localized density perturbation and moderate `Q`.
+  2. Watch differential shear wind the perturbation into leading and then trailing spiral filaments, with temporary amplification during shear reversal (swing amplification).
+  3. Lower `Q` below `1` and observe runaway fragmentation into bound clumps; raise `Q` to `3` and verify that density waves damp rapidly.
+  4. Change the shear rate (rotation-curve flatness) and compare growth rate and arm count.
+- **What to Measure / Observe**: Amplitude growth rate of density perturbation, `Q` value, number of transient arms, and formation of bound clumps vs smooth wave damping.
+- **Physics / Math**: Swing amplification arises because epicyclic motion and differential shear convert a leading wave into a trailing wave with larger amplitude, controlled by `X = κ² / (4 Ω²)` and `Q`. For `Q < Q_crit ≈ 1`, axisymmetric gravitational instability dominates and fragments the disk; for `Q ≳ 1`, non-axisymmetric swing amplification still boosts trailing spirals transiently without immediate local collapse.
+- **Follow-up Question**: Why does strong differential shear wind an initially radial perturbation into trailing spirals faster than a rigidly rotating disk, and how does `Q` shift the fragmentation threshold?
+
+### Experiment 79: Bar Formation, Lindblad Resonance, and Wave-Material Separation
+- **Simulation / Preset**: `spiral_galaxy` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Perturbation mode `m = 1` or `m = 2`, central bulge/disk mass ratio, pattern speed `Ω_p`, disk self-gravity
+- **Procedure**:
+  1. Seed a `m = 2` perturbation in the inner disk and track how it grows into a rotating central bar.
+  2. Overlay material trajectories (tagged stars) on the density field to contrast material orbiting through the pattern vs rigid pattern rotation.
+  3. Vary `Ω_p` and identify where inner and outer Lindblad resonances fall relative to the bar ends.
+  4. Add a central mass concentration and observe how it modifies bar rotation and resonance radii.
+- **What to Measure / Observe**: Bar pattern speed `Ω_p`, bar length, Lindblad resonance radii, streamlines, and orbit shapes (closed periodic orbits vs chaotic orbits).
+- **Physics / Math**: A rotating non-axisymmetric potential supports closed periodic stellar orbits elongated with the bar, preserving the bar shape even as stars circulate through it. Corotation and Lindblad resonances (`Ω_p = Ω ± κ/2`) channel angular momentum outward and define orbital families; a large central mass concentration can absorb inner bar orbits and weaken or suppress the bar.
+- **Follow-up Question**: Why can a bar persist indefinitely even though every individual star makes many full revolutions, and how do the resonance radii move when `Ω_p` increases?
+
+---
+
+## 48. Phyllotaxis Golden Angle (`phyllotaxis`)
+
+### Experiment 80: Divergence Angle and Fibonacci Parastichy Families
+- **Simulation / Preset**: `phyllotaxis` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Divergence angle `δ` (golden angle ≈ `137.50776°`), number of organs/florets `N`, radial scaling `r_n ∝ √n`
+- **Procedure**:
+  1. Once implemented, generate a spiral of primordia using the golden angle `δ = 180° (3 - √5) ≈ 137.508°` and observe the central packing pattern.
+  2. Count clockwise and counter-clockwise parastichies near the rim; verify adjacent counts form consecutive Fibonacci numbers (`5, 8, 13, 21`).
+  3. Perturb `δ` away from `137.508°` by `±0.5°`, `±2°`, and `±5°` and observe splitting into new families or distinct radial spokes.
+  4. Vary total organ count `N` and measure how visible parastichy indices increase with `N`.
+- **What to Measure / Observe**: Parastichy pair `(m, n)`, gap uniformity, minimum neighbor distance, and radial density.
+- **Physics / Math**: In Vogel's model `θ_n = n δ`, `r_n = c √n`, the golden angle `δ_g = 2π(1 - 1/φ)` is the most irrational rotation number (worst rational approximation by continued fractions), so successive points avoid aligning on spokes and achieve uniform area packing. Visible parastichies correspond to nearby rational approximants to `δ/(2π)`, which are consecutive Fibonacci ratios.
+- **Follow-up Question**: Why does the golden angle minimize clumping compared with rational angles such as `120°` or `144°`, and how does the best rational approximant change as `δ` deviates from `δ_g`?
+
+### Experiment 81: Rational Plateaus, Parastichy Shifts, and Organ Packing
+- **Simulation / Preset**: `phyllotaxis` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Divergence angle `δ` swept across rational values (`1/2, 1/3, 2/5, 3/8`), radial growth exponent, primordial inhibition radius
+- **Procedure**:
+  1. Sweep `δ` across a narrow window around the golden angle and record the dominant parastichy pair `(m, n)`.
+  2. Locate narrow plateaus where parastichy order remains constant and sharp transition points where the dominant spiral shifts by adding two Fibonacci indices.
+  3. Compare `δ = 120°` (3-fold whorls), `δ = 144°` (5-fold), and `δ = 137.508°`.
+  4. Change radial growth (linear vs square-root) and observe compactness and boundary shape.
+- **What to Measure / Observe**: Dominant parastichy pair, transition angles, nearest-neighbor angular gaps, and deviation from uniform disk packing.
+- **Physics / Math**: Continued-fraction expansions of `α = δ / (2π)` determine parastichy families: whenever `α` crosses a rational `p/q`, the `q`-fold spoke becomes dominant, producing whorled rings instead of spirals. Near the golden angle, the continued fraction is all `1`s (`[0; 1, 1, 1, ...]`), yielding the highest shift order and smoothest packing; changing the radial growth law alters the ratio of radial to angular spacing (plastochron ratio).
+- **Follow-up Question**: At `δ = 144°` (`2/5` turn), why do organs organize into five radial rays rather than interleaved spirals, and how does the plastochron ratio control arm slope?
+
+### Experiment 82: Primordial Inhibition and Spiral-to-Whorl Transitions
+- **Simulation / Preset**: `phyllotaxis` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Inhibitory field radius/strength, growth rate, insertion interval, apical ring radius, bifurcation parameter
+- **Procedure**:
+  1. Run an iterative phyllotaxis model where each new primordium appears at the location of weakest inhibition around the meristem ring.
+  2. Observe the spontaneous selection of the golden-angle spiral without prescribing `δ` externally.
+  3. Increase the inhibition radius or change the apical ring radius and watch transitions between spiral (`137.5°`) and decussate/whorled (`90°` / `180°`) patterns.
+  4. Inspect how early primordia perturbations shift the final phyllotactic mode.
+- **What to Measure / Observe**: Self-organized divergence angle `δ`, parastichy pair, bifurcation transitions, and sensitivity to early geometry.
+- **Physics / Math**: Hofmeister-Douady auxin-depletion models place each new primordium at the minimum of an inhibitory potential on the generative circle, making the golden angle an attractor of the dynamical system. Changing the relative radii of the inhibitory field and meristem apex moves the system across bifurcations (spiral → whorled), showing that phyllotaxis arises from self-organized geometry rather than an encoded global angle.
+- **Follow-up Question**: When the inhibitory radius is increased past the transition point, does the pattern jump to `180°` (distichous/decussate) or `120°` (tricussate), and why are rational whorls robust once selected?
+
+---
+
+## 49. 2D Phonon Lattice (`phonon_lattice`)
+
+### Experiment 83: Acoustic Dispersion Relation and Group Velocity
+- **Simulation / Preset**: `phonon_lattice` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Spring stiffness `K`, atomic mass `m`, lattice spacing `a`, wavevector `k`, damping `γ`
+- **Procedure**:
+  1. Once implemented, initialize a 2D square lattice of masses with a single plane-wave phonon mode of wavevector `k` and small amplitude.
+  2. Measure oscillation frequency `ω(k)` for values of `k` from `0` to the Brillouin-zone edge `π/a`.
+  3. Compare longitudinal and transverse branch frequencies and verify the long-wavelength acoustic limit `ω ≈ c_s |k|`.
+  4. Compute group velocity `v_g = dω/dk` from neighboring `k` modes and inspect whether energy stays localized to the wave packet with `γ = 0`.
+- **What to Measure / Observe**: Mode frequency `ω(k)`, sound speed `c_s`, group velocity `v_g`, polarization direction of atomic displacements, and energy conservation with `γ = 0`.
+- **Physics / Math**: In a 2D monatomic lattice with nearest-neighbor springs `K`, linearized equations `m ü = K Δ² u` yield acoustic dispersion `ω(k) = 2 sqrt(K/m) |sin(k a / 2)|` along each axis. Long wavelengths (`ka ≪ 1`) give the isotropic Debye continuum `ω ≈ c_s k` with `c_s = a sqrt(K/m)`; near the Brillouin edge `k = π/a`, dispersion flattens (`dω/dk → 0`) because adjacent atoms move out of phase.
+- **Follow-up Question**: How does doubling spring stiffness `K` change sound speed `c_s` versus doubling mass `m`, and why does `ω(k)` flatten at the Brillouin zone boundary?
+
+### Experiment 84: Wave Packet Spreading, Superposition, and Interference
+- **Simulation / Preset**: `phonon_lattice` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Initial wave-packet width `σ₀`, central wavevector `k₀`, stiffness `K`, mass `m`, pointer impulse
+- **Procedure**:
+  1. Launch a localized Gaussian displacement packet and track its centroid and width over time.
+  2. Measure spreading rate as a function of `σ₀` and `k₀`; compare against dispersive spreading from `ω(k)` curvature `d²ω/dk²`.
+  3. Launch two packets toward each other and verify linear superposition during collision.
+  4. Click on the lattice to inject a point impulse and observe circular wavefronts expanding at the acoustic velocity.
+- **What to Measure / Observe**: Packet centroid, envelope width `σ(t)`, group speed, wavefront radius vs time, and energy conservation.
+- **Physics / Math**: A wave packet is a Fourier superposition of normal modes evolving as `exp(i(k·x - ω(k)t))`. Because `ω(k)` is nonlinear, curvature `ω''(k)` causes dispersive spreading (`σ²(t) ≈ σ₀² + (v_g' t)²`), while linearity guarantees that colliding phonons pass through one another without scattering. A point impulse excites all modes coherently, forming an expanding ring of radius `r ≈ c_s t` in the continuum limit.
+- **Follow-up Question**: Why does a shorter packet (smaller `σ₀`) spread proportionally faster, and how does `ω(k)` curvature near `k = π/(2a)` compare with near `k = 0`?
+
+### Experiment 85: Thermal Equilibration, Defects, and Diatomic Band Gap
+- **Simulation / Preset**: `phonon_lattice` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Initial temperature / velocity RMS, damping `γ`, defect mass or missing bonds, two-sublattice mass ratio `m₁ / m₂`
+- **Procedure**:
+  1. Prepare random initial velocities (or a hot zone) with `γ = 0` and observe kinetic and potential energy redistribution across modes.
+  2. Introduce a heavy or missing-atom defect and observe scattering/reflection of a passing phonon packet.
+  3. Switch to a diatomic lattice (`m₁ ≠ m₂`) and observe splitting into an acoustic branch and a high-frequency optical branch.
+  4. Sweep frequency across the forbidden band gap and verify that modes in the gap do not propagate.
+- **What to Measure / Observe**: Energy partition between kinetic and potential, equipartition per mode, packet transmission/reflection at a defect, and acoustic/optical dispersion branches with band gap.
+- **Physics / Math**: Linear lattice vibrations decouple into normal modes; in the harmonic limit each mode conserves its own energy, while nonlinear springs or thermal equilibration distribute energy across modes (`k_B T/2` per quadratic degree of freedom). A mass defect breaks translational symmetry, creating localized vibrational modes plus scattering. A diatomic chain with masses `m₁, m₂` has acoustic `ω_∝` and optical `ω_+` branches separated by a band gap `ω_opt(0) - ω_ac(π/a)` where no propagating wave exists.
+- **Follow-up Question**: Why does a localized impurity in a 1D/2D lattice scatter short-wavelength phonons more strongly than long-wavelength phonons, and how wide is the band gap when `m₁ ≫ m₂`?
+
+---
+
+## 50. Relativistic Orbit Precession (`precession`)
+
+### Experiment 86: Perihelion Advance and Weak-Field Scaling
+- **Simulation / Preset**: `precession` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Central mass `M` (or `GM/c²`), semi-major axis `a`, eccentricity `e`, speed of light `c`, initial orbital velocity
+- **Procedure**:
+  1. Once implemented, initialize an eccentric orbit (`e ≈ 0.2`) in a 1PN post-Newtonian (or Schwarzschild) potential and track successive perihelion angles.
+  2. Measure the perihelion advance `Δφ` per orbit and compare with the weak-field formula `6π G M / (c² a (1 - e²))`.
+  3. Keep `a` fixed and sweep eccentricity `e` from `0` to `0.8`; then vary semi-major axis `a` across an order of magnitude.
+  4. Reduce `1/c²` toward zero (Newtonian limit) and verify that `Δφ` vanishes.
+- **What to Measure / Observe**: Perihelion angle per orbit `Δφ`, orbital period `T`, semi-major axis `a`, eccentricity `e`, and specific orbital energy vs angular momentum.
+- **Physics / Math**: The 1PN Schwarzschild equation of motion adds an attractive `-3 G M L² / (c² r³)` term to the effective potential, yielding `a_r = -GM/r²` plus relativistic corrections. Integrating the apsidal precession over one radial period gives `Δφ = 6π G M / (c² a (1 - e²))` radians per orbit, explaining Mercury's `43 arcsec/century` anomaly. Precession increases for tighter orbits (`a⁻¹`) and higher eccentricity (`(1 - e²)⁻¹`).
+- **Follow-up Question**: How much larger is `Δφ` at `e = 0.8` than for a circular orbit at the same `a`, and why does Mercury's precession require only a tiny post-Newtonian correction?
+
+### Experiment 87: Inverse-R³ Perturbation vs Newtonian Retrograde Precession
+- **Simulation / Preset**: `precession` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Relativistic correction strength `α` in `V_eff`, angular momentum `L`, perturbation sign, integration step `dt`
+- **Procedure**:
+  1. Compare an orbit with the exact Newtonian potential (`α = 0`) against the 1PN correction (`α = +1`, attractive `-α/r³`).
+  2. Add an independent `-1/r³` or quadrupole perturbation of varying strength and sign (`α` positive vs negative) and observe prograde vs retrograde precession.
+  3. Track apsidal angle over many orbits using an RK4 or symplectic integrator at two `dt` values to verify numerical convergence.
+  4. Compare a nearly circular orbit against a highly eccentric one at the same perihelion distance.
+- **What to Measure / Observe**: Per-orbit apsidal rotation sign and magnitude, conservation of energy and angular momentum, and numerical drift at coarse `dt`.
+- **Physics / Math**: By perturbation theory around Keplerian motion, an added `-α/r³` term in the effective potential shifts the radial oscillation frequency relative to the azimuthal frequency and causes prograde precession for `α > 0`. A negative `α` (repulsive `r⁻³` or strong external quadrupole) reverses the shift and produces retrograde precession. Coarse `dt` in non-symplectic RK4 introduces secular energy drift that can masquerade as spurious precession.
+- **Follow-up Question**: Why does the sign of the `1/r³` term determine whether the perihelion advances or regresses, and how can you distinguish numerical drift from physical precession?
+
+### Experiment 88: Strong-Field Zoom-Whirl and ISCO Plunge
+- **Simulation / Preset**: `precession` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Periastron distance `r_p` relative to Schwarzschild radius `r_s = 2GM/c²`, angular momentum `L`, energy `E`, `dt`
+- **Procedure**:
+  1. Gradually reduce the initial periastron distance `r_p` toward `3 r_s` (ISCO region) while keeping the orbit bound.
+  2. Observe the transition from weak-field ellipses to strong-field zoom-whirl orbits: rapid azimuthal winding near periastron followed by a long excursion to apastron.
+  3. Push `r_p` below the critical unstable circular orbit and watch the orbit plunge into the center.
+  4. Record the number of whirl rotations per orbit as `r_p` approaches the separatrix; compare with strong-field post-Newtonian expansion.
+- **What to Measure / Observe**: Whirl count `Δφ / 2π` per radial cycle, stability of the orbit, energy `E` and `L`, and plunge time.
+- **Physics / Math**: In the Schwarzschild effective potential `V_eff(r) = -GM/r + L²/(2r²) - G M L²/(c² r³)`, the extra attractive term deepens the well and pushes the innermost stable circular orbit (ISCO) out to `r_ISCO = 6 GM/c² = 3 r_s`. As `r_p` approaches the unstable circular orbit, `dφ/dr` diverges at periastron, producing arbitrarily many whirls before radial escape or plunge.
+- **Follow-up Question**: What happens to the whirl count and orbital period as `r_p` approaches the unstable circular orbit, and why does the weak-field formula `6π GM / (c² a(1 - e²))` underpredict precession in the strong-field regime?

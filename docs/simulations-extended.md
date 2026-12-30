@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (65 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), and the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (69 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), and the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -3377,3 +3377,293 @@ Time dilation, length contraction, and relativistic beaming:
 - Switch to **Transverse Doppler** at `theta = pi / 2`: confirm `f_obs = f_0 / gamma` (pure time dilation, no classical Doppler term).
 - Compare **Twin Paradox** clocks: check that the traveler ages by `Delta tau = Delta t / gamma` while the stay-at-home twin ages `Delta t`.
 - In **Relativistic Headlight**, raise `beta` and watch the forward beaming cone narrow and intensity rise as `D^4`.
+
+---
+
+## 50. Spiral Galaxy Density Waves (`spiral_galaxy`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (galactic disk particles, bulge core, orbital trails, optional spiral density-wave potential contours)
+
+### Governing Equations
+
+```text
+Softened 2D galactic disk + rotating spiral density-wave potential:
+  a_i = -grad Phi_disk(r_i) - grad Phi_spiral(r_i, theta, t)
+  Phi_spiral(r, theta, t) = A_arm * cos(m theta - m Omega_p t + f(r))
+  Logarithmic spiral pitch: f(r) = (m / tan(i)) ln(r / r_0)
+
+Rotation curve and corotation:
+  v_c(r) = sqrt(r dPhi_0 / dr) ≈ sqrt(G M_enc(r) / r)
+  Corotation radius r_CR where Omega(r_CR) = v_c(r_CR) / r_CR = Omega_p
+  Lin-Shu dispersion relation: (omega - m Omega)^2 = kappa^2 - 2 pi G Sigma |k| F(k, sigma)
+```
+
+### Numerical Method
+
+- **Evolution**: Softened 2D self-gravitating N-body / test-particle disk evolved with leapfrog or RK4 under a central bulge, disk self-gravity, and an optional rotating logarithmic spiral perturbation.
+- **Disk initialization**: Exponential or power-law radial disk initialized near circular speed `v_c(r)` with seeded velocity dispersion; spiral arms form either by self-gravitating swing amplification or driven by the `m`-armed density-wave potential.
+- **Diagnostics**: Spiral pattern speed `Omega_p`, corotation radius, arm-to-interarm density contrast, virial ratio `2K/|U|`, and total angular momentum.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`grand_design`, `barred_spiral`, `flocculent`, `two_arm`, `disk_shock`) |
+| `arm_count` | Spiral Arms m | Number of spiral arms in the density-wave potential |
+| `pitch_angle` | Pitch Angle | Spiral arm winding / pitch angle controlling openness |
+| `pattern_speed` | Pattern Speed Ω_p | Angular rotation rate of the spiral density-wave pattern |
+| `arm_strength` | Arm Strength | Amplitude of the spiral perturbation potential |
+| `disk_mass` | Disk Mass | Strength of disk self-gravity |
+| `core_mass` | Bulge Mass | Central mass controlling the inner rotation curve |
+| `dt` | Time Step | Integrator time step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `show_trails` | Show Orbits | Toggles orbital trails |
+| `seed` | Seed | Seed for initial particle disk distribution |
+| `reset` | Reset | Rebuilds the galaxy disk |
+
+### Presets
+
+- **Grand Design** (`grand_design`): Symmetric `m = 2` spiral with moderate pitch angle and strong arm potential showing density-wave crests and corotation.
+- **Barred Spiral** (`barred_spiral`): Inner `m = 2` bar driving trailing outer spiral arms.
+- **Flocculent Spiral** (`flocculent`): Weak global potential with multi-arm patchy self-gravitating disk segments.
+- **Two-Arm Spiral** (`two_arm`): Clean `m = 2` logarithmic spiral density wave with distinct inter-arm gaps.
+- **Disk Shock** (`disk_shock`): Strong spiral perturbation where particles cross arm shocks and lose circularity.
+
+### Metrics
+
+- **Particles**: Active disk particle count.
+- **Pattern Speed**: Active spiral pattern speed `Omega_p`.
+- **Corotation Radius**: Radius where orbital angular speed equals `Omega_p`.
+- **Arm Contrast**: Relative density contrast between spiral arm crests and inter-arm troughs.
+- **Virial Ratio**: `2K / |U|` approaching `1` for a virialized disk.
+- **Steps**: Integration steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a localized density perturbation / cluster or drags a point mass through the disk.
+- **Mouse wheel**: Adjusts view zoom.
+
+### Experiments
+
+- Compare **Two-Arm Spiral** at low vs high `arm_strength`: verify that particles cross the spiral arms rather than remaining locked to a material arm (density-wave behavior).
+- Vary `pitch_angle` and observe how open vs tightly wound arms change radial migration and arm shocks.
+- Toggle `disk_mass` in **Flocculent Spiral** to watch self-gravity amplify local clumps.
+- Track `Virial Ratio` in a self-gravitating disk to check relaxation toward `2K/|U| ≈ 1`.
+
+---
+
+## 51. Phyllotaxis Golden Angle (`phyllotaxis`)
+
+- **Category**: Patterns
+- **Render mode**: DrawList (spiral floret/seed head, golden-angle divergence rays, optional Fibonacci parastichy spiral overlays)
+
+### Governing Equations
+
+```text
+Vogel spiral phyllotaxis model:
+  theta_n = n * alpha,   r_n = c * sqrt(n)   (n = 0, 1, 2, ...)
+  x_n = r_n cos(theta_n),   y_n = r_n sin(theta_n)
+
+Golden angle and Fibonacci convergence:
+  alpha_gold = pi (3 - sqrt(5)) = 2 pi (1 - 1/phi) ≈ 137.507764 deg
+  phi = (1 + sqrt(5)) / 2 ≈ 1.61803399
+  Rational / Fibonacci approximations: alpha ≈ 2 pi F_k / F_{k+2} -> parastichy counts (F_k, F_{k+2})
+  Area-preserving radial packing: r_n ~ sqrt(n)
+```
+
+### Numerical Method
+
+- **Generation**: Deterministic placement of `count` primordia using the Vogel disk-packing formula; optional progressive growth animates primordia outward with time.
+- **Geometry & coloring**: Floret size scales with radius/age; optional overlays draw divergence rays and nearest-neighbor Fibonacci parastichy curves.
+- **Diagnostics**: Active divergence angle, deviation from golden angle, dominant parastichy pair `(m, n)`, and mean packing spacing ratio.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`golden_sunflower`, `pinecone_52_34`, `spiral_lily`, `phyllotaxis_120`, `mutant_angle`) |
+| `count` | Florets | Total number of primordia generated |
+| `divergence_angle` | Divergence Angle α | Angular increment between successive primordia in degrees |
+| `growth_rate` | Growth / Spacing | Radial scale `c` and floret growth speed |
+| `floret_size` | Floret Size | Base radius of each primordium marker |
+| `radial_power` | Radial Exponent | Radius scaling exponent (`0.5` for area-preserving Vogel packing) |
+| `twist` | Handedness | Mirror twist / spiral handedness bias |
+| `show_parastichies` | Show Parastichies | Overlays connecting Fibonacci spiral families |
+| `show_rays` | Show Divergence Rays | Displays successive angular steps from the origin |
+| `time_scale` | Growth Speed | Rate of progressive primordium growth |
+| `reset` | Reset | Rebuilds the phyllotaxis pattern |
+
+### Presets
+
+- **Golden Sunflower** (`golden_sunflower`): Golden angle `137.5078°` with `r ~ sqrt(n)`, producing classic Fibonacci `(34, 55)` parastichies.
+- **Pinecone (52/34)** (`pinecone_52_34`): Larger floret count resolving high-order Fibonacci parastichies.
+- **Spiral Lily** (`spiral_lily`): Fewer, larger florets with open radial spiral structure.
+- **Phyllotaxis 120°** (`phyllotaxis_120`): Rational `120°` (`1/3`) divergence producing three straight radial spokes.
+- **Mutant Angle** (`mutant_angle`): Slightly detuned angle showing parastichy reconnection and gaps.
+
+### Metrics
+
+- **Florets**: Number of generated primordia.
+- **Divergence Angle**: Active angle `alpha` in degrees and offset from the golden angle.
+- **Parastichy Pair**: Dominant Fibonacci spiral counts `(m, n)`.
+- **Packing Density**: Disk area coverage / mean nearest-neighbor spacing ratio.
+- **Steps**: Animation steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Perturbs the divergence angle or shifts the origin to inspect spiral reconnection.
+- **Mouse wheel**: Adjusts floret count or zoom.
+
+### Experiments
+
+- Compare **Golden Sunflower** (`137.5078°`) with **Phyllotaxis 120°**: why does the rational angle produce radial spokes and large empty sectors?
+- Detune `divergence_angle` slightly from `137.5078°` and watch parastichy families transition before breaking into disorder.
+- Vary `radial_power` from `0.5` to `0.7` or `1.0` and observe loss of uniform area packing.
+- Toggle **Show Parastichies** and verify that clockwise and counterclockwise spiral counts are consecutive Fibonacci numbers.
+
+---
+
+## 52. 2D Phonon Lattice (`phonon_lattice`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (2D lattice atoms, bond/neighbor lines, displacement vectors, energy/velocity color mapping)
+
+### Governing Equations
+
+```text
+2D coupled mass-spring lattice (square / triangular / honeycomb / diatomic):
+  m_i d²u_i/dt² = -sum_{j in N(i)} k_ij (u_i - u_j) + F_ext(i)
+  Potential energy: V = 0.5 * sum_{<i,j>} k_ij |u_i - u_j|^2
+  Kinetic energy:   T = 0.5 * sum_i m_i |v_i|^2
+
+Acoustic dispersion (square lattice, spacing a):
+  omega(k) = 2 sqrt(k / m) * sqrt( sin²(k_x a / 2) + sin²(k_y a / 2) )
+  Group velocity: v_g = d omega / dk;  sound speed c_s = a sqrt(k / m)
+  Thermal equipartition: <u²> ~ k_B T / k,  C_v ~ dU/dT
+```
+
+### Numerical Method
+
+- **Integrator**: Symplectic Velocity Verlet (or leapfrog) on 2D displacements `u_i` and velocities `v_i` with CFL-safe timestep `dt`.
+- **Lattice & boundaries**: Periodic or fixed/free boundaries; harmonic nearest-neighbor springs with optional anharmonic quartic term; optional diatomic basis for optical/acoustic branches.
+- **Excitation & thermalization**: Coherent Gaussian wave packets, plane waves, localized impulses (Green's function ripples), or Langevin/velocity-rescaled thermal bath at temperature `T`.
+- **Diagnostics**: Kinetic/potential energy, temperature, RMS displacement, maximum cutoff frequency, and mode energy.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`wavepacket`, `plane_wave`, `thermal`, `local_impulse`, `diatomic`) |
+| `lattice_type` | Lattice | Lattice geometry/basis (`square`, `triangular`, `honeycomb`, `diatomic`) |
+| `grid_size` | Grid Size | Lattice sites per side |
+| `spring_k` | Spring Constant k | Nearest-neighbor harmonic spring stiffness |
+| `mass` | Atom Mass m | Atomic mass controlling phonon frequencies `omega ~ sqrt(k/m)` |
+| `temperature` | Temperature T | Thermal bath temperature for Langevin excitation |
+| `damping` | Damping γ | Velocity damping coefficient |
+| `wave_amp` | Excitation Amp | Initial displacement / impulse amplitude |
+| `dt` | Time Step | Velocity Verlet time increment |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | Color mapping (`displacement`, `energy`, `velocity`, `phase`) |
+| `seed` | Seed | Seed for thermal initial conditions |
+| `reset` | Reset | Rebuilds the lattice and initial state |
+
+### Presets
+
+- **Wave Packet** (`wavepacket`): Coherent Gaussian displacement packet dispersing according to `omega(k)` and group velocity `v_g = d omega / dk`.
+- **Plane Wave** (`plane_wave`): Single acoustic mode showing wavelength, phase speed, and zone-edge Bragg reflection.
+- **Thermal Lattice** (`thermal`): Langevin thermostat at finite `T` demonstrating equipartition and thermal displacement fluctuations.
+- **Local Impulse** (`local_impulse`): Single-site kick launching circular acoustic wavefronts at sound speed `c_s`.
+- **Diatomic Optical Mode** (`diatomic`): Two-sublattice basis showing counter-propagating optical branch and phononic band gap.
+
+### Metrics
+
+- **Kinetic Energy**: Total `0.5 sum m |v|^2`.
+- **Potential Energy**: Total `0.5 sum k |u_i - u_j|^2`.
+- **Temperature**: Mean kinetic temperature `K / N` in simulation units.
+- **Mean Displacement**: RMS atomic displacement `sqrt(<|u|²>)`.
+- **Max Frequency**: Cutoff acoustic frequency `omega_max = 2 sqrt(2 k / m)`.
+- **Steps**: Velocity Verlet steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Kicks or displaces atoms near the cursor, launching localized phonon wave packets.
+- **Mouse wheel**: Adjusts temperature or wave amplitude.
+
+### Experiments
+
+- Launch **Wave Packet** and observe dispersion: near the Brillouin zone edge, group velocity `v_g` drops toward zero while short wavelengths spread differently from long waves.
+- Compare **Plane Wave** at small `k` (`omega ~ k`, continuum sound) with `k = pi / a` (zone boundary, `v_g = 0`).
+- Run **Thermal Lattice** at two temperatures and check that `Mean Displacement` scales as `sqrt(T)`.
+- In **Local Impulse**, watch circular acoustic wavefronts expand outward at sound speed `c_s = a sqrt(k / m)`.
+
+---
+
+## 53. Relativistic Orbit Precession (`precession`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (central mass, precessing elliptical orbit with fading trail, periapsis markers, energy/angular-momentum readouts)
+
+### Governing Equations
+
+```text
+General-relativistic Schwarzschild geodesic in polar coordinates (c = 1):
+  d²u/dphi² + u = G M / h² + 3 G M u² / c²,   u = 1 / r
+  Effective potential: V_eff(r) = -G M / r + L² / (2 r²) - G M L² / (c² r³)
+  Post-Newtonian 1/r³ central acceleration: a = -G M r_hat / r² - 3 G M h² r_hat / (c² r⁴)
+
+Weak-field perihelion advance per revolution:
+  Delta_phi = 6 pi G M / (a (1 - e²) c²)   (radians per orbit)
+  Mercury: Delta_phi ≈ 43 arcsec / century; strong-field advance grows nonlinearly near r_ISCO = 6 GM/c²
+```
+
+### Numerical Method
+
+- **Integrator**: RK4 (or symplectic/adaptive stepping) on the relativistic central-force equations / Schwarzschild effective Hamiltonian, conserving energy and angular momentum while tracking periapsis crossings.
+- **Precession measurement**: Accumulates azimuth `phi` between successive perihelion passages and reports `Delta_omega = phi_{n+1} - phi_n - 2 pi` per orbit.
+- **Newtonian limit**: Setting the relativistic `1/c²` term to `0` recovers closed Kepler ellipses; increasing relativistic strength produces prograde rosette precession, ISCO shift, and inward plunge.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`mercury`, `strong_field`, `eccentric_comet`, `newtonian_limit`, `isco_plunge`) |
+| `gm` | Central Mass GM | Gravitational parameter of the central body |
+| `relativity` | Relativistic Strength (1/c²) | Post-Newtonian / Schwarzschild correction strength (`0` = Newtonian) |
+| `semi_major` | Semi-Major Axis a | Initial orbital semi-major axis / periapsis scale |
+| `eccentricity` | Eccentricity e | Orbital eccentricity |
+| `dt` | Time Step | RK4 time increment |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `trail_length` | Trail Length | Number of stored orbit trail points |
+| `show_periapsis` | Periapsis Markers | Marks successive perihelion points to show rosette advance |
+| `reset` | Reset | Reinitializes the orbit |
+
+### Presets
+
+- **Mercury (43″/century)** (`mercury`): Weak-field, low-eccentricity orbit reproducing `6 pi G M / (a (1 - e²) c²)` advance per revolution.
+- **Strong Field** (`strong_field`): Compact orbit near several `Rs` where relativistic perihelion precession forms a clear rosette.
+- **Eccentric Comet** (`eccentric_comet`): High-eccentricity orbit with strong precession concentrated near periapsis.
+- **Newtonian Limit** (`newtonian_limit`): Relativistic term disabled; orbit closes exactly as a fixed Kepler ellipse.
+- **ISCO Plunge** (`isco_plunge`): Orbit near innermost stable circular orbit (`r_ISCO = 6 GM / c²`); perturbation triggers inward spiral plunge.
+
+### Metrics
+
+- **Periapsis Advance**: Precession angle `Delta_omega` per orbit in radians and arcseconds (primary diagnostic).
+- **Eccentricity**: Live orbital eccentricity from apoapsis/periapsis ratio.
+- **Periapsis Distance**: Closest approach `r_p` in units of `Rs`.
+- **Orbital Period**: Radial period between successive perihelion passages.
+- **Specific Energy**: Conserved relativistic orbital energy `E` (drift monitors numerical accuracy).
+- **Angular Momentum**: Conserved specific angular momentum `L`.
+- **Steps**: Integration steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adjusts initial orbital conditions / eccentricity or drags the central mass.
+- **Mouse wheel**: Adjusts view zoom or `time_scale`.
+
+### Experiments
+
+- Start in **Newtonian Limit** (`relativity = 0`) and verify the orbit closes with zero precession; raise `relativity` and observe prograde rosette rotation.
+- Measure `Periapsis Advance` in **Mercury** and compare against `6 pi G M / (a (1 - e²) c²)`.
+- Compare **Eccentric Comet** with a circular orbit of equal semi-major axis: eccentricity amplifies precession as `1 / (1 - e²)`.
+- Approach **ISCO Plunge** (`r_p -> 6 GM / c²`) and observe orbital frequency decline and spiral plunge into the central mass.

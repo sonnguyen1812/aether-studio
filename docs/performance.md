@@ -1,6 +1,8 @@
 # Aether Performance Architecture
 
-This document describes how Aether keeps **49 registered simulations** (46 active implementations plus 3 metadata stubs: `fourier_optics`, `magnetic_pendulum`, `mhd`) interactive across native Rust and WebAssembly, how individual simulations bound their internal work, and how to profile and validate performance with `aether-cli`. Benchmark methodology and result-table templates live in [benchmarks.md](benchmarks.md).
+This document describes how Aether keeps **69 registered simulations** (active implementations plus metadata stubs; `aether-cli list` is authoritative) interactive across native Rust and WebAssembly, how individual simulations bound their internal work, how to measure WASM/UI frame cost, and where the expected bottlenecks are (`seismic`, `mhd`, `gpe`, `percolation`, `cahn_hilliard`, and others). Benchmark methodology and result-table templates live in [benchmarks.md](benchmarks.md). No measured timings are fabricated here; bottleneck notes are analytical estimates/methodology.
+
+Metadata stubs currently registered with `Pending implementation` are `phonon_lattice`, `phyllotaxis`, `precession`, and `spiral_galaxy`. Previously stubbed `mhd`, `fourier_optics`, and `magnetic_pendulum` are now active implementations (`mhd` and `fourier_optics` use field mode; `magnetic_pendulum` uses drawlist mode).
 
 ## 1. Runtime Architecture
 
@@ -12,44 +14,47 @@ This document describes how Aether keeps **49 registered simulations** (46 activ
 
 `crates/aether-wasm` exposes a C ABI without `wasm-bindgen` over a single global `Mutex<AetherEngine>` (`OnceLock<Mutex<AetherEngine>>`). Output data is written directly into WASM linear memory and read by JavaScript through pointer/length getters:
 
-- **Field output**: `aether_pixel_ptr`, `aether_pixel_len`, `aether_pixel_width`, `aether_pixel_height`. Rust fills `AetherEngine::pixel_buf` with `width * height * 4` RGBA bytes. JavaScript creates a fresh `Uint8Array` view on every call because `wasm.memory.buffer` detaches when Rust grows memory, copies into an `ImageData`, and draws it through an offscreen canvas scaled to the display canvas.
-- **DrawList output**: `aether_segments_ptr`, `aether_segments_len`, `aether_circles_ptr`, `aether_circles_len`, and `aether_background`. Segments are flat `f32` quads `[x1, y1, x2, y2, r, g, b, a]` (8 floats each); circles are `[x, y, radius, r, g, b, a]` (7 floats each). JavaScript recreates `Float32Array` views per frame and emits Canvas2D paths.
+- **Field output**: `aether_pixel_ptr`, `aether_pixel_len`, `aether_pixel_width`, `aether_pixel_height`. Rust fills `AetherEngine::pixel_buf` with `width * height * 4` RGBA bytes. JavaScript creates a fresh `Uint8Array` view on every call because `wasm.memory.buffer` detaches when Rust grows memory, copies into `imageData.data` via `.set(...)`, uploads with `putImageData` to an offscreen canvas, and scales to the display canvas with `drawImage` (`imageSmoothingEnabled = true`).
+- **DrawList output**: `aether_segments_ptr`, `aether_segments_len`, `aether_circles_ptr`, `aether_circles_len`, and `aether_background`. Segments are flat `f32` quads `[x1, y1, x2, y2, r, g, b, a]` (8 floats each); circles are `[x, y, radius, r, g, b, a]` (7 floats each). JavaScript recreates `Float32Array` views per frame, formats `rgba(...)` strings, buckets primitives by style into `Path2D` objects, then strokes/fills each bucket.
 - **Strings**: inputs pass through a 16-byte aligned 4096-byte scratch buffer (`aether_scratch_ptr`, `aether_scratch_len`) as `(ptr, len)` pairs; metadata JSON is serialized once into a `OnceLock<Vec<u8>>` (`aether_list_meta_ptr/len`).
-- **Metrics**: `aether_metrics_ptr/len` returns a UTF-8 JSON array of key/value strings; `aether_render(colormap_id)` returns `0` for field pixels or `1` for drawlist.
+- **Metrics**: `aether_metrics_ptr/len` returns a UTF-8 JSON object (`metrics`, `plotKey`, `plotValue`); `aether_render(colormap_id)` returns `0` for field pixels or `1` for drawlist.
 
-No pixel or primitive data is serialized through JSON. The per-frame cost is limited to the Rust field/drawlist generation, one typed-array view creation, and the browser upload/rasterization step.
+No pixel or primitive data is serialized through JSON. Per-frame WASM-side cost is limited to Rust field/drawlist generation; browser-side cost adds typed-array view creation, upload/rasterization (field) or style bucketing and Canvas2D stroke/fill (drawlist).
 
 ### Measuring WASM render cost vs native `renderMs`
 
 Native `aether-cli bench`/`bench-suite` reports `renderMs` for the Rust render call alone. To measure the full WASM + browser render cost (methodology; no fixed numbers assumed):
 
-1. Time `aether_step(dt)` and `aether_render(colormap_id)` separately around the WASM calls with `performance.now()` to isolate WASM step/render cost from JS drawing.
-2. For field mode (`aether_render` returns `0`), add the JS cost of creating a fresh `Uint8Array` view over `aether_pixel_ptr/len`, copying into `ImageData`, `putImageData`, and `drawImage` scaling to the visible canvas.
-3. For drawlist mode (`aether_render` returns `1`), add the JS cost of recreating `Float32Array` views over `aether_segments_ptr/len` and `aether_circles_ptr/len` plus the per-primitive Canvas2D loop (`beginPath`/`moveTo`/`lineTo`/`stroke`, `arc`/`fill`, `rgba(...)` string formatting).
-4. Compare full `requestAnimationFrame` callback duration (median and p95 over steady state) against native `msPerStep` + `renderMs` to see how much time is spent in WASM vs JS/Canvas2D/compositing.
+1. Build the WASM module in release mode (`cargo build --release --target wasm32-unknown-unknown -p aether-wasm`) and copy to `web/aether_core.wasm`. Time `aether_step(dt)` and `aether_render(colormapId)` separately around the WASM calls with `performance.now()` to isolate WASM step/render cost from JS drawing. In `web/app.js`, the rAF loop passes `dt = Math.min(0.05, (ts - lastTs) / 1000)`; also test a fixed `1/60` dt for comparability with native benchmarks.
+2. For field mode (`aether_render` returns `0`), add the JS cost of `aether_pixel_width/height/ptr/len`, creating a fresh `Uint8Array` view over `aether_pixel_ptr/len`, `imageData.data.set(...)`, `offCtx.putImageData(imageData, 0, 0)`, and `ctx.drawImage(offscreen, 0, 0, pw, ph, 0, 0, stageW, stageH)`.
+3. For drawlist mode (`aether_render` returns `1`), add the JS cost of `aether_background(scratchPtr)`, recreating `Float32Array` views over `aether_segments_ptr/len` and `aether_circles_ptr/len`, the per-primitive loops that format `rgba(...)` style strings and build `Map<string, Path2D>` buckets (`moveTo`/`lineTo` for segments; `moveTo`/`arc` with `Math.max(0.5, radius)` for circles), plus `ctx.stroke(path)` per segment bucket and `ctx.fill(path)` per circle bucket under `globalCompositeOperation = "lighter"`.
+4. Measure full `requestAnimationFrame` callback duration (median and p95 over steady state) or use Chrome DevTools Performance tracing to attribute time across WASM step, WASM render, buffer view/upload or Path2D build+stroke/fill, metrics polling (`updateMetrics(false)` is throttled to 160 ms: `TextDecoder` + `JSON.parse` on `aether_metrics_ptr/len`, DOM updates, plot redraw), and browser compositing. Compare against native `msPerStep + renderMs` to see how much time is WASM vs JS/Canvas2D/UI/compositing.
 
 ### Canvas sizing
 
-`web/app.js` caps device pixel ratio at `Math.min(window.devicePixelRatio || 1, 2)` and clamps the stage to at least 200x200 CSS pixels. Field simulations render into their internal grid and scale to the display canvas; drawlist simulations emit primitives in CSS pixel coordinates.
+`web/app.js` caps device pixel ratio at `Math.min(window.devicePixelRatio || 1, 2)` and clamps the stage to at least `200x200` CSS pixels. The canvas backing store is `stageW * dpr x stageH * dpr`; `aether_resize(stageW, stageH)` is called with CSS pixel dimensions (`stageW`, `stageH`). Field simulations render into their internal grid or the simulation `width x height` and scale to the display canvas; drawlist simulations emit primitives in CSS pixel coordinates. Resizing the stage changes `width x height` for simulations that solve at the display resolution (`seismic`, `wave`, `erosion`, `chladni`, etc.).
 
 ## 2. Render Modes
 
 `AetherEngine::render` calls `render_field` first. If it returns `true`, `render_mode = 0` (field) and `pixel_buf` is the output. Otherwise `render_mode = 1` (drawlist): the engine clears `drawlist` to `[0.043, 0.055, 0.067]`, calls `render_drawlist`, and exposes the flat float buffers.
 
-- **Field mode (`26` simulations)** (`fluid`, `wave`, `reaction`, `fractal`, `quantum`, `ising`, `sandpile`, `dla`, `electrostatic`, `physarum`, `lenia`, `blackhole`, `traffic`, `epidemic`, `erosion`, `chladni`, `raymarch3d`, `falling_sand`, `celauto`, `wildfire`, `soliton`, `em_wave`, `hydrogen`, `crystal_growth`, `seismic`, `gpe`): Rust maps a scalar field or RGBA image to `width * height * 4` bytes using one of 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`). Cost scales with output pixel count plus field extraction. In the browser, field mode uploads a single RGBA buffer (`ImageData`) instead of per-primitive Canvas2D calls, though it pays `O(width * height)` pixel mapping, buffer view creation, and `putImageData`/`drawImage` scaling costs.
-- **DrawList mode (`20` simulations)** (`nbody`, `pendulum`, `lorenz`, `plasma`, `cloth`, `boids`, `kuramoto`, `rayoptics`, `orbital3d`, `sph`, `galton`, `hard_disks`, `billiards`, `chaos_map`, `vortex`, `brownian`, `rigid_body`, `percolation`, `elastic_beam`, `spin_wave`): Rust emits segments and circles. Cost scales with primitive count (bodies, trails, springs, rays, particles). In the browser, each primitive becomes separate Canvas2D calls (`beginPath`/`moveTo`/`lineTo`/`stroke` for segments; `arc`/`fill` with `globalCompositeOperation = "lighter"` for circles), so JS path overhead can dominate even when native step time is small.
-- **Metadata stubs (`3` simulations)** (`fourier_optics`, `magnetic_pendulum`, `mhd`): registered with `Pending implementation` metadata; `render_drawlist` returns `true` without emitting primitives or stepping.
+- **Field mode (active simulations)**: `airfoil`, `blackhole`, `bloch`, `cahn_hilliard`, `celauto`, `chladni`, `crystal_growth`, `dla`, `electrostatic`, `em_wave`, `epidemic`, `erosion`, `falling_sand`, `fluid`, `fourier_optics`, `fractal`, `gpe`, `grav_wave`, `heat_flow`, `hydrogen`, `ising`, `lenia`, `mhd`, `ocean_wave`, `physarum`, `porous_flow`, `quantum`, `quasicrystal`, `raymarch3d`, `reaction`, `sandpile`, `seismic`, `shock_tube`, `sine_gordon`, `soliton`, `traffic`, `wave`, `wildfire`. Rust maps a scalar field or RGBA image to `width * height * 4` bytes using one of 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`). Cost scales with output pixel count plus field extraction. In the browser, field mode uploads a single RGBA buffer (`ImageData`) instead of per-primitive Canvas2D calls, though it pays `O(width * height)` pixel mapping, buffer view creation, `imageData.data.set`, and `putImageData`/`drawImage` scaling costs.
+- **DrawList mode (active simulations)**: `billiards`, `boids`, `brownian`, `chaos_map`, `cloth`, `elastic_beam`, `galton`, `hard_disks`, `heat_engine`, `kuramoto`, `lorenz`, `magnetic_pendulum`, `molecular_dynamics`, `nbody`, `orbital3d`, `pendulum`, `percolation`, `plasma`, `plasma_pic`, `rayoptics`, `relativity`, `rigid_body`, `sph`, `spin_wave`, `stochastic_resonance`, `vortex`. Rust emits segments and circles. Cost scales with primitive count (bodies, trails, springs, rays, particles, percolation cells/edges). In the browser, each primitive is formatted into an `rgba(...)` string and bucketed into `Path2D` objects by style; Canvas2D strokes/fills each bucket, so JS loop/string/Path2D overhead can dominate even when native step time is small.
+- **Metadata stubs (currently 4)**: `phonon_lattice`, `phyllotaxis`, `precession`, `spiral_galaxy` are registered with `Pending implementation` metadata; `render_drawlist` returns `true` without emitting primitives or stepping.
 
 ## 3. Internal Resolution Caps for Heavy Fields
 
-Per-pixel or per-cell simulations bound their internal work independently of the display canvas size:
+Per-pixel or per-cell simulations bound their internal work independently of the display canvas size where possible:
 
 | Simulation | Internal resolution / bound | Notes |
 | --- | --- | --- |
 | `fluid` | `nx = clamp(w / scale, 32, 200)`, `ny = clamp(h / scale, 32, 160)` | D2Q9 populations (`f`, `f_next`), `solid` mask, `dye` scalar |
 | `quantum` | Fixed `128x128` complex grid | Two 2D radix-2 FFTs per step + phase passes |
-| `gpe` | Fixed `64x64` complex grid | Two 2D FFTs per step + nonlinear/trap phase passes |
-| `seismic` | Solves at simulation `width x height` | 9 `f32` grids; up to `8` CFL substeps per `step()` |
+| `gpe` | Fixed `64x64` complex grid | 4 2D FFTs per step + `sin_cos`/`atan2` diagnostics and vortex counting |
+| `mhd` | Fixed `64x64` grid (`N = 64`) | RK2 with up to 8 substeps; spectral Poisson solves (`fft2d`), up to ~68 2D FFTs/step + allocations |
+| `cahn_hilliard` | Fixed `64x64` grid (`N = 64`) | 3 2D FFTs per step; `metrics()` runs `domain_count()` flood fill |
+| `seismic` | Solves at simulation `width x height` (no internal cap) | 9 `f32` grids; up to 8 CFL substeps/frame; ~41 full-grid passes/frame at default `earthquake` |
+| `percolation` | Fixed `96x96` lattice (`9,216` cells) | Drawlist up to ~27.6k primitives; invasion/sweep modes can spike step time |
 | `reaction` | Aspect-preserving grid, max dimension 180 (`clamp(32, 180)`) | `steps_per_frame` clamped to `1..12` |
 | `lenia` | Aspect-preserving grid, max dimension 150 (`clamp(32, 150)`) | Kernel radius `4..20`; substeps clamped to `0..8` |
 | `physarum` | Fixed `160x120` trail grid (`GW = 160`, `GH = 120`) | Agent count `200..12000` |
@@ -62,40 +67,70 @@ Per-pixel or per-cell simulations bound their internal work independently of the
 | `chladni` | Solves at simulation `width x height` | Eigenmode index `m` capped at 14 |
 | `traffic` | Fixed ring `ROAD_LEN` cells per lane | Multi-lane Nagel-Schreckenberg CA |
 | `epidemic`, `falling_sand`, `dla` | Grid dimensions derived from canvas size via `grid_dims` | Resampled to output on render |
+| `fourier_optics` | Fixed `64x64` complex grid | FFT recompute when dirty; upscaled field render |
+| `shock_tube` | Fixed `N = 256` spatial cells + `192` history | Explicit solver; substeps up to 16 |
+| `sine_gordon` | Fixed `N = 256` spatial cells + `192` history | Explicit solver; substeps up to 32 |
+| `bloch` | Fixed `N = 256` spatial cells + `96` history | Lattice/quantum evolution; field render |
+| `heat_flow` | Resolution `32..128` | Diffusive solver; up to 12 substeps |
+| `quasicrystal` | Resolution `64` or `128` | Fold `3..14`, wave number `1..24` |
+| `airfoil` | Resolution `64..256` | Flow solver + field render |
+| `ocean_wave` | Field render resolution `32..320` | `WAVES = 12` wave spectrum |
+| `porous_flow` | Fixed `64x64` grid | Darcy pressure/velocity + dye advection |
+| `molecular_dynamics` | `16..400` particles | Pair forces + thermostat; drawlist |
+| `plasma_pic` | `200..400` particles, `64`-cell field grid | Particle push/deposition; drawlist |
+| `stochastic_resonance` | `120..300` particles | Double-well dynamics + trails; drawlist |
+| `grav_wave` | Internal grid derived from height (`16..h/2`) | Binary inspiral + wave field |
 
-## 4. Spatial Acceleration and Numerics
+## 4. Spatial Acceleration, Numerics, and Heavy-Sim Bottlenecks
 
-- **N-body (`nbody`)**: `N <= 32` uses exact pairwise direct sum `O(N^2)`. For `N > 32`, a 2D quadtree over the body bounding box is built in a flat `Vec` arena, subtree mass and center of mass are aggregated, and each body traverses the tree using `w^2 < theta^2 * r^2` (default `theta = 0.55`). Integration uses kick-drift-kick symplectic leapfrog; total energy is recomputed every 6 steps.
-- **Seismic (`seismic`)**: 2D P-SV velocity-stress staggered-grid FDTD at `width x height`. Per step, `total_dt_req = dt_arg.clamp(0, 0.05) * time_scale`, `cfl = 0.55 / (vp_max * sqrt(2))`, `sub_dt = self.dt.clamp(0.0001, 0.01).min(cfl)`, and `n_sub = ceil(total_dt_req / sub_dt).clamp(1, 8)`. Each substep runs velocity, normal-stress, shear-stress, free-surface, and sponge-damping passes over the full grid; `update_diagnostics()` scans the full grid once per `step()`. Default `earthquake` parameters (`dt = 0.002`, `vp = 140`, `layer_contrast = 1.7`, `time_scale = 1.0`, `1/60` frame `dt`) hit the `8`-substep clamp. Reducing `time_scale`, `vp`, or `layer_contrast` lowers the substep count.
-- **FFT simulations (`quantum`, `gpe`)**: `math::fft` provides radix-2 Cooley-Tukey `fft1d` and `fft2d`. `quantum` (`128x128`) performs half-step potential phase, forward 2D FFT, kinetic phase (`sin_cos()` per cell), inverse 2D FFT, half-step potential phase, and a spectral kinetic-energy pass each step (`O(N^2 log N)` + `O(N^2)`). `gpe` (`64x64`) uses split-step Fourier with nonlinear/trap real-space phase and kinetic momentum-space phase around two `fft2d` calls per step.
+- **N-body (`nbody`)**: `N <= 32` uses exact pairwise direct sum `O(N^2)`. For `N > 32`, a 2D quadtree over the body bounding box is built in a flat `Vec` arena, subtree mass and center of mass are aggregated, and each body traverses the tree using `w^2 < theta^2 * r^2` (default `theta = 0.55`). Integration uses kick-drift-kick symplectic leapfrog; total energy is recomputed every 6 steps. Cost shifts from tree build to traversal as `theta` decreases.
+- **Seismic (`seismic`)**: 2D P-SV velocity-stress staggered-grid FDTD at `width x height`. Per step, `total_dt_req = dt_arg.clamp(0, 0.05) * time_scale`, `cfl = 0.55 / (vp_max * sqrt(2))`, `sub_dt = self.dt.clamp(0.0001, 0.01).min(cfl)`, and `n_sub = ceil(total_dt_req / sub_dt).clamp(1, 8)`. Each substep runs velocity, normal-stress, shear-stress, free-surface, and sponge-damping passes over the full grid; `update_diagnostics()` scans the full grid once per `step()`. Default `earthquake` parameters (`dt = 0.002`, `vp = 140`, `layer_contrast = 1.7`, `time_scale = 1.0`, `1/60` frame `dt`) hit the `8`-substep clamp. **Expected bottleneck**: step time and render scale linearly with `width * height * n_sub`; at `640x480` with 8 substeps this is ~41 full-grid passes (~12.6M cell visits/frame, analytical estimate), making it one of the heaviest native/WASM step workloads, plus a double scan in `render_field` and full-frame RGBA upload. Reducing `time_scale`, `vp`, or `layer_contrast` lowers substep count.
+- **MHD (`mhd`)**: Fixed `64x64` 2D incompressible MHD in vorticity-flux form. `step()` chooses `n = ceil(total / hmax).clamp(1, 8)` and runs `rk2_step`. Each `rk2_step` calls `rhs` twice; each `rhs` calls `solve_poisson` twice; each `solve_poisson` performs a forward and inverse `fft2d` — up to 8 2D FFTs per substep, up to 64 per step, plus 4 in `refresh()` (~68 2D FFTs/step worst case). Hot paths allocate `Vec`s repeatedly (`solve_poisson`, `rhs`, `rk2_step`). `render_field` allocates `vec![0.0f32; w*h]`, bilinearly samples `64x64` to output, and calls `write_field`. **Expected bottleneck**: FFT count and allocator churn in step; full-output bilinear render and browser RGBA upload in render. Lowering `time_scale`/`dt` reduces substeps.
+- **GPE (`gpe`)**: Fixed `64x64` split-step Fourier with 4 `fft2d` calls per step, `potential_step` with `sin_cos`/`exp` per cell, and `update_diagnostics()` every step including `trap_potential` (`sqrt`/`powi`/`exp`) and `count_vortices()` with up to 4 `atan2` per above-threshold cell (~16k `atan2` calls/step worst case). `render_field` resamples `64x64` to output and writes RGBA. **Expected bottleneck**: transcendental math (`sin_cos`, `atan2`, `sqrt`, `powi`) plus FFTs in step; full-output render/upload in browser; WASM math implementations can amplify transcendental cost.
+- **Percolation (`percolation`)**: Fixed `96x96` lattice (`9,216` cells), drawlist mode. `site`/`bond` steps are near-zero; `invasion` does up to 256 `invade_one()` per step with `O(frontier)` scans (`frontier.contains`) plus union-find `relabel()`; `sweep` periodically regenerates/relabels. `render_drawlist` emits one circle per occupied cell, up to two segments per occupied cell, and legend lines (up to ~27.6k primitives at `p = 1`). **Expected bottleneck**: browser JS loop formatting `rgba(...)` strings and building/stroking/filling `Path2D` buckets (color/alpha diversity from per-cluster HSV), not native stepping in default modes.
+- **Cahn-Hilliard (`cahn_hilliard`)**: Fixed `64x64` periodic grid. `advance()` runs two forward `fft2d` calls plus one inverse (`3` FFTs/step). `metrics()` computes free energy/interface length/mean and `domain_count()` flood fill over 4,096 cells; `primary_metric()` calls `stats()` again. `render_field` upscales `64x64` to output (nearest neighbor); `mu` view adds `compute_mu()` 5-point stencil. **Expected bottleneck**: 3 FFTs/step, full-output render/upload, and metrics/domain flood fill when UI polls (160 ms throttle) or `report`/`validate` run.
+- **FFT simulations (`quantum`, `gpe`, `mhd`, `cahn_hilliard`)**: `math::fft` provides radix-2 Cooley-Tukey `fft1d` and `fft2d`. `quantum` (`128x128`) performs half-step potential phase, forward 2D FFT, kinetic phase (`sin_cos()` per cell), inverse 2D FFT, half-step potential phase, and a spectral kinetic-energy pass each step (`O(N^2 log N)` + `O(N^2)`). `gpe` (`64x64`) uses split-step Fourier with 4 FFTs/step. `mhd` (`64x64`) runs RK2 spectral Poisson solves (up to ~68 FFTs/step). `cahn_hilliard` (`64x64`) runs 3 FFTs/step. `aether-cli convergence` benchmarks `fft1d` round-trip sizes `256..16384` for native-vs-WASM scaling checks.
 - **SPH (`sph`)**: Spatial hash grid with cell size `h_rad.max(4.0)`; neighbor pairs are collected by scanning the 3x3 surrounding cells before Poly6 density, Spiky pressure, and viscosity kernels. Particle speed is capped at 900.
 - **Boids (`boids`)**: Vision-radius neighbor checks scale quadratically with the configured boid count (`40..600`) unless counts and trail lengths are reduced.
 - **Hard disks (`hard_disks`)**: Elastic disk-disk collision checks are pairwise `O(N^2)` per step.
-- **Cloth (`cloth`)**: Verlet integration runs constraint passes over structural, shear, and bend springs; cost multiplies with constraint iterations and spring count.
+- **Cloth (`cloth`) / Elastic beam (`elastic_beam`)**: Verlet/spring constraint passes multiply spring count (`structural + shear + bend`); cost multiplies with constraint iterations; tearing reduces active springs.
 - **Wave (`wave`)**: Explicit finite-difference stencil with CFL-limited substepping (`n_sub = raw_steps.clamp(1, 64)`).
 - **Reaction / Lenia / Physarum**: Fixed or capped 2D grids with toroidal or bounded stencils; `reaction` and `lenia` multiply cost by their per-frame substep count.
+- **Molecular dynamics (`molecular_dynamics`)**: `16..400` particles, pair forces/neighbor loops, thermostat updates, and drawlist emission; high counts increase both step and drawlist cost.
+- **Plasma PIC (`plasma_pic`)**: `200..400` particles on a fixed `64`-cell grid; particle push/deposition plus drawlist emission.
+- **Fourier optics (`fourier_optics`)**: Fixed `64x64` complex grid; FFT recompute when dirty, then upscaled field render.
+- **Shock tube / Sine-Gordon / Bloch**: Fixed `N = 256` spatial cells with history buffers (`192`/`192`/`96`), explicit substeps up to `16`/`32`; render maps field + history to output.
+- **Quasicrystal / Airfoil / Ocean wave / Heat flow / Porous flow**: Resolution-controlled or fixed-grid solvers; field render scales with output pixels (`quasicrystal` `64`/`128`, `airfoil` `64..256`, `ocean_wave` `32..320`, `heat_flow` `32..128`, `porous_flow` `64x64`).
+- **Drawlist ensembles (`magnetic_pendulum`, `stochastic_resonance`, `heat_engine`, `relativity`)**: Cost scales with emitted circles/segments/particles/trails and browser `Path2D` bucketing.
 
 ## 5. Profiling and Validation Commands
 
 Always build `aether-cli` in release mode (`cargo build --release -p aether-cli`) before measuring:
 
 ```powershell
-# Single pass across all 49 registered simulations at 640x480, seed 1337, 60 steps
+# Single pass across all registered simulations at 640x480, seed 1337, 60 steps
 .\target\release\aether-cli.exe bench 60
 
 # Multi-repeat timing suite: 3 repeats, min / median / mean msPerStep, renderMs, renderMode, outputBufferBytes
 .\target\release\aether-cli.exe bench-suite 60
 
-# Numerical convergence study: RK4 order, Velocity Verlet drift, FFT round-trip & scaling, figure-8 drift
+# Numerical convergence and simulation invariant studies: RK4 order, Velocity Verlet drift,
+# FFT round-trip & scaling, figure-8 drift, plus soliton/em_wave/hydrogen/brownian/seismic/
+# percolation/gpe/molecular_dynamics/plasma_pic/cahn_hilliard/... conservation studies
 .\target\release\aether-cli.exe convergence
 
-# Smoke checks across all 49 simulations (320x240/20 steps for validate; 480x360/15 steps for check-all)
+# Smoke checks across all registered simulations (320x240/20 steps for validate; 480x360/15 steps for check-all)
 .\target\release\aether-cli.exe validate
 .\target\release\aether-cli.exe check-all
 .\target\release\aether-cli.exe fuzz 8
 
 # Single-simulation metrics at explicit steps/dt/resolution/preset (CSV default; --format json)
 .\target\release\aether-cli.exe metrics nbody --steps 600 --preset figure_eight --format json
+.\target\release\aether-cli.exe metrics seismic --steps 60 --width 640 --height 480 --format json
+.\target\release\aether-cli.exe metrics mhd --steps 60 --format json
+.\target\release\aether-cli.exe metrics gpe --steps 120 --preset vortex_lattice --format json
+.\target\release\aether-cli.exe metrics percolation --steps 60 --format json
+.\target\release\aether-cli.exe metrics cahn_hilliard --steps 120 --preset spinodal --format json
 
 # Preset sweep with metrics and energy/norm extraction (30 steps, 640x480)
 .\target\release\aether-cli.exe report bench_report.json
@@ -103,23 +138,31 @@ Always build `aether-cli` in release mode (`cargo build --release -p aether-cli`
 # Render gallery and single field frame export
 .\target\release\aether-cli.exe gallery gallery
 .\target\release\aether-cli.exe render fluid 120 fluid.ppm
+
+# Single simulation run at 800x600 (default 120 steps, optional preset, copper colormap)
+.\target\release\aether-cli.exe run nbody 120 figure_eight
+
+# List registered simulations or dump metadata JSON
+.\target\release\aether-cli.exe list
+.\target\release\aether-cli.exe meta
 ```
 
-- `bench [steps]` times `steps` calls to `engine.step(1.0 / 60.0)` and one `engine.render(...)` with `std::time::Instant` and prints JSON plus a table.
+- `bench [steps]` times `steps` calls to `engine.step(1.0 / 60.0)` and one `engine.render(colormap_name(0))` (`viridis`) with `std::time::Instant` and prints JSON plus a table.
 - `bench-suite [steps]` repeats runs per simulation (`repeats = 3`) and reports `minMsPerStep`, `medianMsPerStep`, `meanMsPerStep`, `renderMs` (median), `renderMode`, and `outputBufferBytes`.
-- `convergence` measures observed RK4 order on a harmonic oscillator, Velocity Verlet max/final energy drift and order, FFT round-trip error and `ns/(N log N)` scaling for sizes 256..16384, and N-body figure-8 energy drift samples over 600 steps.
-- `validate` / `check-all` / `fuzz` verify buffers and finite metrics across all 49 registered simulations.
+- `convergence` measures observed RK4 order on a harmonic oscillator, Velocity Verlet max/final energy drift and order, FFT round-trip error and `ns/(N log N)` scaling for sizes 256..16384, N-body figure-8 energy drift over 600 steps, and simulation-specific studies (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`, `rigid_body`, `percolation`, `gpe`, `elastic_beam`, `spin_wave`, `molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`, `shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`, `cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`, `porous_flow`, `heat_engine`, `relativity`).
+- `validate` / `check-all` / `fuzz` verify buffers and finite metrics across all registered simulations.
 - `metrics <sim_id> [--steps N] [--dt D] [--format csv|json] [--width W] [--height H] [--preset ID]` prints per-simulation metrics for targeted conservation checks (defaults: 120 steps, `dt = 1/60`, 800x600, seed 1337, CSV).
-- Native timings cover Rust step and render work only. Browser frame time additionally includes WASM glue, JS typed-array views, `ImageData` upload, `putImageData`, `drawImage`, Canvas2D stroke/fill calls, metrics JSON polling, and compositing.
+- Native timings cover Rust step and render work only. Browser frame time additionally includes WASM glue, JS typed-array views, `ImageData` upload, `putImageData`, `drawImage`, `Path2D` construction, Canvas2D stroke/fill calls, metrics JSON polling (`TextDecoder` + `JSON.parse` at 160 ms throttle), and compositing.
 
 ## 6. Known Limits
 
 - A single global `Mutex<AetherEngine>` means one active simulation per WASM instance; there is no multi-threaded stepping, SIMD, or WebGL/GPU backend.
-- DrawList rendering degrades with long trails and high body/particle counts because every primitive becomes an individual Canvas2D call and `rgba(...)` string; additive circles also pay per-circle composite state changes.
-- Field rendering pays `O(width * height)` RGBA conversion plus an `ImageData` upload each frame; per-pixel simulations (`blackhole`, `raymarch3d`) are CPU-bound and rely on their internal resolution caps to stay interactive.
-- Scalar transcendental calls (`sin_cos`, `exp`, `sqrt`) in `quantum`, `gpe`, `raymarch3d`, `blackhole`, `seismic`, and particle integrators dominate hot loops.
-- Step-time spikes can occur in `sandpile` during large cascading avalanches, in `wave` at high wave speeds (CFL substeps), in `seismic` at high `time_scale`/`vp`/`layer_contrast` (up to 8 CFL substeps per frame over `width x height`), and in `reaction`/`lenia` at high substep settings.
-- Quadratic `O(N^2)` scaling remains in `boids` and `hard_disks`; Barnes-Hut `nbody` cost shifts from tree build to traversal as `theta` decreases.
+- DrawList rendering degrades with long trails and high body/particle counts: `web/app.js` formats `rgba(...)` strings per primitive and builds `Path2D` buckets per frame, so JS loop, string, Map/Path2D, and Canvas2D stroke/fill costs can dominate even when native `msPerStep` is small. `percolation` is the clearest example (up to ~27.6k primitives on a fixed `96x96` lattice).
+- Field rendering pays `O(width * height)` RGBA conversion plus an `ImageData` upload each frame; per-pixel simulations (`blackhole`, `raymarch3d`) are CPU-bound and rely on internal resolution caps to stay interactive. `seismic` is not internally capped below the canvas size and scales with `width * height * n_sub`.
+- Fixed-grid spectral simulations (`mhd`, `gpe`, `cahn_hilliard`, `quantum`, `fourier_optics`) have small internal grids but still pay full-output upscaling and RGBA upload in `render_field`; `mhd` additionally performs up to ~68 2D FFTs/step with repeated heap allocations, `gpe` has heavy transcendental diagnostics (`sin_cos`, `atan2`, `sqrt`, `powi`), and `cahn_hilliard` runs a domain flood fill when metrics are polled.
+- Scalar transcendental calls (`sin_cos`, `exp`, `sqrt`, `atan2`) in `quantum`, `gpe`, `raymarch3d`, `blackhole`, `seismic`, and particle integrators dominate hot loops and may behave differently in WASM vs native builds.
+- Step-time spikes can occur in `sandpile` during large cascading avalanches, in `wave` at high wave speeds (CFL substeps), in `seismic` at high `time_scale`/`vp`/`layer_contrast` (up to 8 CFL substeps per frame over `width x height`), in `percolation` in `invasion`/`sweep` modes, in `mhd` at high substep counts, and in `reaction`/`lenia` at high substep settings.
+- Quadratic `O(N^2)` scaling remains in `boids` and `hard_disks`; Barnes-Hut `nbody` cost shifts from tree build to traversal as `theta` decreases; `molecular_dynamics` and `plasma_pic` scale with particle count.
 - Determinism is guaranteed per target and build profile; native `x86_64` and `wasm32-unknown-unknown` can differ in last-bit floating-point results due to FMA contraction and transcendental implementations.
-- Three registered simulations (`fourier_optics`, `magnetic_pendulum`, `mhd`) are currently metadata stubs (`Pending implementation`) with no stepping or rendering work.
-- Do not publish fabricated timings; record hardware, OS, Rust version, resolution, seed, preset, and step count alongside any measured table.
+- Metadata stubs (`phonon_lattice`, `phyllotaxis`, `precession`, `spiral_galaxy`) have no stepping or rendering work; `mhd`, `fourier_optics`, and `magnetic_pendulum` are now active and should be benchmarked like other simulations.
+- Do not publish fabricated timings; record hardware, OS, Rust version, resolution, seed, preset, step count, browser/DPR, and whether metrics/plot UI is active alongside any measured table.

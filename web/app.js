@@ -295,6 +295,14 @@ function buildExportGroup() {
   const iconShuffle = svg('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>');
   const iconCycle = svg('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>');
   const iconRec = svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>');
+  const iconDownload = svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
+  const iconUpload = svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>');
+  const stateInput = el("input", { id: "state-import-file", type: "file", attrs: { accept: "application/json,.json", "aria-label": "Import state JSON file" }, style: "display:none;" });
+  stateInput.addEventListener("change", async () => {
+    const file = stateInput.files?.[0];
+    stateInput.value = "";
+    if (file) await importStateFile(file);
+  });
   const mkBtn = (id, label, icon, handler) => {
     const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
       style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
@@ -309,6 +317,8 @@ function buildExportGroup() {
     if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
   }
   actions.append(mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG), mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV),
+    mkBtn("export-state-btn", "Export State JSON", iconDownload, exportStateJson),
+    mkBtn("import-state-btn", "Import State JSON", iconUpload, () => stateInput.click()), stateInput,
     mkBtn("record-telemetry-btn", "Record", iconRec, toggleRecording),
     mkBtn("copy-url-btn", "Copy URL", iconLink, copyURL), mkBtn("random-seed-btn", "Randomize Seed", iconShuffle, randomizeSeed),
     mkBtn("random-params-btn", "Randomize Params", iconShuffle, randomizeParams), mkBtn("next-preset-btn", "Next Preset", iconCycle, () => cyclePreset(1)));
@@ -542,6 +552,85 @@ async function importNotebookFile(file) {
     return importNotebookData(JSON.parse(await file.text()));
   } catch (err) {
     showToast("Import failed: " + (err?.message || "invalid JSON"), true);
+    return false;
+  }
+}
+function exportStateJson() {
+  if (!currentMeta) { showToast("No active simulation to export", true); return false; }
+  try {
+    const state = {
+      sim: currentMeta.id, preset: activePresetId || null, colormap: COLORMAPS[colormapId] || "viridis",
+      seed: paramState.seed ?? null, params: { ...paramState }, notebook: loadNotebook(),
+    };
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    triggerDownload(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }), `aether-state-${currentMeta.id}-${ts}.json`);
+    showToast(`Exported state for ${currentMeta.name}`);
+    return true;
+  } catch (err) {
+    showToast("Export failed: " + (err?.message || "unknown error"), true);
+    return false;
+  }
+}
+function importStateData(data) {
+  if (!wasm) { showToast("Engine not ready", true); return false; }
+  try {
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("expected a state JSON object");
+    if (typeof data.sim !== "string" || !data.sim.trim()) throw new Error("missing sim id");
+    const meta = metaList.find((m) => m.id === data.sim.trim());
+    if (!meta) throw new Error(`unknown simulation "${data.sim}"`);
+    const cm = typeof data.colormap === "string" && COLORMAPS.includes(data.colormap) ? data.colormap : (meta.defaultColormap || "viridis");
+    const preset = typeof data.preset === "string" && (meta.presets || []).some((p) => p.id === data.preset) ? data.preset : null;
+    if (data.params !== undefined && (data.params === null || typeof data.params !== "object" || Array.isArray(data.params))) throw new Error("params must be an object");
+    const rawParams = { ...(data.params || {}) };
+    if ((rawParams.seed === undefined || rawParams.seed === null) && data.seed !== undefined && data.seed !== null) rawParams.seed = data.seed;
+    if (!selectSim(meta.id, { colormap: cm, preset })) throw new Error("failed to initialize simulation");
+    if (preset) { activePresetId = preset; applyPreset(preset); updatePresetHighlight(); }
+    let invalid = 0;
+    for (const c of meta.controls || []) {
+      if (c.key === "preset" || c.type === "button" || !(c.key in rawParams)) continue;
+      const raw = rawParams[c.key];
+      if (c.type === "range") {
+        let v = Number(raw);
+        if (!Number.isFinite(v)) { invalid++; continue; }
+        if (Number.isFinite(Number(c.min))) v = Math.max(Number(c.min), v);
+        if (Number.isFinite(Number(c.max))) v = Math.min(Number(c.max), v);
+        paramState[c.key] = v; setParamF64(c.key, v);
+      } else if (c.type === "toggle") {
+        const v = typeof raw === "string" ? (raw === "true" || raw === "1" || raw === "on") : Boolean(raw);
+        paramState[c.key] = v; setParamBool(c.key, v);
+      } else if (c.type === "select") {
+        const v = String(raw);
+        if ((c.options || []).length && !c.options.some((o) => String(o.value) === v)) { invalid++; continue; }
+        paramState[c.key] = v; setParamStr(c.key, v);
+      }
+    }
+    if (Array.isArray(data.notebook) && data.notebook.length) {
+      const byId = new Map();
+      for (const item of loadNotebook()) if (item && item.id) byId.set(item.id, item);
+      for (const item of data.notebook) {
+        if (!item || typeof item !== "object" || Array.isArray(item) || typeof item.sim !== "string" || !item.sim.trim()) continue;
+        const ts = Number.isFinite(Number(item.timestamp)) ? Number(item.timestamp) : Date.now();
+        const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `${ts}-${Math.random().toString(36).slice(2, 7)}`;
+        const params = item.params && typeof item.params === "object" && !Array.isArray(item.params) ? item.params : {};
+        byId.set(id, { ...item, id, timestamp: ts, sim: item.sim.trim(), params });
+      }
+      const merged = Array.from(byId.values()).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, 40);
+      saveNotebook(merged);
+    }
+    renderControls(); updatePresetHighlight(); resetSim(); syncUrlNow();
+    showToast(invalid ? `Imported ${meta.name} state (${invalid} invalid param${invalid === 1 ? "" : "s"} skipped)` : `Imported ${meta.name} state`);
+    return true;
+  } catch (err) {
+    showToast("State import failed: " + (err?.message || "invalid state"), true);
+    return false;
+  }
+}
+async function importStateFile(file) {
+  if (!file) return false;
+  try {
+    return importStateData(JSON.parse(await file.text()));
+  } catch (err) {
+    showToast("State import failed: " + (err?.message || "invalid JSON"), true);
     return false;
   }
 }
@@ -1075,6 +1164,7 @@ function exposeDebugApi() {
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
     copyURL, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot, exportNotebook, importNotebook: importNotebookFile,
+    exportStateJson, importStateJson: importStateFile,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
     get favFilter() { return favFilter; }, setFavFilter, toggleFavFilter,
     toggleRecording, get recording() { return recording; },

@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 65 registered simulations (all implemented), listed below.
+  - `sims/`: 69 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,9 +16,9 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (65 registered)
+## Simulations (69 registered)
 
-### Gravity (4)
+### Gravity (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -26,6 +26,8 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `blackhole` | Gravitational Lensing | Field (RGBA) | Per-pixel Schwarzschild ray bending: shadow, photon ring, Einstein ring, starfield lensing, Doppler-beamed accretion disk |
 | `orbital3d` | 3D Orbital Mechanics | DrawList | Perspective 3D orbital sandbox with symplectic leapfrog gravity and projected 3D orbit trails |
 | `grav_wave` | Gravitational Waves Chirp | DrawList | Quadrupole binary inspiral: chirp mass, frequency/phase evolution, strain waveform, orbit trails, merger/ringdown; GW150914/BNS/SMBH/EMRI presets |
+| `spiral_galaxy` | Spiral Galaxy Density Waves | DrawList | Softened 2D galactic disk with rotating spiral density-wave potential (`m`-armed logarithmic spirals), epicyclic orbits, trails, corotation diagnostics; grand-design, barred, flocculent, two-arm, disk-shock presets |
+| `precession` | Relativistic Orbit Precession | DrawList | Post-Newtonian / Schwarzschild `1/r^3` relativistic central-force orbit integration (RK4) showing prograde perihelion advance rosette, periapsis markers, ISCO plunge; Mercury, strong-field, comet, Newtonian-limit presets |
 
 ### Fluid (8)
 
@@ -58,7 +60,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `chaos_map` | Chaos Maps & Bifurcation | DrawList | Logistic, tent, Hénon, and standard maps; bifurcation diagram, Lyapunov curve, and cobweb orbit views with period/chaos diagnostics |
 | `magnetic_pendulum` | Magnetic Pendulum Chaos | DrawList | RK4 magnetic pendulum over 3 magnets (inverse-cube attraction), fractal basin map, damping, trails, driven/swirl presets |
 
-### Patterns (5)
+### Patterns (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -67,6 +69,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `crystal_growth` | Dendritic Crystal Growth | Field (RGBA) | Anisotropic diffusion-limited dendritic growth with supercooling depletion, 6-fold/4-fold/isotropic symmetry, click seeding |
 | `quasicrystal` | Quasicrystal & Diffraction | Field (RGBA) | Quasiperiodic n-fold plane-wave superposition (n = 5, 7, 8, 10, 12); real-space pattern and log-scaled 2D FFT diffraction views |
 | `cahn_hilliard` | Cahn-Hilliard Phase Separation | Field (RGBA) | 2D fourth-order Cahn-Hilliard spinodal decomposition via semi-implicit spectral/Laplacian solver; chemical potential, mobility, interface width, noise seeding; spinodal, droplet, bicontinuous, coarsening presets |
+| `phyllotaxis` | Phyllotaxis Golden Angle | DrawList | Vogel spiral primordia packing `θ_n = n α`, `r_n = c sqrt(n)` with golden angle `137.5078°`, Fibonacci parastichy overlays, divergence-angle and radial-power controls; sunflower, pinecone, lily, rational-angle, mutant presets |
 
 ### Electromagnetism (3)
 
@@ -105,7 +108,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `gpe` | Bose-Einstein Condensate | Field (RGBA) | 2D Gross-Pitaevskii equation via Strang split-step Fourier on a 64x64 grid; vortex lattices, dark solitons, breathing/dipole modes, quantum turbulence |
 | `bloch` | Bloch Oscillations | DrawList | 1D tight-binding lattice wave packet under constant force `F` (Bloch oscillations `omega_B = F a / hbar`, Wannier-Stark localization, Landau-Zener tunneling); band/position/velocity views |
 
-### Statistical (8)
+### Statistical (9)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -117,6 +120,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `percolation` | Percolation & Clusters | DrawList | 96x96 site/bond/invasion/sweep percolation with union-find cluster labeling, spanning detection, and p vs p_c ≈ 0.5927 threshold bar |
 | `molecular_dynamics` | Lennard-Jones Molecular Dynamics | DrawList | 2D periodic-box Lennard-Jones MD: velocity Verlet, 2.5σ cutoff, Berendsen/Langevin thermostat, speed-colored particles, optional g(r) inset; gas/liquid/crystal/coexistence/cluster_collapse presets |
 | `stochastic_resonance` | Stochastic Resonance | DrawList | Overdamped Langevin dynamics in a double-well potential with periodic forcing and seeded white noise; Kramers escape rate, SNR vs noise, switch rate, residence time |
+| `phonon_lattice` | 2D Phonon Lattice | DrawList | 2D coupled mass-spring lattice evolved with Velocity Verlet (square/triangular/honeycomb/diatomic); coherent wave packets, plane waves, local impulses, Langevin thermal bath, dispersion and equipartition metrics |
 
 ### Mechanics (3)
 
@@ -315,7 +319,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 65 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 69 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

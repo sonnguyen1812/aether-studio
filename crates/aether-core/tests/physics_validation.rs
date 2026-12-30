@@ -1823,3 +1823,116 @@ fn ocean_wave_phase_speed_matches_dispersion_and_amplitude_increases_energy() {
     let first = [buf[0], buf[1], buf[2]];
     assert!(buf.chunks_exact(4).any(|px| [px[0], px[1], px[2]] != first), "ocean_wave render should be non-uniform");
 }
+
+#[test]
+fn bloch_norm_conserved_and_com_oscillates() {
+    use aether_core::sims::bloch::BlochSim;
+
+    let mut sim = BlochSim::new(128, 96, 7);
+    sim.apply_preset("bloch_oscillation");
+    let norm0 = metric_f64(&sim, "Norm");
+    assert!(norm0.is_finite() && (norm0 - 1.0).abs() < 1e-5, "initial norm off: {norm0}");
+
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for _ in 0..600 {
+        sim.step(1.0 / 60.0);
+        let pos = metric_f64(&sim, "Position");
+        assert!(pos.is_finite(), "non-finite COM position: {pos}");
+        lo = lo.min(pos);
+        hi = hi.max(pos);
+    }
+    let norm1 = metric_f64(&sim, "Norm");
+    let drift = (norm1 - norm0).abs() / norm0;
+    assert!(norm1.is_finite() && drift < 1e-4, "Bloch norm drifted: {norm0} -> {norm1}");
+    assert!(hi - lo > 0.05, "Bloch COM oscillation too small: span={}", hi - lo);
+    assert!(metric_f64(&sim, "Group Velocity").is_finite());
+    assert!(metric_f64(&sim, "Energy").is_finite());
+    assert_eq!(metric_f64(&sim, "Steps"), 600.0);
+}
+
+#[test]
+fn porous_flow_finite_and_higher_permeability_increases_flow() {
+    use aether_core::sims::porous_flow::PorousFlowSim;
+
+    let mut sim = PorousFlowSim::new(800, 600, 7);
+    sim.set_param("dye_rate", ParamValue::Float(0.0));
+    for _ in 0..10 {
+        sim.step(1.0 / 60.0);
+    }
+    for key in ["Flow Rate", "Pressure Drop", "Mean Speed", "Dye Mass"] {
+        let v = metric_f64(&sim, key);
+        assert!(v.is_finite(), "non-finite porous flow metric `{key}`: {v}");
+    }
+    assert!(metric_f64(&sim, "Flow Rate").abs() > 0.0, "expected non-zero flow rate");
+    assert_eq!(metric_f64(&sim, "Steps"), 10.0);
+
+    let mut lo = PorousFlowSim::new(800, 600, 1);
+    let mut hi = PorousFlowSim::new(800, 600, 1);
+    lo.set_param("permeability", ParamValue::Float(0.5));
+    hi.set_param("permeability", ParamValue::Float(2.0));
+    lo.step(1.0 / 60.0);
+    hi.step(1.0 / 60.0);
+    let lo_flow = metric_f64(&lo, "Flow Rate");
+    let hi_flow = metric_f64(&hi, "Flow Rate");
+    assert!(lo_flow.is_finite() && lo_flow > 0.0, "bad low-permeability flow: {lo_flow}");
+    assert!(hi_flow.is_finite() && hi_flow > lo_flow * 1.5, "higher permeability must raise flow: {lo_flow} -> {hi_flow}");
+}
+
+#[test]
+fn heat_engine_carnot_efficiency_and_positive_work() {
+    use aether_core::sims::heat_engine::HeatEngineSim;
+
+    let mut sim = HeatEngineSim::new(800, 600, 42);
+    sim.apply_preset("carnot");
+    sim.set_param("t_hot", ParamValue::Float(600.0));
+    sim.set_param("t_cold", ParamValue::Float(300.0));
+    sim.reset();
+    for _ in 0..200 {
+        sim.step(0.016);
+    }
+    let eta_pct = metric_f64(&sim, "Efficiency");
+    let expected_pct = (1.0 - 300.0 / 600.0) * 100.0;
+    assert!(eta_pct.is_finite() && (eta_pct - expected_pct).abs() < 2.0, "Carnot efficiency {eta_pct}% vs expected {expected_pct}%");
+    let work = metric_f64(&sim, "Work Output");
+    let heat_in = metric_f64(&sim, "Heat In");
+    let heat_out = metric_f64(&sim, "Heat Out");
+    assert!(work.is_finite() && work > 0.0, "expected positive work output: {work}");
+    assert!(heat_in.is_finite() && heat_in > 0.0 && heat_out.is_finite() && heat_out > 0.0);
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+}
+
+#[test]
+fn relativity_doppler_factor_formula_and_high_beta_wavefronts() {
+    use aether_core::sims::relativity::{doppler_factor, gamma_of, RelativitySim};
+
+    let beta = 0.6;
+    let g = gamma_of(beta);
+    assert!((g - 1.25).abs() < 1e-12, "gamma mismatch: {g}");
+    for deg in [0.0_f64, 45.0, 90.0, 135.0, 180.0] {
+        let th = deg.to_radians();
+        let expected = 1.0 / (g * (1.0 - beta * th.cos()));
+        assert!((doppler_factor(beta, th.cos()) - expected).abs() < 1e-12, "doppler mismatch at {deg} deg");
+    }
+    let fwd = ((1.0 + beta) / (1.0 - beta)).sqrt();
+    assert!((doppler_factor(beta, 1.0) - fwd).abs() < 1e-12, "forward Doppler factor mismatch");
+    assert!((doppler_factor(beta, -1.0) - 1.0 / fwd).abs() < 1e-12, "backward Doppler factor mismatch");
+
+    let mut sim = RelativitySim::new(320, 240, 42);
+    sim.set_param("beta", ParamValue::Float(0.75));
+    sim.set_param("emit_rate", ParamValue::Float(4.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.reset();
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let doppler_metric = metric_f64(&sim, "Doppler Factor");
+    let gamma_metric = metric_f64(&sim, "Gamma");
+    assert!((doppler_metric - doppler_factor(0.75, 1.0)).abs() < 1e-3, "sim Doppler metric mismatch: {doppler_metric}");
+    assert!((gamma_metric - gamma_of(0.75)).abs() < 1e-3, "sim Gamma metric mismatch: {gamma_metric}");
+    assert!(metric_f64(&sim, "Wavefront Count") >= 4.0, "expected emitted wavefronts");
+    assert_eq!(metric_f64(&sim, "Steps"), 80.0);
+    let mut dl = DrawList::default();
+    assert!(sim.render_drawlist(&mut dl, 320, 240));
+    assert!(!dl.segments.is_empty() && !dl.circles.is_empty());
+    assert!(dl.segments.iter().all(|v| v.is_finite()) && dl.circles.iter().all(|v| v.is_finite()));
+}

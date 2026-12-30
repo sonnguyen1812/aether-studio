@@ -240,6 +240,27 @@ const result = await page.evaluate(async () => {
     }
   }
 
+  // Export State button smoke check (dynamically added).
+  const exportStateBtn =
+    document.getElementById("export-state-btn") ||
+    document.querySelector(".export-state-btn") ||
+    Array.from(document.querySelectorAll("button")).find((b) =>
+      /export\s*state/i.test(((b.textContent || "") + " " + (b.getAttribute("aria-label") || "") + " " + (b.getAttribute("title") || "")).trim())
+    );
+  if (!exportStateBtn) fail("missing Export State button");
+  else {
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) return; return origAnchorClick.call(this); };
+    try {
+      exportStateBtn.click();
+      await sleep(20);
+    } catch (err) {
+      fail("Export State button threw on click: " + (err && err.message ? err.message : String(err)));
+    } finally {
+      HTMLAnchorElement.prototype.click = origAnchorClick;
+    }
+  }
+
   // Wave 9/10 UI smoke checks: favorites, theme, recording, mobile rail toggles, FPS badge.
   const favBtn = document.getElementById("fav-toggle-btn");
   if (!favBtn) fail("missing #fav-toggle-btn");
