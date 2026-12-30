@@ -101,7 +101,7 @@ impl SandpileSim {
         let (cx, cy) = (w / 2, h / 2);
         match self.source {
             SourceMode::Center => cy * w + cx,
-            SourceMode::Random => ((self.rng.next_u64() as usize % h) * w + (self.rng.next_u64() as usize % w)),
+            SourceMode::Random => (self.rng.next_u64() as usize % h) * w + (self.rng.next_u64() as usize % w),
             SourceMode::Two => {
                 let x = if self.grains_added % 2 == 0 { (w / 3).max(1) } else { (2 * w / 3).min(w - 1) };
                 cy * w + x

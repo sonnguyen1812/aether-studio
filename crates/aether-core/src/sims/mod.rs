@@ -1,13 +1,17 @@
 pub mod boids;
 pub mod cloth;
+pub mod dla;
 pub mod fluid;
 pub mod fractal;
 pub mod ising;
+pub mod kuramoto;
 pub mod lorenz;
 pub mod nbody;
+pub mod orbital3d;
 pub mod pendulum;
 pub mod plasma;
 pub mod quantum;
+pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
 pub mod wave;
@@ -29,6 +33,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "sandpile" => Some(Box::new(sandpile::SandpileSim::new(width, height, seed))),
         "cloth" => Some(Box::new(cloth::ClothSim::new(width, height, seed))),
         "boids" => Some(Box::new(boids::BoidsSim::new(width, height, seed))),
+        "kuramoto" => Some(Box::new(kuramoto::KuramotoSim::new(width, height, seed))),
+        "rayoptics" => Some(Box::new(rayoptics::RayOpticsSim::new(width, height, seed))),
+        "dla" => Some(Box::new(dla::DlaSim::new(width, height, seed))),
+        "orbital3d" => Some(Box::new(orbital3d::Orbital3dSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -48,5 +56,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &sandpile::SandpileSim::META,
         &cloth::ClothSim::META,
         &boids::BoidsSim::META,
+        &kuramoto::KuramotoSim::META,
+        &rayoptics::RayOpticsSim::META,
+        &dla::DlaSim::META,
+        &orbital3d::Orbital3dSim::META,
     ]
 }

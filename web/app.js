@@ -2,96 +2,97 @@ const COLORMAPS = [
   "viridis", "inferno", "plasma", "magma", "turbo", "coolwarm",
   "ocean", "fire", "neon", "copper", "cyanotype", "grayscale",
 ];
-
 const $ = (id) => document.getElementById(id);
 
-let wasm = null;
-let metaList = [];
-let currentMeta = null;
-let currentSim = null;
-let running = true;
-let colormapId = 9;
-let lastTs = 0;
-let fps = 60;
-let lastMetricsAt = 0;
-let plotHistory = [];
-let plotKey = null;
-let stageW = 800;
-let stageH = 600;
-let scratchPtr = 0;
+let wasm = null, metaList = [], currentMeta = null, currentSim = null;
+let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0;
+let plotHistory = [], plotTimes = [], plotKey = null;
+let stageW = 800, stageH = 600, scratchPtr = 0;
+let paramState = {}, activePresetId = null, urlTimer = null;
+let loopStarted = false, eventsWired = false;
 
 const els = {
-  canvas: $("sim-canvas"),
-  stage: $("stage"),
-  loading: $("loading-overlay"),
-  simSelect: $("sim-select"),
-  simCategory: $("sim-category"),
-  simList: $("sim-list"),
-  creditText: $("credit-text"),
-  equation: $("equation"),
-  metricStrip: $("metric-strip"),
-  metricsTable: $("metrics-table"),
-  presetList: $("preset-list"),
-  controlsList: $("controls-list"),
-  colormapSelect: $("colormap-select"),
-  plotHeader: $("plot-header"),
-  plotCanvas: $("plot-canvas"),
-  simDescription: $("sim-description"),
-  btnPlay: $("btn-play"),
-  btnStep: $("btn-step"),
-  btnReset: $("btn-reset"),
-  btnFullscreen: $("btn-fullscreen"),
-  iconPause: $("icon-pause"),
-  iconPlay: $("icon-play"),
+  canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
+  simSelect: $("sim-select"), simCategory: $("sim-category"), simList: $("sim-list"),
+  creditText: $("credit-text"), equation: $("equation"), metricStrip: $("metric-strip"),
+  metricsTable: $("metrics-table"), presetList: $("preset-list"), controlsList: $("controls-list"),
+  colormapSelect: $("colormap-select"), plotHeader: $("plot-header"), plotCanvas: $("plot-canvas"),
+  simDescription: $("sim-description"), btnPlay: $("btn-play"), btnStep: $("btn-step"),
+  btnReset: $("btn-reset"), btnFullscreen: $("btn-fullscreen"),
+  iconPause: $("icon-pause"), iconPlay: $("icon-play"),
 };
-
 const ctx = els.canvas.getContext("2d", { alpha: false });
 const plotCtx = els.plotCanvas.getContext("2d");
-let offscreen = document.createElement("canvas");
-let offCtx = offscreen.getContext("2d");
+const offscreen = document.createElement("canvas");
+const offCtx = offscreen.getContext("2d");
 let imageData = null;
 
-function memoryU8(ptr, len) {
-  return new Uint8Array(wasm.memory.buffer, ptr, len);
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  if (props.className) node.className = props.className;
+  if (props.id) node.id = props.id;
+  if (props.type) node.type = props.type;
+  if (props.text !== undefined) node.textContent = props.text;
+  if (props.html !== undefined) node.innerHTML = props.html;
+  if (props.style) node.style.cssText = props.style;
+  if (props.attrs) for (const [k, v] of Object.entries(props.attrs)) node.setAttribute(k, v);
+  for (const c of children) if (c) node.appendChild(c);
+  return node;
 }
-function memoryF32(ptr, len) {
-  return new Float32Array(wasm.memory.buffer, ptr, len);
-}
+
+const memoryU8 = (ptr, len) => new Uint8Array(wasm.memory.buffer, ptr, len);
+const memoryF32 = (ptr, len) => new Float32Array(wasm.memory.buffer, ptr, len);
+
 function writeScratch(str) {
   const bytes = new TextEncoder().encode(str);
   const len = Math.min(bytes.length, wasm.aether_scratch_len());
   memoryU8(scratchPtr, len).set(bytes.subarray(0, len));
   return len;
 }
-function setParamF64(key, val) {
-  const len = writeScratch(key);
-  wasm.aether_set_param_f64(scratchPtr, len, val);
-}
-function setParamBool(key, val) {
-  const len = writeScratch(key);
-  wasm.aether_set_param_bool(scratchPtr, len, val ? 1 : 0);
-}
+const setParamF64 = (key, val) => wasm.aether_set_param_f64(scratchPtr, writeScratch(key), val);
+const setParamBool = (key, val) => wasm.aether_set_param_bool(scratchPtr, writeScratch(key), val ? 1 : 0);
 function setParamStr(key, val) {
-  const klen = writeScratch(key);
-  const vlen = writeScratch(val);
-  wasm.aether_set_param_str(scratchPtr, klen, scratchPtr, vlen);
+  const kb = new TextEncoder().encode(key), vb = new TextEncoder().encode(val);
+  const max = wasm.aether_scratch_len();
+  const klen = Math.min(kb.length, max);
+  const vlen = Math.min(vb.length, Math.max(0, max - klen));
+  const buf = memoryU8(scratchPtr, klen + vlen);
+  buf.set(kb.subarray(0, klen), 0);
+  buf.set(vb.subarray(0, vlen), klen);
+  wasm.aether_set_param_str(scratchPtr, klen, scratchPtr + klen, vlen);
 }
-function applyPreset(id) {
-  const len = writeScratch(id);
-  wasm.aether_apply_preset(scratchPtr, len);
+const applyPreset = (id) => wasm.aether_apply_preset(scratchPtr, writeScratch(id));
+
+function hideLoading() {
+  els.loading.classList.add("hidden");
+  els.loading.textContent = "Initializing engine…";
+}
+function showLoadingError(title, detail, onRetry) {
+  const box = el("div", { style: "max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;" },
+    el("div", { text: title, style: "font-family:var(--font-sans);font-size:14px;color:var(--terracotta);font-weight:600;" }),
+    el("div", { text: detail, style: "font-size:12px;line-height:1.5;color:var(--muted);" })
+  );
+  if (onRetry) {
+    const btn = el("button", { type: "button", className: "preset-btn", text: "Retry", style: "font-size:12px;padding:6px 14px;border-color:var(--copper);color:#fbead6;" });
+    btn.addEventListener("click", onRetry);
+    box.appendChild(btn);
+  }
+  els.loading.replaceChildren(box);
+  els.loading.classList.remove("hidden");
 }
 
 async function initWasm() {
   const res = await fetch("./aether_core.wasm");
+  if (!res.ok) throw new Error(`WASM fetch failed (${res.status} ${res.statusText || "error"})`);
   const bytes = await res.arrayBuffer();
+  if (!bytes.byteLength) throw new Error("WASM binary is empty");
   const { instance } = await WebAssembly.instantiate(bytes, {});
+  if (typeof instance.exports?.aether_create !== "function") throw new Error("Invalid WASM module: missing aether exports");
   wasm = instance.exports;
   scratchPtr = wasm.aether_scratch_ptr();
-  const metaPtr = wasm.aether_list_meta_ptr();
-  const metaLen = wasm.aether_list_meta_len();
-  const metaText = new TextDecoder().decode(memoryU8(metaPtr, metaLen));
-  metaList = JSON.parse(metaText);
-  els.loading.classList.add("hidden");
+  metaList = JSON.parse(new TextDecoder().decode(memoryU8(wasm.aether_list_meta_ptr(), wasm.aether_list_meta_len())));
+  if (!Array.isArray(metaList) || !metaList.length) throw new Error("Simulation metadata is empty");
+  hideLoading();
 }
 
 function resizeCanvas() {
@@ -105,83 +106,170 @@ function resizeCanvas() {
   if (wasm) wasm.aether_resize(stageW, stageH);
 }
 
+function buildSidebarSearch() {
+  if ($("sim-search")) return;
+  const rail = document.querySelector(".rail-left");
+  if (!rail || !els.simList) return;
+  const input = el("input", {
+    id: "sim-search", type: "search",
+    attrs: { placeholder: "Filter simulations…", "aria-label": "Filter simulations" },
+    style: "display:block;width:calc(100% - 16px);margin:0 8px 6px;padding:6px 8px;" +
+      "background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong);" +
+      "border-radius:var(--radius);font-family:var(--font-sans);font-size:12px;",
+  });
+  input.addEventListener("input", () => filterSimList(input.value));
+  els.simList.parentNode.insertBefore(input, els.simList);
+}
+
+function filterSimList(query) {
+  const needle = String(query || "").trim().toLowerCase();
+  let label = null, hasMatch = false;
+  for (const node of Array.from(els.simList.children)) {
+    if (node.classList.contains("sim-group-label")) {
+      if (label) label.style.display = hasMatch ? "" : "none";
+      label = node; hasMatch = false;
+    } else if (node.classList.contains("sim-item")) {
+      const meta = metaList.find((m) => m.id === node.dataset.simId);
+      const hay = meta ? `${meta.name} ${meta.category} ${meta.id}`.toLowerCase() : "";
+      const match = !needle || hay.includes(needle);
+      node.style.display = match ? "" : "none";
+      if (match) hasMatch = true;
+    }
+  }
+  if (label) label.style.display = hasMatch ? "" : "none";
+}
+
 function buildSelectors() {
   els.simSelect.innerHTML = "";
   els.simList.innerHTML = "";
   const groups = new Map();
   for (const meta of metaList) {
-    const opt = document.createElement("option");
-    opt.value = meta.id;
-    opt.textContent = meta.name;
-    els.simSelect.appendChild(opt);
+    els.simSelect.appendChild(el("option", { text: meta.name, attrs: { value: meta.id } }));
     if (!groups.has(meta.category)) groups.set(meta.category, []);
     groups.get(meta.category).push(meta);
   }
   for (const [cat, items] of groups) {
-    const lbl = document.createElement("div");
-    lbl.className = "sim-group-label";
-    lbl.textContent = cat;
-    els.simList.appendChild(lbl);
+    els.simList.appendChild(el("div", { className: "sim-group-label", text: cat }));
     for (const m of items) {
-      const btn = document.createElement("button");
-      btn.className = "sim-item";
+      const btn = el("button", { className: "sim-item", html: `<span>${m.name}</span><span class="sim-item-dot"></span>` });
       btn.dataset.simId = m.id;
-      btn.innerHTML = `<span>${m.name}</span><span class="sim-item-dot"></span>`;
       btn.addEventListener("click", () => selectSim(m.id));
       els.simList.appendChild(btn);
     }
   }
   for (const cm of COLORMAPS) {
-    const opt = document.createElement("option");
-    opt.value = cm;
-    opt.textContent = cm[0].toUpperCase() + cm.slice(1);
-    els.colormapSelect.appendChild(opt);
+    els.colormapSelect.appendChild(el("option", { text: cm[0].toUpperCase() + cm.slice(1), attrs: { value: cm } }));
   }
+  const search = $("sim-search");
+  if (search && search.value) filterSimList(search.value);
 }
 
-function selectSim(id) {
-  const meta = metaList.find((m) => m.id === id) || metaList[0];
-  if (!meta) return;
-  currentMeta = meta;
-  const created = wasm.aether_create(scratchPtr, writeScratch(meta.id), stageW, stageH, 1337);
-  if (!created) {
-    els.loading.textContent = `Failed to initialize ${meta.name}`;
-    els.loading.classList.remove("hidden");
-    return;
+function buildExportGroup() {
+  const rail = document.querySelector(".rail-right");
+  if (!rail || $("export-png-btn")) return;
+  const svg = (body) =>
+    `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const iconPng = svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>');
+  const iconCsv = svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>');
+  const mkBtn = (id, label, icon, handler) => {
+    const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
+      style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
+    btn.addEventListener("click", handler);
+    return btn;
+  };
+  const row = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;" },
+    mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG),
+    mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV)
+  );
+  const section = el("section", { id: "export-panel", className: "panel-block" },
+    el("div", { className: "block-title", text: "Export" }), row);
+  const desc = rail.querySelector(".desc-block");
+  if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { attrs: { href: url, download: filename } });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportPNG() {
+  if (!currentSim) return;
+  renderFrame();
+  const name = `aether-${currentSim}.png`;
+  const saveUrl = () => {
+    const a = el("a", { attrs: { href: els.canvas.toDataURL("image/png"), download: name } });
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  if (els.canvas.toBlob) els.canvas.toBlob((blob) => (blob ? triggerDownload(blob, name) : saveUrl()), "image/png");
+  else saveUrl();
+}
+function exportCSV() {
+  if (!currentSim) return;
+  const col = (plotKey || "value").replace(/[",\n]/g, "_");
+  const lines = [`timestamp_ms,iso_timestamp,${col}`];
+  for (let i = 0; i < plotHistory.length; i++) {
+    const ms = plotTimes[i] ?? Date.now();
+    lines.push(`${ms},${new Date(ms).toISOString()},${plotHistory[i]}`);
   }
+  triggerDownload(new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" }), `aether-${currentSim}-telemetry.csv`);
+}
+function defaultParamsFor(meta) {
+  const out = {};
+  for (const c of meta.controls || []) if (c.key !== "preset" && c.type !== "button") out[c.key] = c.default;
+  return out;
+}
+function clearActivePreset() {
+  if (!activePresetId) return;
+  activePresetId = null;
+  updatePresetHighlight();
+}
+function updatePresetHighlight() {
+  els.presetList.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b.dataset.presetId === activePresetId));
+}
+
+function selectSim(id, opts = {}) {
+  if (!wasm) return false;
+  const meta = metaList.find((m) => m.id === id) || metaList[0];
+  if (!meta) return false;
+  if (!wasm.aether_create(scratchPtr, writeScratch(meta.id), stageW, stageH, 1337)) {
+    showLoadingError(
+      `Failed to initialize ${meta.name}`,
+      "The simulation could not be created by the WebAssembly engine. Retry or select another simulation.",
+      () => selectSim(meta.id)
+    );
+    return false;
+  }
+  hideLoading();
+  currentMeta = meta;
   currentSim = meta.id;
-  plotHistory = [];
-  plotKey = null;
+  plotHistory = []; plotTimes = []; plotKey = null;
+  paramState = defaultParamsFor(meta);
+  activePresetId = opts.preset !== undefined ? opts.preset : (meta.presets?.[0]?.id ?? null);
   els.simSelect.value = meta.id;
   els.simCategory.textContent = meta.category;
   els.equation.textContent = meta.equation || "";
   els.simDescription.textContent = meta.description || "";
-  colormapId = Math.max(0, COLORMAPS.indexOf(meta.defaultColormap || "viridis"));
+  const cmIdx = COLORMAPS.indexOf(opts.colormap || meta.defaultColormap || "viridis");
+  colormapId = cmIdx >= 0 ? cmIdx : Math.max(0, COLORMAPS.indexOf(meta.defaultColormap || "viridis"));
   els.colormapSelect.value = COLORMAPS[colormapId];
-  document.querySelectorAll(".sim-item").forEach((el) => {
-    el.classList.toggle("active", el.dataset.simId === meta.id);
-  });
-  renderPresets();
-  renderControls();
-  updateMetrics(true);
-  updateUrl();
+  document.querySelectorAll(".sim-item").forEach((n) => n.classList.toggle("active", n.dataset.simId === meta.id));
+  renderPresets(); renderControls(); updateMetrics(true); scheduleUrlUpdate();
+  return true;
 }
 
 function renderPresets() {
   els.presetList.innerHTML = "";
   for (const p of currentMeta.presets || []) {
-    const btn = document.createElement("button");
-    btn.className = "preset-btn";
-    if (p.id === (currentMeta.presets[0]?.id) && plotHistory.length === 0) btn.classList.add("active");
-    btn.textContent = p.name;
+    const btn = el("button", { className: "preset-btn", text: p.name });
+    btn.dataset.presetId = p.id;
+    if (p.id === activePresetId) btn.classList.add("active");
     btn.addEventListener("click", () => {
+      activePresetId = p.id;
       applyPreset(p.id);
-      plotHistory = [];
-      renderControls();
-      els.presetList.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      updateMetrics(true);
-      updateUrl();
+      plotHistory = []; plotTimes = [];
+      paramState = defaultParamsFor(currentMeta);
+      renderControls(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
     });
     els.presetList.appendChild(btn);
   }
@@ -191,60 +279,38 @@ function renderControls() {
   els.controlsList.innerHTML = "";
   for (const c of currentMeta.controls || []) {
     if (c.key === "preset" || c.type === "button") continue;
+    const cur = c.key in paramState ? paramState[c.key] : c.default;
     if (c.type === "range") {
-      const row = document.createElement("label");
-      row.className = "control-row";
-      const head = document.createElement("div");
-      head.className = "control-head";
-      const label = document.createElement("span");
-      label.textContent = c.label;
-      const val = document.createElement("span");
-      val.className = "control-val";
-      val.textContent = fmtNum(c.default);
-      head.append(label, val);
-      const input = document.createElement("input");
-      input.type = "range";
-      input.min = c.min; input.max = c.max; input.step = c.step; input.value = c.default;
+      const val = el("span", { className: "control-val", text: fmtNum(Number(cur)) });
+      const head = el("div", { className: "control-head" }, el("span", { text: c.label }), val);
+      const input = el("input", { type: "range", attrs: { min: c.min, max: c.max, step: c.step } });
+      input.value = cur;
       input.addEventListener("input", () => {
         const v = Number(input.value);
-        val.textContent = fmtNum(v);
-        setParamF64(c.key, v);
-        updateUrl();
+        paramState[c.key] = v; val.textContent = fmtNum(v);
+        setParamF64(c.key, v); clearActivePreset(); scheduleUrlUpdate();
       });
-      row.append(head, input);
-      els.controlsList.appendChild(row);
+      els.controlsList.appendChild(el("label", { className: "control-row" }, head, input));
     } else if (c.type === "toggle") {
-      const row = document.createElement("label");
-      row.className = "select-row";
-      const span = document.createElement("span");
-      span.textContent = c.label;
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.checked = Boolean(c.default);
+      const input = el("input", { type: "checkbox" });
+      input.checked = Boolean(cur);
       input.addEventListener("change", () => {
-        setParamBool(c.key, input.checked);
-        updateUrl();
+        paramState[c.key] = input.checked;
+        setParamBool(c.key, input.checked); clearActivePreset(); scheduleUrlUpdate();
       });
-      row.append(span, input);
-      els.controlsList.appendChild(row);
+      els.controlsList.appendChild(el("label", { className: "select-row" }, el("span", { text: c.label }), input));
     } else if (c.type === "select") {
-      const row = document.createElement("label");
-      row.className = "control-row";
-      const span = document.createElement("span");
-      span.textContent = c.label;
-      const sel = document.createElement("select");
+      const sel = el("select");
       for (const opt of c.options || []) {
-        const o = document.createElement("option");
-        o.value = opt.value; o.textContent = opt.label;
-        if (opt.value === c.default) o.selected = true;
+        const o = el("option", { text: opt.label, attrs: { value: opt.value } });
+        if (opt.value === cur) o.selected = true;
         sel.appendChild(o);
       }
       sel.addEventListener("change", () => {
-        setParamStr(c.key, sel.value);
-        updateUrl();
+        paramState[c.key] = sel.value;
+        setParamStr(c.key, sel.value); clearActivePreset(); scheduleUrlUpdate();
       });
-      row.append(span, sel);
-      els.controlsList.appendChild(row);
+      els.controlsList.appendChild(el("label", { className: "control-row" }, el("span", { text: c.label }), sel));
     }
   }
 }
@@ -255,64 +321,105 @@ function fmtNum(v) {
   return Math.abs(v) < 0.01 ? v.toFixed(4) : v.toFixed(2);
 }
 
-function updateUrl() {
-  if (!currentMeta) return;
+function serializeState() {
+  if (!currentMeta) return "";
   const p = new URLSearchParams();
   p.set("sim", currentMeta.id);
-  history.replaceState(null, "", "#" + p.toString());
+  p.set("colormap", COLORMAPS[colormapId] || "viridis");
+  if (activePresetId) p.set("preset", activePresetId);
+  for (const c of currentMeta.controls || []) {
+    if (c.key === "preset" || c.type === "button" || !(c.key in paramState)) continue;
+    const v = paramState[c.key];
+    p.set("p." + c.key, c.type === "toggle" ? String(Boolean(v)) : String(v));
+  }
+  return p.toString();
+}
+
+function scheduleUrlUpdate() {
+  if (!currentMeta) return;
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    urlTimer = null;
+    if (!currentMeta) return;
+    const next = "#" + serializeState();
+    if (location.hash !== next) history.replaceState(null, "", next);
+  }, 120);
+}
+
+function applyHashState(rawHash = location.hash) {
+  if (!wasm || !metaList.length) return;
+  clearTimeout(urlTimer); urlTimer = null;
+  const p = new URLSearchParams(rawHash.replace(/^#/, ""));
+  const meta = metaList.find((m) => m.id === p.get("sim")) || metaList.find((m) => m.id === currentSim) || metaList[0];
+  if (!meta) return;
+  const cmParam = p.get("colormap") || p.get("cm");
+  const presetParam = p.has("preset") ? p.get("preset") : undefined;
+  const presetValid = Boolean(presetParam && (meta.presets || []).some((pr) => pr.id === presetParam));
+  const hasParamKeys = Array.from(p.keys()).some((k) => k.startsWith("p.") || (meta.controls || []).some((c) => c.key === k));
+  const initialPreset = presetParam !== undefined ? (presetValid ? presetParam : null) : (hasParamKeys ? null : (meta.presets?.[0]?.id ?? null));
+  const cmName = cmParam && COLORMAPS.includes(cmParam) ? cmParam : (meta.defaultColormap || "viridis");
+  if (!selectSim(meta.id, { colormap: cmName, preset: initialPreset })) return;
+  if (presetValid) { activePresetId = presetParam; applyPreset(presetParam); updatePresetHighlight(); }
+  for (const c of meta.controls || []) {
+    if (c.key === "preset" || c.type === "button") continue;
+    const raw = p.has("p." + c.key) ? p.get("p." + c.key) : (p.has(c.key) ? p.get(c.key) : null);
+    if (raw === null) continue;
+    let v = raw;
+    if (c.type === "range") {
+      v = Number(raw);
+      if (!Number.isFinite(v)) continue;
+      v = Math.min(c.max, Math.max(c.min, v));
+    } else if (c.type === "toggle") {
+      v = raw === "true" || raw === "1" || raw === "on";
+    } else if (c.type === "select" && (c.options || []).length && !c.options.some((o) => o.value === v)) continue;
+    paramState[c.key] = v;
+    const isDefault = c.type === "toggle" ? Boolean(v) === Boolean(c.default) : String(v) === String(c.default);
+    if (presetParam && isDefault) continue;
+    if (c.type === "range") setParamF64(c.key, v);
+    else if (c.type === "toggle") setParamBool(c.key, v);
+    else if (c.type === "select") setParamStr(c.key, v);
+    if (presetParam) { activePresetId = null; updatePresetHighlight(); }
+  }
+  els.colormapSelect.value = COLORMAPS[colormapId];
+  renderControls(); renderPresets(); updateMetrics(true); scheduleUrlUpdate();
 }
 
 function renderFrame() {
   const mode = wasm.aether_render(colormapId);
   if (mode === 0) {
-    const pw = wasm.aether_pixel_width();
-    const ph = wasm.aether_pixel_height();
-    const ptr = wasm.aether_pixel_ptr();
-    const len = wasm.aether_pixel_len();
+    const pw = wasm.aether_pixel_width(), ph = wasm.aether_pixel_height();
+    const ptr = wasm.aether_pixel_ptr(), len = wasm.aether_pixel_len();
     if (!pw || !ph || !len) return;
     if (offscreen.width !== pw || offscreen.height !== ph) {
-      offscreen.width = pw;
-      offscreen.height = ph;
+      offscreen.width = pw; offscreen.height = ph;
       imageData = offCtx.createImageData(pw, ph);
     }
-    const src = memoryU8(ptr, len);
-    imageData.data.set(src);
+    imageData.data.set(memoryU8(ptr, len));
     offCtx.putImageData(imageData, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(offscreen, 0, 0, pw, ph, 0, 0, stageW, stageH);
   } else {
-    const bgPtr = scratchPtr;
-    wasm.aether_background(bgPtr);
-    const bg = memoryF32(bgPtr, 3);
+    wasm.aether_background(scratchPtr);
+    const bg = memoryF32(scratchPtr, 3);
     ctx.fillStyle = `rgb(${Math.round(bg[0] * 255)},${Math.round(bg[1] * 255)},${Math.round(bg[2] * 255)})`;
     ctx.fillRect(0, 0, stageW, stageH);
-
-    const segPtr = wasm.aether_segments_ptr();
-    const segLen = wasm.aether_segments_len();
+    const segPtr = wasm.aether_segments_ptr(), segLen = wasm.aether_segments_len();
     if (segLen > 0) {
       const segs = memoryF32(segPtr, segLen);
       ctx.lineCap = "round";
       for (let i = 0; i + 7 < segLen; i += 8) {
         ctx.strokeStyle = `rgba(${Math.round(segs[i + 4] * 255)},${Math.round(segs[i + 5] * 255)},${Math.round(segs[i + 6] * 255)},${segs[i + 7].toFixed(3)})`;
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(segs[i], segs[i + 1]);
-        ctx.lineTo(segs[i + 2], segs[i + 3]);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(segs[i], segs[i + 1]); ctx.lineTo(segs[i + 2], segs[i + 3]); ctx.stroke();
       }
     }
-
-    const circPtr = wasm.aether_circles_ptr();
-    const circLen = wasm.aether_circles_len();
+    const circPtr = wasm.aether_circles_ptr(), circLen = wasm.aether_circles_len();
     if (circLen > 0) {
       const circs = memoryF32(circPtr, circLen);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i + 6 < circLen; i += 7) {
         ctx.fillStyle = `rgba(${Math.round(circs[i + 3] * 255)},${Math.round(circs[i + 4] * 255)},${Math.round(circs[i + 5] * 255)},${circs[i + 6].toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(circs[i], circs[i + 1], Math.max(0.5, circs[i + 2]), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(circs[i], circs[i + 1], Math.max(0.5, circs[i + 2]), 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -323,28 +430,20 @@ function updateMetrics(force = false) {
   const now = performance.now();
   if (!force && now - lastMetricsAt < 160) return;
   lastMetricsAt = now;
-  const ptr = wasm.aether_metrics_ptr();
-  const len = wasm.aether_metrics_len();
-  const text = new TextDecoder().decode(memoryU8(ptr, len));
+  const text = new TextDecoder().decode(memoryU8(wasm.aether_metrics_ptr(), wasm.aether_metrics_len()));
   let data;
   try { data = JSON.parse(text); } catch { return; }
   els.metricStrip.innerHTML = "";
   els.metricsTable.innerHTML = "";
-  (data.metrics || []).forEach(([k, v], idx) => {
-    const pill = document.createElement("span");
-    pill.className = "metric-pill";
-    pill.innerHTML = `<span class="k">${k}</span><span class="v">${v}</span>`;
-    els.metricStrip.appendChild(pill);
-
-    const row = document.createElement("div");
-    row.className = "metric-row";
-    row.innerHTML = `<span class="mk">${k}</span><span class="mv">${v}</span>`;
-    els.metricsTable.appendChild(row);
+  (data.metrics || []).forEach(([k, v]) => {
+    els.metricStrip.appendChild(el("span", { className: "metric-pill", html: `<span class="k">${k}</span><span class="v">${v}</span>` }));
+    els.metricsTable.appendChild(el("div", { className: "metric-row", html: `<span class="mk">${k}</span><span class="mv">${v}</span>` }));
   });
   if (data.plotKey && typeof data.plotValue === "number") {
     plotKey = data.plotKey;
     plotHistory.push(data.plotValue);
-    if (plotHistory.length > 90) plotHistory.shift();
+    plotTimes.push(Date.now());
+    if (plotHistory.length > 90) { plotHistory.shift(); plotTimes.shift(); }
     els.plotHeader.innerHTML = `<span class="plot-name">${plotKey}</span><span class="plot-val">${fmtNum(data.plotValue)}</span>`;
     drawPlot();
   } else {
@@ -353,25 +452,19 @@ function updateMetrics(force = false) {
 }
 
 function drawPlot() {
-  const w = els.plotCanvas.width;
-  const h = els.plotCanvas.height;
+  const w = els.plotCanvas.width, h = els.plotCanvas.height;
   plotCtx.clearRect(0, 0, w, h);
-  plotCtx.fillStyle = "#0b0e11";
-  plotCtx.fillRect(0, 0, w, h);
-  // calibrated grid
-  plotCtx.strokeStyle = "rgba(154, 164, 160, 0.14)";
-  plotCtx.lineWidth = 1;
+  plotCtx.fillStyle = "#0b0e11"; plotCtx.fillRect(0, 0, w, h);
+  plotCtx.strokeStyle = "rgba(154, 164, 160, 0.14)"; plotCtx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     const y = (h / 4) * i + 0.5;
     plotCtx.beginPath(); plotCtx.moveTo(0, y); plotCtx.lineTo(w, y); plotCtx.stroke();
   }
   if (plotHistory.length < 2) return;
-  let min = Math.min(...plotHistory);
-  let max = Math.max(...plotHistory);
+  let min = Math.min(...plotHistory), max = Math.max(...plotHistory);
   if (min === max) { min -= 1; max += 1; }
   const pad = 14;
-  plotCtx.strokeStyle = "#6fb3c8";
-  plotCtx.lineWidth = 2;
+  plotCtx.strokeStyle = "#6fb3c8"; plotCtx.lineWidth = 2;
   plotCtx.beginPath();
   plotHistory.forEach((v, i) => {
     const x = pad + (i / (plotHistory.length - 1)) * (w - pad * 2);
@@ -390,33 +483,24 @@ function togglePlay() {
   els.iconPause.hidden = !running;
   els.iconPlay.hidden = running;
 }
-
 function resetSim() {
   if (!wasm) return;
-  wasm.aether_reset();
-  plotHistory = [];
-  updateMetrics(true);
+  wasm.aether_reset(); plotHistory = []; plotTimes = []; updateMetrics(true);
 }
-
 function stepOnce() {
   if (!wasm) return;
-  wasm.aether_step(1 / 60);
-  renderFrame();
-  updateMetrics(true);
+  wasm.aether_step(1 / 60); renderFrame(); updateMetrics(true);
 }
-
 function loop(ts) {
   const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
   lastTs = ts;
   if (dt > 0) fps = fps * 0.92 + (1 / dt) * 0.08;
   if (wasm && currentMeta) {
     if (running) wasm.aether_step(dt);
-    renderFrame();
-    updateMetrics(false);
+    renderFrame(); updateMetrics(false);
   }
   requestAnimationFrame(loop);
 }
-
 async function fetchCredit() {
   try {
     const res = await fetch("/credit.json", { cache: "no-store" });
@@ -427,6 +511,8 @@ async function fetchCredit() {
 }
 
 function wireEvents() {
+  if (eventsWired) return;
+  eventsWired = true;
   els.simSelect.addEventListener("change", () => selectSim(els.simSelect.value));
   els.btnPlay.addEventListener("click", togglePlay);
   els.btnStep.addEventListener("click", stepOnce);
@@ -437,6 +523,7 @@ function wireEvents() {
   });
   els.colormapSelect.addEventListener("change", () => {
     colormapId = Math.max(0, COLORMAPS.indexOf(els.colormapSelect.value));
+    scheduleUrlUpdate();
   });
   els.canvas.addEventListener("pointerdown", (e) => wasm?.aether_pointer(0, e.offsetX, e.offsetY, e.buttons));
   els.canvas.addEventListener("pointermove", (e) => wasm?.aether_pointer(1, e.offsetX, e.offsetY, e.buttons));
@@ -447,37 +534,47 @@ function wireEvents() {
     wasm.aether_pointer(3, e.offsetX, e.offsetY, e.deltaY > 0 ? 1 : 0);
   }, { passive: false });
   window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("hashchange", () => applyHashState(location.hash));
   window.addEventListener("keydown", (e) => {
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
+    else if (e.key >= "1" && e.key <= "9") {
+      const idx = Number(e.key) - 1;
+      if (metaList[idx]) selectSim(metaList[idx].id);
+    }
   });
 }
 
-async function main() {
-  wireEvents();
-  try {
-    await initWasm();
-  } catch (err) {
-    els.loading.textContent = "Failed to load WebAssembly engine. Run `cargo build --release --target wasm32-unknown-unknown -p aether-wasm` and copy to web/aether_core.wasm.";
-    return;
-  }
-  buildSelectors();
-  resizeCanvas();
-  const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
-  selectSim(hash.get("sim") || metaList[0]?.id || "nbody");
-  fetchCredit();
-  setInterval(fetchCredit, 15000);
-  requestAnimationFrame(loop);
+function exposeDebugApi() {
   window.__aether = {
-    get sim() { return currentSim; },
-    get meta() { return currentMeta; },
+    get sim() { return currentSim; }, get meta() { return currentMeta; },
     selectSim, stepOnce, resetSim, togglePlay,
-    get running() { return running; },
-    get fps() { return fps; },
+    get running() { return running; }, get fps() { return fps; },
+    getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
   };
 }
-
-main();
+async function boot() {
+  try {
+    if (!wasm) await initWasm();
+  } catch (err) {
+    showLoadingError(
+      "Failed to load WebAssembly engine",
+      (err?.message ? err.message + " — " : "") +
+        "Run `cargo build --release --target wasm32-unknown-unknown -p aether-wasm` and copy to web/aether_core.wasm.",
+      boot
+    );
+    return;
+  }
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas();
+  applyHashState(location.hash);
+  exposeDebugApi();
+  if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
+  fetchCredit();
+  setInterval(fetchCredit, 15000);
+}
+wireEvents();
+boot();
