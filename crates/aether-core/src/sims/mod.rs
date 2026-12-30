@@ -64,7 +64,9 @@ pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
 pub mod relativity;
+pub mod rayleigh_taylor;
 pub mod rigid_body;
+pub mod rossler_attractor;
 pub mod sandpile;
 pub mod seismic;
 pub mod shock_tube;
@@ -169,6 +171,8 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "three_body" => Some(Box::new(three_body::ThreeBodySim::new(width, height, seed))),
         "fitzhugh_nagumo" => Some(Box::new(fitzhugh_nagumo::FitzhughNagumoSim::new(width, height, seed))),
         "mandelbulb" => Some(Box::new(mandelbulb::MandelbulbSim::new(width, height, seed))),
+        "rossler_attractor" => Some(Box::new(rossler_attractor::RosslerAttractorSim::new(width, height, seed))),
+        "rayleigh_taylor" => Some(Box::new(rayleigh_taylor::RayleighTaylorSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -258,5 +262,7 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &three_body::ThreeBodySim::META,
         &fitzhugh_nagumo::FitzhughNagumoSim::META,
         &mandelbulb::MandelbulbSim::META,
+        &rossler_attractor::RosslerAttractorSim::META,
+        &rayleigh_taylor::RayleighTaylorSim::META,
     ]
 }
