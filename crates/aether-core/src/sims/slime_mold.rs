@@ -56,6 +56,7 @@ struct Agent {
 struct Maze {
     open: Vec<bool>,
     edges: Vec<(u16, u16)>,
+    len: Vec<f32>,
     d: Vec<f32>,
     q: Vec<f32>,
     p: Vec<f32>,
@@ -107,6 +108,7 @@ pub struct SlimeMoldSim {
     active_veins: f64,
     path_length: f64,
     mean_flow: f64,
+    flow_reversal: f64,
     sync_order: f64,
     habituation: f64,
     anticipation: f64,
@@ -154,6 +156,7 @@ impl SlimeMoldSim {
             maze: Maze {
                 open: vec![false; MN],
                 edges: Vec::new(),
+                len: Vec::new(),
                 d: Vec::new(),
                 q: Vec::new(),
                 p: vec![0.0; MN],
@@ -176,6 +179,7 @@ impl SlimeMoldSim {
             active_veins: 0.0,
             path_length: 0.0,
             mean_flow: 0.0,
+            flow_reversal: 0.0,
             sync_order: 0.0,
             habituation: 0.0,
             anticipation: 0.0,
@@ -300,9 +304,9 @@ impl SlimeMoldSim {
             }
             if memory {
                 let gx = a.x as i32;
-                let in_strip = gx >= (GW / 2 - 4) as i32 && gx <= (GW / 2 + 4) as i32;
+                let in_strip = (gx - (GW / 2) as i32).abs() <= 14;
                 let hh = &mut self.hab[i];
-                if in_strip && strip_on && self.repel[idx] > 0.2 {
+                if in_strip && strip_on {
                     *hh = (*hh + 0.006 * scale as f32 * (1.0 - *hh)).clamp(0.0, 1.0);
                 } else if !strip_on {
                     *hh = (*hh - 0.002 * scale as f32 * *hh).clamp(0.0, 1.0);
@@ -404,9 +408,14 @@ impl SlimeMoldSim {
         let src = MW + 1;
         let sink = (MH - 3) * MW + (MW - 3);
         let ecount = edges.len();
+        let mut len = Vec::with_capacity(ecount);
+        for _ in 0..ecount {
+            len.push(1.0 + 0.15 * self.rand() as f32);
+        }
         self.maze = Maze {
             open,
             edges,
+            len,
             d: vec![1.0; ecount],
             q: vec![0.0; ecount],
             p: vec![0.0; MN],
@@ -461,7 +470,7 @@ impl SlimeMoldSim {
                 let mut sum_c = 0.0f32;
                 let mut sum_cp = 0.0f32;
                 for &(e, v) in &m.adj[u] {
-                    let c = m.d[e as usize];
+                    let c = m.d[e as usize] / m.len[e as usize];
                     sum_c += c;
                     sum_cp += c * m.p[v as usize];
                 }
@@ -475,7 +484,7 @@ impl SlimeMoldSim {
         let mut sum_q = 0.0f32;
         for e in 0..ecount {
             let (u, v) = m.edges[e];
-            let q = m.d[e] * (m.p[u as usize] - m.p[v as usize]);
+            let q = (m.d[e] / m.len[e as usize]) * (m.p[u as usize] - m.p[v as usize]);
             m.q[e] = q;
             sum_q += q.abs();
         }
@@ -530,7 +539,7 @@ impl SlimeMoldSim {
         for y in 0..SH {
             for x in 0..SW {
                 let i = y * SW + x;
-                phi[i] = (0.22 * (x as f64 + y as f64) + 0.2 * (self.rand() - 0.5)) as f32;
+                phi[i] = (0.12 * x as f64 + 0.1 * (self.rand() - 0.5)) as f32;
                 omega[i] = (TAU / 60.0 * (1.0 + 0.05 * (self.rand() - 0.5))) as f32;
             }
         }
@@ -554,10 +563,11 @@ impl SlimeMoldSim {
         if ecount == 0 {
             return;
         }
-        let v0 = 0.3f32;
+        let v0 = 0.6f32;
         let mut src = vec![0.0f32; SN];
         for i in 0..SN {
-            src[i] = -v0 * st.omega[i] * st.phi[i].cos();
+            let x = (i % SW) as f32 / (SW - 1) as f32;
+            src[i] = -v0 * st.omega[i] * st.phi[i].cos() * (0.4 + 0.6 * x);
         }
         let mut c = vec![0.0f32; ecount];
         for e in 0..ecount {
@@ -579,15 +589,25 @@ impl SlimeMoldSim {
         }
         st.p[0] = 0.0;
         let mut sum_q = 0.0f32;
+        let mut h_net = 0.0f64;
+        let mut h_abs = 0.0f64;
         for e in 0..ecount {
             let (u, v) = st.edges[e];
             let q = c[e] * (st.p[u as usize] - st.p[v as usize]);
             st.q[e] = q;
             sum_q += q.abs();
+            if (v as usize) == (u as usize) + 1 && (u as usize) % SW + 1 < SW {
+                let qd = q as f64;
+                if qd.is_finite() {
+                    h_net += qd.signum() * qd.abs();
+                    h_abs += qd.abs();
+                }
+            }
             let r = st.r[e];
             let tau = q.abs() / (r * r * r + 0.05);
             st.r[e] = (r + (0.02 * scale) as f32 * (tau - 0.4 * r)).clamp(0.15, 2.2);
         }
+        self.flow_reversal = if h_abs > 1e-12 { (h_net / h_abs).clamp(-1.0, 1.0) } else { 0.0 };
         let mut new_phi = st.phi.clone();
         for u in 0..SN {
             let mut couple = 0.0f32;
@@ -595,7 +615,7 @@ impl SlimeMoldSim {
             for &(_, v) in &st.adj[u] {
                 couple += (st.phi[v as usize] - st.phi[u]).sin();
             }
-            let dphi = st.omega[u] + 0.25 * couple / deg;
+            let dphi = st.omega[u] + 0.8 * couple / deg;
             new_phi[u] = (st.phi[u] + (scale as f32) * dphi).rem_euclid(std::f32::consts::TAU);
         }
         st.phi = new_phi;
@@ -624,12 +644,13 @@ impl SlimeMoldSim {
                 self.repel[gy * GW + gx] = 1.0;
             }
         }
-        self.spawn_agents(GW as f32 * 0.15, GH as f32 * 0.5, 10.0);
+        self.spawn_agents(GW as f32 * 0.34, GH as f32 * 0.5, 8.0);
         self.habituation = 0.0;
         self.anticipation = 0.0;
     }
 
     fn init_layout(&mut self) {
+        self.flow_reversal = 0.0;
         let mode = self.behavior_mode.clone();
         match mode.as_str() {
             "maze" => self.build_maze(),
@@ -786,6 +807,7 @@ impl Simulation for SlimeMoldSim {
             ("Active Veins".into(), format!("{:.0}", self.active_veins)),
             ("Path Length".into(), format!("{:.0}", self.path_length)),
             ("Mean Flow".into(), format!("{:.4}", self.mean_flow)),
+            ("Flow Reversal".into(), format!("{:.3}", self.flow_reversal)),
             ("Sync Order".into(), format!("{:.3}", self.sync_order)),
             ("Habituation".into(), format!("{:.3}", self.habituation)),
             ("Anticipation".into(), format!("{:.2}", self.anticipation)),
@@ -823,20 +845,31 @@ impl Simulation for SlimeMoldSim {
                 }
                 node_v[u] = (1.0 + best).ln() / log_max;
             }
-            node_v[self.maze.src] = 1.0;
-            node_v[self.maze.sink] = 1.0;
+            node_v[self.maze.src] = 1.25;
+            node_v[self.maze.sink] = 1.15;
+            let src_x = (self.maze.src % MW) as f32 + 0.5;
+            let src_y = (self.maze.src / MW) as f32 + 0.5;
+            let sink_x = (self.maze.sink % MW) as f32 + 0.5;
+            let sink_y = (self.maze.sink / MW) as f32 + 0.5;
             for py in 0..h {
                 for px in 0..w {
                     let gx = (px * MW / w).min(MW - 1);
                     let gy = (py * MH / h).min(MH - 1);
-                    let v = node_v[gy * MW + gx];
+                    let fx = (px as f32 + 0.5) * MW as f32 / w as f32;
+                    let fy = (py as f32 + 0.5) * MH as f32 / h as f32;
+                    let mut v = node_v[gy * MW + gx];
+                    if (fx - src_x).abs() <= 0.75 && (fy - src_y).abs() <= 0.75 {
+                        v = 1.25;
+                    } else if (fx - sink_x).abs() <= 0.75 && (fy - sink_y).abs() <= 0.75 {
+                        v = 1.15;
+                    }
                     self.render_buf[py * w + px] = v;
                     if v > mx {
                         mx = v;
                     }
                 }
             }
-            self.sample_to_out(w, h, out, colormap, 1.0);
+            self.sample_to_out(w, h, out, colormap, mx.max(1.0));
             return true;
         }
         if mode == "streaming" {
@@ -846,7 +879,11 @@ impl Simulation for SlimeMoldSim {
                 let (u, v) = st.edges[e];
                 let (ux, uy) = ((u as usize % SW) as f32, (u as usize / SW) as f32);
                 let (vx, vy) = ((v as usize % SW) as f32, (v as usize / SW) as f32);
-                let b = (st.r[e] * 0.9) * (0.5 + 0.5 * (st.q[e] * 3.0).tanh());
+                let r = st.r[e];
+                let active = ((r - 0.35) / 1.2).clamp(0.0, 1.0);
+                let flow_dir = (st.q[e] * 6.0).tanh();
+                let raw = (r * (0.85 + 0.65 * active)) * (0.55 + 0.45 * flow_dir);
+                let b = if raw.is_finite() { raw.clamp(0.0, 2.5) } else { 0.0 };
                 for k in 0..=8 {
                     let t = k as f32 / 8.0;
                     let gx = ((ux + (vx - ux) * t) * (GW - 1) as f32 / (SW - 1) as f32).round() as i32;
@@ -933,6 +970,23 @@ mod tests {
         assert!(s.mean_flow.is_finite() && s.mean_flow > 0.0);
         assert!(max_d > min_d * 1.1 || max_d > d0.iter().cloned().fold(0.0f32, f32::max) * 1.1);
         assert!(s.maze_bfs(true) > 0.0, "active veins should connect source to sink");
+    }
+
+    #[test]
+    fn streaming_flow_reverses() {
+        let mut s = SlimeMoldSim::new(800, 600, 5);
+        s.apply_preset("shuttle");
+        let (mut pos, mut neg) = (false, false);
+        for _ in 0..120 {
+            s.step(1.0 / 60.0);
+            assert!(s.flow_reversal.is_finite());
+            if s.flow_reversal > 1e-4 {
+                pos = true;
+            } else if s.flow_reversal < -1e-4 {
+                neg = true;
+            }
+        }
+        assert!(pos && neg, "shuttle flow should reverse sign (pos={pos}, neg={neg})");
     }
 
     #[test]

@@ -693,6 +693,66 @@ fn airfoil_study() -> String {
     format!("{{\"presets\":[{}],\"resolutionConvergence\":[{}],\"symmetricZeroLift\":{symmetric_zero_lift},\"finite\":{finite}}}", rows.join(","), res_rows.join(","))
 }
 
+fn slime_mold_study() -> String {
+    let maze_targets = [10u32, 20, 40, 80];
+    let stream_targets = [10u32, 20, 40, 60];
+    let (mut maze_rows, mut stream_rows, mut finite) = (Vec::new(), Vec::new(), true);
+    let mut engine = AetherEngine::new();
+    if engine.create("slime_mold", 320, 240, 1337) {
+        engine.apply_preset("maze");
+        engine.set_param("time_scale", ParamValue::Float(1.0));
+        engine.reset();
+        let mut step_now = 0u32;
+        for &target in &maze_targets {
+            while step_now < target {
+                engine.step(1.0 / 60.0);
+                step_now += 1;
+            }
+            let j = engine_metrics(&mut engine);
+            let sim_steps = metric_value(&j, "Steps").unwrap_or(f64::NAN);
+            let veins = metric_value(&j, "Active Veins").unwrap_or(f64::NAN);
+            let path = metric_value(&j, "Path Length").unwrap_or(f64::NAN);
+            let flow = metric_value(&j, "Mean Flow").unwrap_or(f64::NAN);
+            let mass = metric_value(&j, "Trail Mass").unwrap_or(f64::NAN);
+            if !(sim_steps.is_finite() && veins.is_finite() && path.is_finite() && flow.is_finite() && mass.is_finite()) {
+                finite = false;
+            }
+            maze_rows.push(format!(
+                "{{\"steps\":{target},\"simSteps\":{},\"activeVeins\":{},\"pathLength\":{},\"meanFlow\":{},\"trailMass\":{}}}",
+                jf(sim_steps), jf(veins), jf(path), jf(flow), jf(mass)
+            ));
+        }
+        engine.apply_preset("shuttle");
+        engine.set_param("time_scale", ParamValue::Float(1.0));
+        engine.reset();
+        step_now = 0;
+        for &target in &stream_targets {
+            while step_now < target {
+                engine.step(1.0 / 60.0);
+                step_now += 1;
+            }
+            let j = engine_metrics(&mut engine);
+            let sim_steps = metric_value(&j, "Steps").unwrap_or(f64::NAN);
+            let sync = metric_value(&j, "Sync Order").unwrap_or(f64::NAN);
+            let flow = metric_value(&j, "Mean Flow").unwrap_or(f64::NAN);
+            let mass = metric_value(&j, "Trail Mass").unwrap_or(f64::NAN);
+            if !(sim_steps.is_finite() && sync.is_finite() && flow.is_finite() && mass.is_finite()) {
+                finite = false;
+            }
+            stream_rows.push(format!(
+                "{{\"steps\":{target},\"simSteps\":{},\"syncOrder\":{},\"meanFlow\":{},\"trailMass\":{}}}",
+                jf(sim_steps), jf(sync), jf(flow), jf(mass)
+            ));
+        }
+    } else {
+        finite = false;
+    }
+    format!(
+        "{{\"preset\":\"maze\",\"mazeSamples\":[{}],\"streamingSamples\":[{}],\"finite\":{finite}}}",
+        maze_rows.join(","), stream_rows.join(",")
+    )
+}
+
 fn parse_metrics(json: &str) -> Vec<(String, f64)> {
     let mut out = Vec::new();
     let Some(start) = json.find("\"metrics\":[") else { return out; };
@@ -790,6 +850,7 @@ pub fn run_convergence() {
     let plasma_json = plasma_pic_study();
     let quasicrystal_json = quasicrystal_study();
     let airfoil_json = airfoil_study();
+    let slime_mold_json = slime_mold_study();
     let shock_tube_json = conservation_study("shock_tube", &[], 60);
     let heat_flow_json = conservation_study("heat_flow", &[], 60);
     let stochastic_json = conservation_study("stochastic_resonance", &[], 60);
@@ -838,7 +899,7 @@ pub fn run_convergence() {
         .collect();
 
     let json = format!(
-        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json}}}",
+        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json},\"slimeMold\":{slime_mold_json}}}",
         jf(omega), jf(t_end), rk_rows_json.join(","), jopt(rk_mean),
         jf(omega), jf(t_end), verlet_rows_json.join(","), jopt(verlet_mean), verlet_bounded,
         fft_rows_json.join(","), jf(fft_max_err),
@@ -891,7 +952,7 @@ pub fn run_convergence() {
         ("porous_flow", &porous_flow_json), ("heat_engine", &heat_engine_json),
         ("relativity", &relativity_json), ("spiral_galaxy", &spiral_galaxy_json),
         ("phyllotaxis", &phyllotaxis_json), ("phonon_lattice", &phonon_lattice_json),
-        ("precession", &precession_json),
+        ("precession", &precession_json), ("slime_mold", &slime_mold_json),
     ] {
         println!("  {name}: {js}");
     }

@@ -3,7 +3,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Bàn Galton & Monte Carlo",
     category_vi: "Thống kê",
     desc_vi: "Bi rơi qua lưới chốt tam giác với xác suất lệch trái/phải, tích tụ thành biểu đồ nhị thức kèm đường cong chuẩn lý thuyết; có thêm chế độ Monte Carlo ước lượng Pi và bước nhảy ngẫu nhiên 2D.",
-    explain_vi: "Những viên bi rơi qua từng hàng chốt rồi tách ngẫu nhiên sang trái hoặc phải, sau nhiều hàng sẽ tích thành cột biểu đồ cao nhất ở giữa. Về mặt toán học, mỗi viên bi thực hiện các phép thử Bernoulli độc lập với xác suất lệch phải bằng tham số độ lệch, nên phân bố cuối cùng tuân theo phân bố nhị thức B(k) = C(n,k) p^k (1-p)^(n-k) và tiến gần đường cong Gauss khi số hàng và số bi đủ lớn. Chế độ Monte Carlo Pi rải điểm ngẫu nhiên trong hình vuông [-1, 1]² rồi ước lượng Pi = 4 × (số điểm trong đường tròn / tổng số điểm), còn chế độ 2D Random Walk cho 8 hạt bước ngẫu nhiên theo hướng bất kỳ. Hãy thử tăng độ lệch phải lên khoảng 0,68 để thấy đỉnh dịch sang phải, hoặc chuyển sang preset Monte Carlo Pi và nhấn giữ chuột để bơm thêm điểm vào vùng chọn.",
+    explain_vi: "Những viên bi rơi qua từng hàng chốt rồi tách ngẫu nhiên sang trái hoặc phải, sau nhiều hàng sẽ tích thành cột biểu đồ cao nhất ở giữa. Về mặt toán học, mỗi viên bi thực hiện các phép thử Bernoulli độc lập với xác suất lệch phải bằng tham số độ lệch, nên phân bố cuối cùng tuân theo phân bố nhị thức B(k) = C(n,k) p^k (1-p)^(n-k) và tiến gần đường cong Gauss khi số hàng và số bi đủ lớn. Chế độ Monte Carlo Pi rải điểm ngẫu nhiên trong hình vuông [-1, 1]² rồi ước lượng Pi = 4 × (số điểm trong đường tròn / tổng số điểm), còn chế độ Bước nhảy ngẫu nhiên 2D cho 8 hạt bước ngẫu nhiên theo hướng bất kỳ. Hãy thử tăng độ lệch phải lên khoảng 0,68 để thấy đỉnh dịch sang phải, hoặc chuyển sang preset Monte Carlo Pi và nhấn giữ chuột để bơm thêm điểm vào vùng chọn.",
     explain_en: "Balls cascade through a triangular peg grid with Bernoulli left/right deflections, forming a binomial histogram that converges to the theoretical normal curve. Alternate modes estimate Pi via Monte Carlo sampling inside a unit circle or simulate 2D random walks. Increase right bias to shift the peak, or switch to the Monte Carlo Pi preset and click to inject sampled points.",
     controls_vi: {
       rows: "Số hàng chốt",
@@ -12,7 +12,7 @@ export const SIM_TRANSLATIONS_3 = {
       speed: "Tốc độ rơi",
       show_curve: "Hiện đường cong chuẩn",
       mode: "Chế độ",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       mode: {
@@ -42,7 +42,7 @@ export const SIM_TRANSLATIONS_3 = {
       temperature: "Nhiệt độ",
       show_mb_curve: "Hiện đường Maxwell-Boltzmann",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {},
     presets_vi: {
@@ -58,7 +58,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Xói mòn địa hình thủy lực",
     category_vi: "Địa vật lý",
     desc_vi: "Bản đồ độ cao fractal thủ tục bị hàng nghìn giọt nước chảy xuống dốc bào mòn trầm tích, bồi lắng vào thung lũng và bay hơi dần.",
-    explain_vi: "Địa hình fractal ban đầu bị hàng nghìn giọt nước rơi ngẫu nhiên bào mòn, để lại các mạng lưới khe rãnh và thung lũng có sắc nét đổ bóng, vùng nước tích tụ hiện màu xanh. Mỗi giọt nước tính gradient độ cao để chọn hướng chảy kết hợp quán tính, dung tích mang trầm tích tỉ lệ với độ dốc và tốc độ dòng chảy: nơi dốc xuống thì xói đất, nơi chậm lại hoặc đi lên thì bồi lắng, đồng thời lượng nước giảm dần theo tốc độ bay hơi. Hãy thử nhấn giữ chuột trái để tự tạo dòng nước xói mòn tại vị trí chọn, dùng cuộn chuột để chỉnh số giọt mỗi khung hình, hoặc đổi giữa các preset Đỉnh núi Alps, Hẻm núi có sông và Đảo núi lửa.",
+    explain_vi: "Địa hình fractal ban đầu bị hàng nghìn giọt nước rơi ngẫu nhiên bào mòn, để lại các mạng lưới khe rãnh và thung lũng có sắc nét đổ bóng, vùng nước tích tụ hiện màu xanh. Mỗi giọt nước tính gradient độ cao để chọn hướng chảy kết hợp quán tính, dung tích mang trầm tích tỉ lệ với độ dốc và tốc độ dòng chảy: nơi dốc xuống thì xói đất, nơi chậm lại hoặc đi lên thì bồi lắng, đồng thời lượng nước giảm dần theo tốc độ bay hơi. Hãy thử nhấn giữ chuột trái để tự tạo dòng nước xói mòn tại vị trí chọn, dùng cuộn chuột để chỉnh số giọt mỗi khung hình, hoặc đổi giữa các kịch bản Đỉnh núi Alps, Hẻm núi có sông và Đảo núi lửa.",
     explain_en: "A procedural fractal heightmap is sculpted by water droplets that follow the local gradient with inertia, eroding terrain where sediment exceeds capacity and depositing it in valleys while evaporating. Hillshading and blue water tinting highlight carved river networks. Hold left mouse to carve with droplets, scroll to change droplet rate, and compare the canyon, volcanic island, and badlands presets.",
     controls_vi: {
       droplets_per_frame: "Giọt nước mỗi khung hình",
@@ -67,7 +67,7 @@ export const SIM_TRANSLATIONS_3 = {
       evaporation: "Tốc độ bay hơi",
       inertia: "Quán tính dòng chảy",
       terrain_roughness: "Độ gồ ghề địa hình",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {},
     presets_vi: {
@@ -83,7 +83,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Bi-a hỗn loạn",
     category_vi: "Hỗn loạn",
     desc_vi: "Bi-a 2D hỗn loạn trên các bàn Vuông Sinai, Sân vận động Bunimovich, Hình tròn, Hình nấm và Tam giác Sinai; phản xạ đàn hồi bảo toàn tốc độ trong khi hai quỹ đạo lân cận tách xa theo hàm mũ.",
-    explain_vi: "Quả bóng phản xạ đàn hồi không mất tốc độ qua các bức tường và chướng ngại, vẽ lại vệt quỹ đạo và tập điểm cắt Poincaré ở góc dưới bên phải. Phép phản xạ v' = v - 2(v·n)n giữ nguyên độ lớn vận tốc, nhưng ở các bàn có độ cong hoặc chướng ngại như Sinai hay Sân vận động Bunimovich, hai quỹ đạo lệch nhau ban đầu chỉ 10^-5 sẽ tách nhau theo hàm mũ với số mũ Lyapunov λ > 0, tạo hỗn loạn; ngược lại bàn Hình tròn là hệ khả tích nên λ gần bằng 0. Hãy thử so sánh số mũ Lyapunov và độ phân kỳ giữa preset Hình tròn và Vuông Sinai, hoặc nhấn giữ và kéo chuột để đặt lại vị trí và hướng bay của bóng.",
+    explain_vi: "Quả bóng phản xạ đàn hồi không mất tốc độ qua các bức tường và chướng ngại, vẽ lại vệt quỹ đạo và tập điểm cắt Poincaré ở góc dưới bên phải. Phép phản xạ v' = v - 2(v·n)n giữ nguyên độ lớn vận tốc, nhưng ở các bàn có độ cong hoặc chướng ngại như Sinai hay Sân vận động Bunimovich, hai quỹ đạo lệch nhau ban đầu chỉ 10^-5 sẽ tách nhau theo hàm mũ với số mũ Lyapunov λ > 0, tạo hỗn loạn; ngược lại bàn Hình tròn là hệ khả tích nên λ gần bằng 0. Hãy thử so sánh số mũ Lyapunov và độ phân kỳ giữa kịch bản Hình tròn và Vuông Sinai, hoặc nhấn giữ và kéo chuột để đặt lại vị trí và hướng bay của bóng.",
     explain_en: "A particle reflects elastically with conserved speed on five 2D billiard geometries while a second trajectory starts only 1e-5 away. Chaotic tables like Sinai and Bunimovich stadium amplify separation exponentially (positive Lyapunov exponent λ), whereas the circular table is integrable with λ ≈ 0. Drag to reposition and aim the ball, adjust obstacle radius, and compare the Poincaré section and divergence.",
     controls_vi: {
       table: "Kiểu bàn bi-a",
@@ -93,7 +93,7 @@ export const SIM_TRANSLATIONS_3 = {
       show_pair: "Hiện cặp quỹ đạo Lyapunov",
       show_section: "Hiện lát cắt Poincaré",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       table: {
@@ -128,7 +128,7 @@ export const SIM_TRANSLATIONS_3 = {
       superposition: "Chồng chập mode",
       sand_particles: "Số hạt cát",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       shape: {
@@ -162,7 +162,7 @@ export const SIM_TRANSLATIONS_3 = {
       light_intensity: "Cường độ ánh sáng",
       time_scale: "Tốc độ thời gian",
       auto_rotate: "Tự động xoay",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       shape: {
@@ -187,7 +187,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Cát rơi tự động ô bào",
     category_vi: "Hệ phức hợp",
     desc_vi: "Hộp cát vật liệu dạng tự động ô bào với cát tích đống, nước chảy, lửa bén dầu/cây, hơi nước ngưng tụ và cây phát triển hút nước.",
-    explain_vi: "Các hạt cát rơi xuống tạo đống hình nón, nước và dầu chảy loang ngang còn lửa bốc cháy, bốc hơi thành hơi nước khi gặp nước và hơi nước bay lên rồi ngưng tụ lại thành nước. Trên lưới ô bào, mỗi ô chỉ kiểm tra hàng xóm theo lượt từ dưới lên trên: cát rơi thẳng hoặc trượt chéo, nước chảy xa hơn dầu và chìm qua dầu, lửa đốt cháy dầu và cây xung quanh đồng thời giảm thời gian sống tới khi tàn, cây mọc chậm sang ô nước kế bên. Hãy chọn vật liệu rồi giữ chuột trái để vẽ, chuột phải để xóa, cuộn chuột để đổi cỡ cọ, và thử các preset Đồng hồ cát, Thác nước, Núi lửa hay Dầu và lửa.",
+    explain_vi: "Các hạt cát rơi xuống tạo đống hình nón, nước và dầu chảy loang ngang còn lửa bốc cháy, bốc hơi thành hơi nước khi gặp nước và hơi nước bay lên rồi ngưng tụ lại thành nước. Trên lưới ô bào, mỗi ô chỉ kiểm tra hàng xóm theo lượt từ dưới lên trên: cát rơi thẳng hoặc trượt chéo, nước chảy xa hơn dầu và chìm qua dầu, lửa đốt cháy dầu và cây xung quanh đồng thời giảm thời gian sống tới khi tàn, cây mọc chậm sang ô nước kế bên. Hãy chọn vật liệu rồi giữ chuột trái để vẽ, chuột phải để xóa, cuộn chuột để đổi cỡ cọ, và thử các kịch bản Đồng hồ cát, Thác nước, Núi lửa hay Dầu và lửa.",
     explain_en: "A grid cellular automaton simulates interacting materials: sand falls and piles diagonally, water and oil flow sideways (with water denser than oil), fire ignites oil and plants or turns to steam on contact with water, steam rises and condenses, and plants grow into adjacent water. Left-click paints the selected material, right-click erases, and scrolling changes brush radius. Try presets like hourglass, waterfall, volcano, and oil & fire, or adjust gravity, wind, and temperature.",
     controls_vi: {
       material: "Vật liệu",
@@ -197,7 +197,7 @@ export const SIM_TRANSLATIONS_3 = {
       wind: "Gió",
       temperature: "Nhiệt độ / Thời gian cháy",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       material: {
@@ -225,7 +225,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Lan truyền cháy rừng tự động ô bào",
     category_vi: "Hệ phức hợp",
     desc_vi: "Cháy rừng tự động ô bào trên bản đồ độ cao gồ ghề với nhiên liệu, ngọn lửa, tàn lửa bay theo gió, tro và dải nước chặn lửa; chuột trái châm lửa, chuột phải vẽ đường cắt lửa.",
-    explain_vi: "Đám cháy lan từ tâm ra xung quanh theo hướng gió, để lại vùng tro tối màu và thỉnh thoảng bắn tàn lửa nhảy cóc qua khoảng trống về phía hạ gió. Xác suất một ô nhiên liệu bắt lửa tỉ lệ với mật độ nhiên liệu, nghịch với độ ẩm, được tăng cường theo hướng gió và độ dốc địa hình (lửa cháy ngược dốc nhanh hơn), còn khi tốc độ gió đủ lớn thì sinh tàn lửa bay xa 2–7 ô. Hãy thử kéo chuột phải vẽ dải nước xanh để cắt ngang ngọn lửa, kéo chuột trái để châm thêm điểm cháy, cuộn chuột để xoay hướng gió và thử preset Cháy theo chiều gió hoặc Cháy tán.",
+    explain_vi: "Đám cháy lan từ tâm ra xung quanh theo hướng gió, để lại vùng tro tối màu và thỉnh thoảng bắn tàn lửa nhảy cóc qua khoảng trống về phía hạ gió. Xác suất một ô nhiên liệu bắt lửa tỉ lệ với mật độ nhiên liệu, nghịch với độ ẩm, được tăng cường theo hướng gió và độ dốc địa hình (lửa cháy ngược dốc nhanh hơn), còn khi tốc độ gió đủ lớn thì sinh tàn lửa bay xa 2–7 ô. Hãy thử kéo chuột phải vẽ dải nước xanh để cắt ngang ngọn lửa, kéo chuột trái để châm thêm điểm cháy, cuộn chuột để xoay hướng gió và thử kịch bản Cháy theo chiều gió hoặc Cháy tán.",
     explain_en: "A cellular-automaton wildfire spreads across a noisy heightmap with fuel, burning, ember, ash, and water states, driven by wind and terrain slope while wind-blown embers jump ahead of the front. Burn probability scales with fuel, dryness, wind alignment, and uphill slope, with burning cells decaying into ash. Left-drag ignites new fires, right-drag paints water firebreaks, scroll changes wind direction, and presets test firebreak containment and wind-driven crown fires.",
     controls_vi: {
       wind_dir: "Hướng gió",
@@ -235,7 +235,7 @@ export const SIM_TRANSLATIONS_3 = {
       slope_effect: "Ảnh hưởng độ dốc",
       ignition_rate: "Tỷ lệ châm ngòi tự phát",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {},
     presets_vi: {
@@ -251,14 +251,14 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Vườn tự động ô bào",
     category_vi: "Hệ phức hợp",
     desc_vi: "Bộ sưu tập tự động ô bào trên lưới tuần hoàn gồm Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld và Kiến Langton với cọ vẽ, mẫu sẵn và thống kê trực tiếp.",
-    explain_vi: "Mỗi thế hệ ô sống hoặc chết đồng loạt theo luật hàng xóm, từ các cấu hình bất động và dao động tuần hoàn cho tới tàu lượn di chuyển hay dòng electron trong mạch dây dẫn. Tùy luật được chọn, lưới cập nhật theo quy tắc 23/3 của Conway Life, B36/S23 của HighLife, ba trạng thái của Brian's Brain, bảng chân trị 8 bit của Rule 110 cuộn xuống từng dòng, bốn trạng thái dây dẫn của Wireworld hoặc con kiến lật ô đổi hướng 90° ở Kiến Langton. Hãy thử nạp preset Súng tàu lượn Gosper hoặc Mạch Pulsar, kéo chuột để vẽ thêm ô sống, bật/tắt biên tuần hoàn và cuộn chuột để chỉnh tốc độ thế hệ.",
+    explain_vi: "Mỗi thế hệ ô sống hoặc chết đồng loạt theo luật hàng xóm, từ các cấu hình bất động và dao động tuần hoàn cho tới tàu lượn di chuyển hay dòng electron trong mạch dây dẫn. Tùy luật được chọn, lưới cập nhật theo quy tắc 23/3 của Conway Life, B36/S23 của HighLife, ba trạng thái của Brian's Brain, bảng chân trị 8 bit của Rule 110 cuộn xuống từng dòng, bốn trạng thái dây dẫn của Wireworld hoặc con kiến lật ô đổi hướng 90° ở Kiến Langton. Hãy thử nạp kịch bản Súng tàu lượn Gosper hoặc Mạch dao động Pulsar, kéo chuột để vẽ thêm ô sống, bật/tắt biên tuần hoàn và cuộn chuột để chỉnh tốc độ thế hệ.",
     explain_en: "A toroidal cellular-automaton grid updates synchronously under six selectable rules: Conway Life, HighLife, Brian's Brain, Rule 110 (scrolling 1D), Wireworld, and Langton's Ant. Presets stamp classic structures such as the Gosper glider gun, pulsar, Wireworld diode, and Rule 110 ether. Left-drag to paint live cells, toggle toroidal wrapping, adjust initial density or speed, or scroll the mouse wheel to step faster or slower.",
     controls_vi: {
       rule: "Luật tự động",
       cell_size: "Kích thước ô",
       speed: "Tốc độ (thế hệ/giây)",
       density: "Mật độ ban đầu",
-      seed: "Hạt giống (Seed)",
+      seed: "Hạt giống",
       wrap: "Biên tuần hoàn"
     },
     options_vi: {
@@ -284,7 +284,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Ánh xạ hỗn loạn & phân nhánh",
     category_vi: "Hỗn loạn",
     desc_vi: "Các ánh xạ rời rạc Logistic, Hénon, Standard và Tent với giản đồ phân nhánh, đường số mũ Lyapunov và biểu đồ mạng nhện.",
-    explain_vi: "Từ một giá trị đầu duy nhất, dãy lặp nhanh chóng ổn định thành chu kỳ 1, chu kỳ 2 rồi nhân đôi liên tiếp để bước vào vùng hỗn loạn khi tham số điều khiển tăng. Ở chế độ xem giản đồ phân nhánh, mỗi cột tham số được lặp qua giai đoạn quá độ rồi vẽ các điểm giới hạn; chế độ Lyapunov tính số mũ λ của hai quỹ đạo lân cận (λ > 0 là hỗn loạn), còn chế độ mạng nhện vẽ đường bậc thang giữa parabol hoặc đường chéo y = x để thấy quỹ đạo hội tụ hay rối loạn. Hãy thử kéo chuột ngang để quét tham số r / a / K (hoặc x0 ở chế độ mạng nhện), cuộn chuột để tinh chỉnh và so sánh preset Nhân đôi chu kỳ với Hấp dẫn Hénon.",
+    explain_vi: "Từ một giá trị đầu duy nhất, dãy lặp nhanh chóng ổn định thành chu kỳ 1, chu kỳ 2 rồi nhân đôi liên tiếp để bước vào vùng hỗn loạn khi tham số điều khiển tăng. Ở chế độ xem giản đồ phân nhánh, mỗi cột tham số được lặp qua giai đoạn quá độ rồi vẽ các điểm giới hạn; chế độ Lyapunov tính số mũ λ của hai quỹ đạo lân cận (λ > 0 là hỗn loạn), còn chế độ mạng nhện vẽ đường bậc thang giữa parabol hoặc đường chéo y = x để thấy quỹ đạo hội tụ hay rối loạn. Hãy thử kéo chuột ngang để quét tham số r / a / K (hoặc x0 ở chế độ mạng nhện), cuộn chuột để tinh chỉnh và so sánh kịch bản Nhân đôi chu kỳ với Hấp dẫn Hénon.",
     explain_en: "Discrete maps (Logistic, Hénon, Standard, and Tent) are explored in bifurcation, cobweb, and Lyapunov views. The bifurcation view plots attractor samples across parameter ranges showing period-doubling routes to chaos, the cobweb view traces an orbit against y = f(x), and the Lyapunov view plots λ where positive values indicate chaos. Drag horizontally to sweep r/a/K (or x0 in cobweb view), scroll to nudge the parameter, and compare presets like period doubling and the Hénon attractor.",
     controls_vi: {
       map: "Ánh xạ",
@@ -294,7 +294,7 @@ export const SIM_TRANSLATIONS_3 = {
       transient: "Bước quá độ bỏ qua",
       view: "Chế độ xem",
       resolution: "Độ phân giải",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {
       map: {
@@ -322,7 +322,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Động lực học xoáy điểm",
     category_vi: "Chất lưu",
     desc_vi: "Các xoáy điểm lý tưởng 2D theo cơ học Hamilton với lõi làm mềm, màu theo dấu lưu số, kèm các mẫu lưỡng cực xoáy và đường xoáy Karman.",
-    explain_vi: "Các điểm xoáy màu đồng (dương) và xanh lam (âm) di chuyển vòng quanh nhau để lại những vệt cong mượt, tạo thành cặp lưỡng cực tự đẩy đi hoặc vòng xoáy co giãn. Chuyển động tuân theo phương trình Hamilton của xoáy điểm 2D: mỗi xoáy bị cuốn bởi trường vận tốc do tất cả xoáy khác gây ra với mẫu số làm mềm r² + ε², được tích phân bằng phương pháp trung điểm RK2. Khi kéo chuột trái, một xoáy dương mới được thêm vào; kéo chuột phải thêm xoáy âm, còn di chuyển chuột khuấy động các xoáy trong bán kính vùng tác động. Hãy thử preset Lưỡng cực xoáy, Đường xoáy Karman, Vòng xoáy co sập và giảm lõi làm mềm để thấy tốc độ xoáy nhanh hơn.",
+    explain_vi: "Các điểm xoáy màu đồng (dương) và xanh lam (âm) di chuyển vòng quanh nhau để lại những vệt cong mượt, tạo thành cặp lưỡng cực tự đẩy đi hoặc vòng xoáy co giãn. Chuyển động tuân theo phương trình Hamilton của xoáy điểm 2D: mỗi xoáy bị cuốn bởi trường vận tốc do tất cả xoáy khác gây ra với mẫu số làm mềm r² + ε², được tích phân bằng phương pháp trung điểm RK2. Khi kéo chuột trái, một xoáy dương mới được thêm vào; kéo chuột phải thêm xoáy âm, còn di chuyển chuột khuấy động các xoáy trong bán kính vùng tác động. Hãy thử các kịch bản Lưỡng cực xoáy, Đường xoáy Karman, Vòng xoáy co sập và giảm lõi làm mềm để thấy tốc độ xoáy nhanh hơn.",
     explain_en: "Ideal 2D point vortices interact via the Hamiltonian velocity field dx/dt = Σ Γ_j(y−y_j)/r², dy/dt = −Σ Γ_j(x−x_j)/r² with softened cores and RK2 integration. Opposite-sign pairs form self-propelling dipoles or a Kármán vortex street, while same-sign rings evolve collectively. Left-click adds a positive vortex, right-click adds a negative vortex, drag stirs nearby vortices, and presets switch between dipole, Kármán, ring, merger, and turbulence configurations.",
     controls_vi: {
       vortex_count: "Số xoáy",
@@ -331,7 +331,7 @@ export const SIM_TRANSLATIONS_3 = {
       dt: "Bước thời gian dt",
       trail_length: "Độ dài vệt",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {},
     presets_vi: {
@@ -347,7 +347,7 @@ export const SIM_TRANSLATIONS_3 = {
     name_vi: "Soliton KdV",
     category_vi: "Sóng",
     desc_vi: "Phương trình Korteweg-de Vries 1D u_t + 6·nl·u u_x + disp·u_xxx = 0 giải bằng Fourier tách bước kết hợp RK4; soliton va chạm đàn hồi và giữ nguyên hình dạng, hiển thị dưới dạng đồ thị không-thời gian cuộn lên.",
-    explain_vi: "Biểu đồ cuộn lên trên theo thời gian cho thấy các vệt sóng sáng màu di chuyển chéo qua màn hình; khi hai soliton gặp nhau chúng chồng lên rồi tách ra và giữ nguyên hình dạng cùng biên độ ban đầu. Phương trình KdV cân bằng giữa hiệu ứng tán sắc bậc ba (xử lý chính xác trong không gian Fourier) và phi tuyến khuếch tán (tích phân RK4), khiến các xung dạng sech² lan truyền ổn định với tốc độ tỉ lệ với biên độ: soliton cao hơn chạy nhanh hơn và vượt qua soliton thấp. Hãy thử preset Va chạm hai soliton, Chuỗi soliton hoặc Nhiễu động KdV, nhấn chuột lên đồ thị để tiêm một gói sóng Gaussian mới và điều chỉnh độ tán sắc/phi tuyến.",
+    explain_vi: "Biểu đồ cuộn lên trên theo thời gian cho thấy các vệt sóng sáng màu di chuyển chéo qua màn hình; khi hai soliton gặp nhau chúng chồng lên rồi tách ra và giữ nguyên hình dạng cùng biên độ ban đầu. Phương trình KdV cân bằng giữa hiệu ứng tán sắc bậc ba (xử lý chính xác trong không gian Fourier) và phi tuyến khuếch tán (tích phân RK4), khiến các xung dạng sech² lan truyền ổn định với tốc độ tỉ lệ với biên độ: soliton cao hơn chạy nhanh hơn và vượt qua soliton thấp. Hãy thử các kịch bản Va chạm hai soliton, Chuỗi soliton hoặc Nhiễu động KdV, nhấn chuột lên đồ thị để tiêm một gói sóng Gaussian mới và điều chỉnh độ tán sắc/phi tuyến.",
     explain_en: "The 1D Korteweg-de Vries equation u_t + 6·nl·u u_x + disp·u_xxx = 0 is integrated with split-step Fourier dispersion and RK4 nonlinear advection, rendered as a scrolling space-time kymograph. Solitons collide elastically, retaining their sech² shape and amplitude, while taller solitons travel faster. Click or drag on the kymograph to inject a Gaussian pulse, and adjust dispersion, nonlinearity, or presets such as two-soliton collision and KdV turbulence.",
     controls_vi: {
       amplitude1: "Biên độ xung 1",
@@ -357,7 +357,7 @@ export const SIM_TRANSLATIONS_3 = {
       damping: "Độ tắt dần",
       dt: "Bước thời gian dt",
       time_scale: "Tốc độ thời gian",
-      seed: "Hạt giống (Seed)"
+      seed: "Hạt giống"
     },
     options_vi: {},
     presets_vi: {

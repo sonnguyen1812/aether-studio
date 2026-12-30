@@ -1,0 +1,150 @@
+# Hướng dẫn sử dụng Aether (Tiếng Việt)
+
+> Hướng dẫn thao tác nhanh cho studio vật lý tính toán **Aether** chạy trên trình duyệt và phần chơi chi tiết cho mô phỏng **Nấm nhầy *Physarum polycephalum*** (`slime_mold`).
+
+---
+
+## 1. Giới thiệu Aether
+
+**Aether — Vật lý tính toán** là một studio tương tác chạy hoàn toàn trên trình duyệt (giao diện ES module thuần + Canvas2D, engine mô phỏng viết bằng Rust an toàn biên dịch sang WebAssembly). Bộ sưu tập hiện có **69 mô phỏng** thuộc nhiều lĩnh vực như Hấp dẫn, Chất lưu, Sóng, Hỗn loạn, Mẫu hình, Điện từ, Plasma, Phân dạng, Lượng tử, Xác suất – Thống kê, Cơ học, Sinh thái, Sinh học, Quang học, Địa vật lý, Âm học, Nhiệt động và Tương đối.
+
+Mỗi mô phỏng đi kèm phương trình chủ đạo, các cấu hình mẫu (preset), thanh trượt tham số cập nhật trực tiếp, 12 bảng màu khoa học, đồ thị và bảng chỉ số đo lường, nút xuất dữ liệu (PNG/CSV/JSON), sổ thí nghiệm lưu cục bộ và bảng giải thích hiện tượng. Ứng dụng cũng đăng ký service worker để xem lại khi rảnh mạng.
+
+---
+
+## 2. Bố cục giao diện
+
+Giao diện chia thành 3 vùng chính:
+
+### 2.1. Thanh trên cùng (Topbar)
+- **Logo Aether — Vật lý tính toán** ở góc trái.
+- **Hộp chọn mô phỏng** kèm nhãn lĩnh vực và **nút gắn sao yêu thích** cho mô phỏng hiện tại.
+- **Nút Mô phỏng / Điều khiển**: bật/tắt cột trái và cột phải trên màn hình nhỏ.
+- **Chỉ báo FPS** và **Chỉ báo Credit** (hiển thị khi máy chủ cung cấp `/credit.json`).
+- **Nút đổi ngôn ngữ VI/EN** và **nút đổi giao diện** (chuyển giữa nền tối mặc định và nền giấy Archive Paper; lưu trong `localStorage`).
+- **Nhóm điều khiển phát**: Bước một khung (`.`), Chạy / Tạm dừng (`Space`), Đặt lại (`R`), Toàn màn hình (`F`).
+
+### 2.2. Cột trái — Lĩnh vực & Khám phá
+- **Ô tìm kiếm mô phỏng**: lọc theo tên, lĩnh vực hoặc mã mô phỏng (nhấn `/` để trỏ nhanh).
+- **Nút chỉ hiện Yêu thích**: bật/tắt lọc danh sách chỉ gồm các mô phỏng đã đánh dấu sao.
+- **Danh sách nhóm**: **Gần đây** (tối đa 6 mô phỏng mở gần nhất), **Yêu thích**, và toàn bộ mô phỏng theo từng **Lĩnh vực**.
+- **Chân cột**: nhắc nhanh các phím tắt chính (`Space`, `R`, `.`, `F`).
+
+### 2.3. Khung mô phỏng ở giữa
+- **Vùng canvas (`#sim-canvas`)**: nơi hiển thị và tương tác trực tiếp với mô phỏng.
+- **Dải dưới khung mô phỏng**: hiển thị **phương trình chủ đạo** và các thẻ **chỉ số trực tiếp** (`metric-strip`).
+
+### 2.4. Cột phải — Cấu hình, Đo lường & Giải thích
+Từ trên xuống dưới gồm:
+1. **Cấu hình mẫu**: các điểm khởi đầu đã lưu; bấm để nạp hoặc chuyển bằng `[` / `]`.
+2. **Tham số**: thanh trượt, hộp chọn và công tắc cập nhật trực tiếp vào engine.
+3. **Bảng màu**: đổi bảng màu hiển thị trường (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`).
+4. **Đo lường**:
+   - **Đồ thị đo lường**: đường diễn biến chỉ số chính (mặc định giữ 90 mẫu gần nhất) kèm giá trị hiện tại.
+   - **Nút sao chép CSV chỉ số**: chép bảng chỉ số hiện tại vào bộ nhớ tạm dạng CSV.
+   - **Bảng chỉ số**: giá trị đo lường chi tiết của mô phỏng đang chọn.
+5. **Xuất & Dữ liệu**:
+   - **PNG**: tải ảnh khung hình hiện tại (`aether-<id>.png`).
+   - **CSV**: tải lịch sử đo lường của đồ thị chính (`aether-<id>-telemetry.csv`).
+   - **Xuất / Nhập JSON**: lưu và khôi phục trạng thái mô phỏng (mô phỏng, preset, bảng màu, seed, tham số và sổ thí nghiệm).
+   - **Ghi lại**: ghi mẫu đo lường mỗi 200 ms rồi tải tệp `aether-recording-<id>-<thời-gian>.csv` (`time_s, metric_key, value`) khi bấm dừng.
+   - **Sao chép URL**: cập nhật và chép liên kết chia sẻ kèm trạng thái hiện tại (mọi thay đổi tự đồng bộ vào hash URL `#sim=...`).
+   - **Ngẫu nhiên hóa hạt giống / tham số**: đổi seed kèm đặt lại, hoặc ngẫu nhiên các thanh trượt (trừ `seed`).
+   - **Cấu hình mẫu tiếp theo**: chuyển vòng qua danh sách preset.
+6. **Sổ thí nghiệm (Lab Notebook)**:
+   - **Lưu ảnh chụp**: lưu mô phỏng, preset, bảng màu, tham số, đuôi đồ thị và chỉ số hiện tại vào `localStorage` (tối đa 40 ảnh chụp).
+   - **Xuất / Nhập / Xóa**: tải hoặc nhập tệp `aether-notebook.json` (khi nhập sẽ gộp theo `id`), xóa từng mục hoặc xóa toàn bộ; mỗi mục có nút **Khôi phục** và **Xóa**.
+7. **Mô tả**: đoạn giới thiệu ngắn về mô phỏng đang chọn.
+8. **Hiện tượng & Giải thích**: giải thích cơ chế vật lý của hiện tượng quan sát được và các chỉ số chính của mô phỏng.
+
+---
+
+## 3. Đổi ngôn ngữ (VI / EN)
+
+- Giao diện mặc định dùng **tiếng Việt (`vi`)**.
+- Bấm nút **VI/EN** trên thanh trên cùng để chuyển qua lại (nút hiển thị ngôn ngữ đích: `EN` khi đang ở tiếng Việt, `VI` khi đang ở tiếng Anh).
+- Lựa chọn ngôn ngữ được lưu vào `localStorage` với khóa `aether-lang`.
+- Có thể mở thẳng bằng tham số URL `?lang=en` hoặc `?lang=vi`; tham số URL được ưu tiên hơn giá trị đã lưu khi tải trang.
+
+---
+
+## 4. Phím tắt bàn phím
+
+Phím tắt bị bỏ qua khi đang gõ trong ô nhập liệu (`input`, `select`, `textarea`) hoặc khi giữ phím điều hợp (`Ctrl` / `Meta` / `Alt`).
+
+| Phím | Chức năng |
+|---|---|
+| `Space` | Chạy / tạm dừng mô phỏng |
+| `R` | Đặt lại mô phỏng |
+| `.` | Tiến một khung (single step) |
+| `F` | Bật / tắt toàn màn hình khung mô phỏng |
+| `T` | Đổi giao diện (nền tối / nền giấy) |
+| `S` | Bật / tắt yêu thích mô phỏng hiện tại |
+| `1`–`9` | Chọn nhanh mô phỏng theo thứ tự 1–9 trong danh sách đăng ký |
+| `[` / `]` | Chuyển sang cấu hình mẫu trước / sau |
+| `/` | Đưa con trỏ vào ô tìm kiếm mô phỏng |
+| `P` | Chuyển sang bảng màu trường tiếp theo |
+| `?` | Mở / đóng hộp thoại Trợ giúp & Phím tắt |
+| `Esc` | Đóng hộp thoại trợ giúp |
+
+---
+
+## 5. Tương tác chuột trên khung mô phỏng
+
+- **Kéo chuột** trên canvas sẽ gửi sự kiện con trỏ kèm trạng thái nút chuột xuống engine để tương tác trực tiếp (vẽ trường, kéo vật thể, thả nguồn tác động... tùy mô phỏng; nút chuột trái và phải được phân biệt).
+- **Cuộn chuột (wheel)**: gửi tín hiệu thu phóng hoặc cuộn cho các mô phỏng có hỗ trợ điều hướng.
+- Ngoài ra, **Sổ thí nghiệm** và **Xuất trạng thái JSON** giúp lưu lại cấu hình thí nghiệm để tái lập hoặc nộp kèm báo cáo.
+
+---
+
+## 6. Hướng dẫn chơi mô phỏng Nấm nhầy *Physarum polycephalum* (`slime_mold`)
+
+Mô phỏng mô phỏng thể plasmodium đa nhân không có hệ thần kinh của loài nấm nhầy *Physarum polycephalum* trên lưới toroidal `160 × 120` (bảng màu mặc định `copper`), gồm các trường vết (`trail`), thức ăn (`food`), chất xua (`repel`) và đàn tác nhân.
+
+### 6.1. Thao tác chuột để thả thức ăn / muối
+- **Giữ chuột trái và kéo**: thả / thêm nguồn **thức ăn** (`food`, bán kính 8 ô, biên độ 1.0) — nấm nhầy bị thu hút (hóa hướng dương).
+- **Giữ chuột phải và kéo**: vẽ vùng **muối / chất xua** (`repel`, bán kính 8 ô, biên độ 1.0) — nấm nhầy né tránh (hóa hướng âm).
+
+### 6.2. Bốn chế độ hành vi (`Chế độ hành vi` — `behavior_mode`)
+1. **Mạng kiếm ăn (`foraging` — Jones 2010)**:
+   - Mỗi tác nhân cảm nhận 3 điểm phía trước (thẳng, trái, phải), bẻ hướng về nơi có nồng độ chất dẫn dụ cao hơn rồi tiết thêm chất dẫn dụ (stigmergy). Chất dẫn dụ khuếch tán và phân rã nên nhánh ít dùng mờ đi, tuyến trục dày lên.
+   - **Quan sát**: mạng mạch tự tổ chức nối các nguồn thức ăn, quá trình cắt tỉa nhánh thừa; theo dõi `Trail Mass` (chỉ số chính), `Food Reached` và `Active Veins`.
+2. **Giải mê cung (`maze` — Tero–Nakagaki)**:
+   - Mô hình mạng dòng thích nghi thỏa định luật Poiseuille `Q = (D/L)Δp` và bảo toàn Kirchhoff; độ dẫn cạnh cập nhật theo `dD/dt = |Q|^γ − μD` (`flow_gamma` γ và `mortality` μ).
+   - **Quan sát**: lưu lượng lớn củng cố đường ngắn nhất, các vòng dài và ngõ cụt teo dần và biến mất; thử tăng `flow_gamma` lên khoảng `2.0` để hội tụ nhanh hơn; theo dõi `path_length`, `active_veins`.
+3. **Dòng chảy con thoi (`streaming`)**:
+   - Mô phỏng sóng co bóp nhu động actomyosin (chu kỳ thực tế ~90 giây, vận tốc đỉnh ~1 mm/s), khóa pha kiểu Kuramoto giữa các đoạn mạch và thích nghi bán kính mạch theo ứng suất cắt.
+   - **Quan sát**: chuyển động đảo chiều con thoi trong mạch (`mean_flow`) và mức đồng bộ pha (`sync_order` tiến gần 1 khi các đoạn mạch cùng nhịp).
+4. **Trí nhớ & Quen hóa (`memory`)**:
+   - Tái hiện quen hóa với rào cản vô hại lặp lại (và phục hồi sau khi ngừng kích thích) cùng khả năng dự đoán nhịp kích thích đều đặn (`stimulus_period`).
+   - **Quan sát**: phản ứng né tránh giảm dần (`habituation`) và xu hướng chủ động hướng tới trước chu kỳ (`anticipation`).
+
+### 6.3. Năm cấu hình mẫu (Presets)
+Có thể chọn trong khung **Cấu hình mẫu** hoặc chuyển nhanh bằng `[` / `]`:
+1. **Mạng kiếm ăn (`foraging_network`)**: chế độ `foraging`, 3 nguồn thức ăn bán kính 7 tại `(0.22W, 0.28H)`, `(0.78W, 0.30H)`, `(0.50W, 0.78H)`, đàn tác nhân phóng xoắn ốc từ giữa.
+2. **Hóa hướng động & Né tránh (`chemotaxis`)**: chế độ `foraging`, thêm tường đẩy `repel = 1.0` dọc dải giữa `x ∈ [W/2−3, W/2+3]` chia đôi lưới.
+3. **Đường ngắn nhất trong mê cung (`maze`)**: chế độ `maze` (bộ giải Tero–Nakagaki).
+4. **Dòng chảy con thoi (`shuttle`)**: chế độ `streaming`.
+5. **Quen hóa & Trí nhớ (`habituation`)**: chế độ `memory`.
+
+### 6.4. Tham số chính cần thử
+- `agents` (500–8000, mặc định 3500): số tác nhân plasmodium.
+- `sensor_angle_deg` (5–90°, mặc định 22.5°), `sensor_offset` (2–30, mặc định 9), `turn_angle_deg` (5–90°, mặc định 45°): hình học và độ xoay của cảm biến.
+- `diffusion` (0–1, mặc định 0.35) và `decay` (0.005–0.15, mặc định 0.04): mức khuếch tán và phân rã đường mòn.
+- `flow_gamma` (1.0–2.5, mặc định 1.8), `mortality` (0.05–1.0, mặc định 0.35): độ phi tuyến dòng chảy và tốc độ teo mạch.
+- `stimulus_period` (10–120, mặc định 30), `time_scale` (0.1–4.0, mặc định 1.0), `seed` (1–9999, mặc định 1337).
+
+### 6.5. Năm thí nghiệm gợi ý
+1. **Mạng kiếm ăn cơ bản (`foraging_network`)**: giữ `agents = 3500`, `decay = 0.04`, `diffusion = 0.35`; theo dõi `Trail Mass` và `Food Reached` tăng rồi bão hòa khi mạng nối đủ 3 nguồn thức ăn; thử kéo chuột trái thêm nguồn thức ăn ở vùng trống.
+2. **Hiệu ứng khuếch tán – phân rã**: cố định các tham số khác, quét `decay` từ 0.01 đến 0.15 và `diffusion` từ 0.05 đến 0.8; quan sát `decay` thấp cho mạng dày, còn `decay` cao tạo mạch mảnh và làm `Food Reached` giảm.
+3. **Hóa hướng âm (`chemotaxis` so với `foraging_network`)**: so sánh khi có và không có tường `repel` ở `x ≈ W/2`; quan sát cách tác nhân vòng qua hoặc dừng trước tường đẩy và đánh đổi ở `Food Reached`. Thử tự vẽ thêm vùng muối bằng chuột phải.
+4. **Thay đổi độ nhạy cảm biến**: cố định `agents` và `turn_angle_deg = 45°`, lần lượt thử `sensor_angle_deg` = 10°, 22.5°, 60° với `sensor_offset` = 3, 9, 20; quan sát sự chuyển đổi giữa mạng nhánh mịn và cụm vón cục (lưu ảnh PNG hoặc ảnh chụp vào Sổ thí nghiệm để so sánh).
+5. **Kích thích định kỳ & quen hóa**: dùng preset `habituation` (cài `stimulus_period = 30`) hoặc tự đặt nguồn thức ăn (chuột trái) / rào chắn muối (chuột phải) lặp lại theo chu kỳ; quan sát phản ứng né tránh giảm dần (`habituation`), mức dự đoán trước kích thích (`anticipation`) tăng lên, rồi nhấn `R` để xem phục hồi tự phát.
+
+---
+
+## 7. Tài liệu tham khảo thêm
+
+- `docs/slime-mold-vi.md`: cơ sở sinh học, ba mô hình toán học (Jones 2010, Tero–Nakagaki, shuttle streaming), bảng tham số, chỉ số và tài liệu tham khảo đầy đủ.
+- `docs/user-guide.md`: hướng dẫn studio và dòng lệnh đầy đủ.
+- `README.md`: danh sách 69 mô phỏng, kiến trúc và cách chạy cục bộ.

@@ -23,7 +23,7 @@ This measures native Rust simulation work only: force/grid updates, integrators,
 
 After the step loop, `bench` and `bench-suite` call `engine.render(colormap_name(0))` (`viridis`) once and time it; `run` uses `copper`, and `report` uses each simulation's `default_colormap`:
 
-- **Field mode (`renderMode = 0`)**: Rust maps the simulation grid or scalar field to `width * height * 4` RGBA bytes in `pixel_buf` using the selected colormap (`write_field` / `write_field_rgba`). Cost scales with output pixel count plus per-simulation field extraction (for example, curl/speed/dye extraction in `fluid`, iteration coloring in `fractal`, peak scan plus velocity magnitude in `seismic`, density/phase in `gpe`, bilinear sampling of a fixed `64x64` MHD grid into the output resolution, or resampling a fixed `64x64` `cahn_hilliard` grid). `outputBufferBytes` in `bench-suite` equals `pixel_len()` (`width * height * 4` for normal field renders).
+- **Field mode (`renderMode = 0`)**: Rust maps the simulation grid or scalar field to `width * height * 4` RGBA bytes in `pixel_buf` using the selected colormap (`write_field` / `write_field_rgba`). Cost scales with output pixel count plus per-simulation field extraction (for example, curl/speed/dye extraction in `fluid`, iteration coloring in `fractal`, peak scan plus velocity magnitude in `seismic`, density/phase in `gpe`, bilinear sampling of a fixed `64x64` MHD grid into the output resolution, resampling a fixed `64x64` `cahn_hilliard` grid, or nearest-neighbor resampling of the fixed `160x120` trail / `48x32` maze / `16x12` streaming grids in `slime_mold`). `outputBufferBytes` in `bench-suite` equals `pixel_len()` (`width * height * 4` for normal field renders).
 - **DrawList mode (`renderMode = 1`)**: Rust clears and fills flat `f32` arrays for segments (`[x1, y1, x2, y2, r, g, b, a]`, 8 floats) and circles (`[x, y, radius, r, g, b, a]`, 7 floats) in screen pixel coordinates. Cost scales with the number of emitted primitives (bodies, trail points, springs, boids, particles, rays, percolation cells/edges). `outputBufferBytes` equals `(segments_len() + circles_len()) * 4`.
 - **Metadata stubs**: `phonon_lattice`, `phyllotaxis`, `precession`, and `spiral_galaxy` have no simulation stepping or drawing work, so their `msPerStep` and `renderMs` are near-zero placeholders and should not be treated as active simulation benchmarks.
 
@@ -69,7 +69,7 @@ When recording drift, always include the preset, step count, `dt`, and any softe
 
 `AetherEngine::create(id, width, height, seed)` passes the `seed` to the simulation constructor. On the same build, target, resolution, preset, parameter updates, and pointer event sequence, a fixed seed must reproduce identical metrics and output buffers:
 
-- **Seed-dependent simulations**: for example `nbody` (galaxy/disk layouts), `wave` (initial phase shift), `pendulum` (sensitivity swarm initialization), `lorenz` (initial orbit sampling), `reaction` (initial spot placement), `plasma` (particle initialization and injection), `quantum` (global phase), `ising` (Monte Carlo sequence), `sandpile` (grain source choices), `boids` (initial positions and velocities), `seismic` (source offset), `mhd` (preset phase offset), `gpe` (quantum turbulence/vortex initialization), `cahn_hilliard` (initial noise/droplet placement), `percolation` (site/bond realization), `molecular_dynamics`, `plasma_pic`, `brownian`, `stochastic_resonance`, `heat_engine`, `relativity`, and `airfoil` (flow/preset initialization where seed is used).
+- **Seed-dependent simulations**: for example `nbody` (galaxy/disk layouts), `wave` (initial phase shift), `pendulum` (sensitivity swarm initialization), `lorenz` (initial orbit sampling), `reaction` (initial spot placement), `plasma` (particle initialization and injection), `quantum` (global phase), `ising` (Monte Carlo sequence), `sandpile` (grain source choices), `boids` (initial positions and velocities), `seismic` (source offset), `mhd` (preset phase offset), `gpe` (quantum turbulence/vortex initialization), `cahn_hilliard` (initial noise/droplet placement), `percolation` (site/bond realization), `molecular_dynamics`, `plasma_pic`, `brownian`, `stochastic_resonance`, `heat_engine`, `relativity`, `slime_mold` (agent spawn angles, maze wall braiding, streaming phases/omegas), and `airfoil` (flow/preset initialization where seed is used).
 - **Seed-independent or fixed-grid simulations**: for example `fluid`, `fractal`, `cloth`, and fixed-grid Fourier/spectral simulations (`quantum`/`gpe`/`mhd`/`cahn_hilliard` initial modes where the seed affects only phase/initialization). They are still deterministic for identical initial conditions, parameters, and pointer inputs.
 - **Cross-target caveat**: native `x86_64` and `wasm32-unknown-unknown` builds can differ in last-bit floating-point results due to FMA contraction and transcendental implementations. Determinism guarantees apply per target and build profile; qualitative behavior and conservation invariants should hold on both.
 
@@ -146,6 +146,7 @@ Runs a single simulation with explicit step count, time step, resolution, seed (
 .\target\release\aether-cli.exe metrics gpe --steps 120 --preset vortex_lattice --format json
 .\target\release\aether-cli.exe metrics percolation --steps 60 --format json
 .\target\release\aether-cli.exe metrics cahn_hilliard --steps 120 --preset spinodal --format json
+.\target\release\aether-cli.exe metrics slime_mold --steps 60 --preset foraging_network --format json
 ```
 
 Flags and defaults:
@@ -231,6 +232,7 @@ All values below are placeholders (`TBD`). Replace them with median values from 
 | `electrostatic` | 0 (field) | TBD | TBD | TBD | Fixed `128x96` grid; SOR relaxation |
 | `sph` | 1 (drawlist) | TBD | TBD | TBD | Spatial hash 3x3 neighborhood + Poly6/Spiky/viscosity kernels; circles |
 | `physarum` | 0 (field) | TBD | TBD | TBD | Fixed `160x120` trail grid; agents `200..12000` |
+| `slime_mold` | 0 (field) | TBD | TBD | TBD | Fixed `160x120` trail grid + `3,500` agents (`500..8000`) foraging; `48x32` maze (`30` SOR iter); `16x12` streaming (`20` SOR iter); upscaled field render |
 | `lenia` | 0 (field) | TBD | TBD | TBD | Aspect grid max dim 150; kernel radius `4..20`; substeps `0..8` |
 | `blackhole` | 0 (field) | TBD | TBD | TBD | Per-pixel geodesic integration; internal render grid `<= 220x400` |
 | `traffic` | 0 (field) | TBD | TBD | TBD | Multi-lane Nagel-Schreckenberg CA on fixed `ROAD_LEN` cells/lane |
@@ -319,12 +321,13 @@ Trials (median of N): 3 (bench-suite default)
 | `rigid_body` | TBD | TBD | TBD | TBD (quat norm error) | TBD | TBD |
 | `cloth` | TBD | TBD | n/a | TBD (finite positions) | TBD | TBD |
 | `boids` | TBD | TBD | n/a | TBD (finite, order) | TBD | TBD |
+| `slime_mold` | TBD | TBD | n/a | TBD (trail mass, maze active veins/path length, sync order) | TBD | TBD |
 
 ## 4. What Limits Performance
 
 ### Field renders vs drawlist batching
 
-- **Field mode (`renderMode = 0`)**: active simulations include `airfoil`, `blackhole`, `bloch`, `cahn_hilliard`, `celauto`, `chladni`, `crystal_growth`, `dla`, `electrostatic`, `em_wave`, `epidemic`, `erosion`, `falling_sand`, `fluid`, `fourier_optics`, `fractal`, `gpe`, `grav_wave`, `heat_flow`, `hydrogen`, `ising`, `lenia`, `mhd`, `ocean_wave`, `physarum`, `porous_flow`, `quantum`, `quasicrystal`, `raymarch3d`, `reaction`, `sandpile`, `seismic`, `shock_tube`, `sine_gordon`, `soliton`, `traffic`, `wave`, and `wildfire`.
+- **Field mode (`renderMode = 0`)**: active simulations include `airfoil`, `blackhole`, `bloch`, `cahn_hilliard`, `celauto`, `chladni`, `crystal_growth`, `dla`, `electrostatic`, `em_wave`, `epidemic`, `erosion`, `falling_sand`, `fluid`, `fourier_optics`, `fractal`, `gpe`, `grav_wave`, `heat_flow`, `hydrogen`, `ising`, `lenia`, `mhd`, `ocean_wave`, `physarum`, `porous_flow`, `quantum`, `quasicrystal`, `raymarch3d`, `reaction`, `sandpile`, `seismic`, `shock_tube`, `sine_gordon`, `slime_mold`, `soliton`, `traffic`, `wave`, and `wildfire`.
   - Rust fills a single `width * height * 4` RGBA buffer (`pixel_buf`) through `write_field` and colormap lookup. Cost is `O(output pixels)` plus field extraction (for example, `seismic` scans `vx/vy` twice for peak and normalized mapping; `mhd` bilinearly samples a `64x64` grid to the full output; `gpe`/`cahn_hilliard` resample fixed `64x64` grids to output; `blackhole`/`raymarch3d` trace per pixel and are CPU-bound with internal resolution caps).
   - In the browser, field mode avoids per-primitive Canvas2D calls: JS creates a `Uint8Array` view, copies into `ImageData` via `imageData.data.set(...)`, `putImageData` to an offscreen canvas, and scales via `drawImage`. The remaining overhead is typed-array view creation, `ImageData` copy/upload, `drawImage` scaling, and metrics/plot UI work.
 - **DrawList mode (`renderMode = 1`)**: active simulations include `billiards`, `boids`, `brownian`, `chaos_map`, `cloth`, `elastic_beam`, `galton`, `hard_disks`, `heat_engine`, `kuramoto`, `lorenz`, `magnetic_pendulum`, `molecular_dynamics`, `nbody`, `orbital3d`, `pendulum`, `percolation`, `plasma`, `plasma_pic`, `rayoptics`, `relativity`, `rigid_body`, `sph`, `spin_wave`, `stochastic_resonance`, and `vortex`.
@@ -383,6 +386,24 @@ These are complexity and code-path estimates to guide profiling; no measured num
 - `render_field` upscales the `64x64` composition (or chemical potential) field to `width x height` using nearest-neighbor indexing; `mu` view additionally runs `compute_mu()` over `4,096` cells. It then calls `write_field` over the full output.
 - Expected bottleneck: step time is dominated by 3 FFTs per step; render/browser cost scales with output pixels and field upload; metrics polling adds `domain_count`/`stats` work on UI frames.
 
+#### `slime_mold`: fixed-grid multi-mode Physarum solver
+
+`SlimeMoldSim` is a field-mode simulation (`copper` default colormap) with four `behavior_mode` options (`foraging`, `maze`, `streaming`, `memory`) and fixed internal grids:
+
+- **Foraging / Memory (`foraging` default, `agents` `500..8000`, default `3,500`)**: fixed `160x120` trail/food/repellent grid (`GW = 160`, `GH = 120`, `N_CELLS = 19,200`). Per step, `step_pts` allocates a `Vec<f64>` of `rands` (length `n`, one LCG draw per agent), evaluates 3 sensor samples and a movement heading using up to 8 scalar `cos`/`sin` calls per agent (~28,000 scalar trig calls/step at default `3,500` agents) plus `rem_euclid` index wrapping, deposits trail, and runs a full `19,200`-cell toroidal diffusion/decay pass (`trail_next` 5-point blur + swap). In `foraging` and `memory` modes, `step()` also calls `update_foraging_metrics()` scanning all `19,200` cells twice per step (trail mass/coverage, then food hits); `memory` additionally averages `hab` across agents.
+- **Maze (`maze` preset)**: fixed `48x32` grid (`MW = 48`, `MH = 32`, `MN = 1,536`), braided DFS maze with ~35% interior walls removed. Per step, `step_maze` runs `30` SOR iterations (`omega = 1.5`) over open nodes using adjacency lists, computes edge flows `q = d * (p_u - p_v)`, updates conductance per edge with `powf(gamma)` (`flow_gamma` clamped `1..3`), and runs `maze_bfs(true)` (allocating `vec![-1i32; MN]` and `VecDeque`).
+- **Streaming (`shuttle` preset)**: fixed `16x12` grid (`SW = 16`, `SH = 12`, `SN = 192`, `356` edges). Per step, `step_stream` allocates `src` (`192`) and `c` (`356`, `r.powi(4)` per edge), runs `20` SOR iterations (`omega = 1.4`) over nodes `1..SN`, updates edge flow/radius, clones `phi` for Kuramoto `sin` phase coupling, and computes `sync_order` with `cos`/`sin` over `SN`. In `render_field`, each edge is splatted at `9` sample points (`k in 0..=8`) into `trail_next` before resampling.
+- **Render**: `render_field` resizes `render_buf` to full output size (`w * h`), loops over every output pixel to nearest-neighbor resample the `160x120` trail/food/repellent fields (or `48x32` maze nodes, or `160x120` streaming edge splat) using `(py * GH / h).min(GH - 1) * GW + (px * GW / w).min(GW - 1)`, then calls `write_field` over `w * h` pixels.
+- **Expected bottleneck (analytical estimate, not measured)**: `foraging`/`memory` step cost scales linearly with `agents` (trig, `rem_euclid`, `rands` allocation) plus fixed `19,200`-cell diffusion and double metrics scan per step; `maze` scales with `30` SOR iterations, per-edge `powf`, and BFS; `streaming` has small internal step work (`192` nodes, `356` edges) though render splats 9 points/edge; browser render cost scales with output pixels (`w * h`) RGBA conversion/upload, not internal grid size. Benchmark with:
+
+```powershell
+.\target\release\aether-cli.exe bench-suite 60
+.\target\release\aether-cli.exe metrics slime_mold --steps 60 --preset foraging_network --format json
+.\target\release\aether-cli.exe metrics slime_mold --steps 120 --preset maze --format json
+.\target\release\aether-cli.exe metrics slime_mold --steps 120 --preset shuttle --format json
+.\target\release\aether-cli.exe run slime_mold 120 foraging_network
+```
+
 ### FFT simulations (`quantum`, `gpe`, `mhd`, `cahn_hilliard`) and `convergence` FFT benchmark
 
 - **`quantum`**: fixed `128x128` complex grid (`const GRID = 128`). Each step runs a half-step real-space potential phase, forward 2D radix-2 FFT (`fft2d`), kinetic phase multiplication (`sin_cos()` per cell), inverse 2D FFT, and half-step potential phase, plus a spectral kinetic-energy pass (`O(N^2 log N)` + `O(N^2)` transcendental work).
@@ -417,6 +438,7 @@ Each cell stores 9 D2Q9 populations in `f` and `f_next`, plus a `solid` mask and
 - **Blackhole / raymarch3d**: per-pixel ray/geodesic integration with `sin_cos`/`exp`/`sqrt` in hot loops; bound by internal resolution caps (`<= 220x400` and `<= 180` per axis).
 - **Wave**: solves at simulation `width x height` with CFL-limited substepping (`n_sub = raw_steps.clamp(1, 64)`, `max_courant = 0.45`).
 - **Reaction / Lenia / Physarum / Celauto**: fixed or capped grids multiplied by substep counts (`reaction` `1..12`, `lenia` `0..8`, `celauto` up to 32).
+- **Slime mold (`slime_mold`)**: field mode with fixed internal grids (`160x120` trail grid, `48x32` maze, `16x12` streaming). Default `foraging` runs `3,500` agents (`500..8000`) with up to 8 `cos`/`sin` calls per agent per step (~28k scalar trig calls at default), a `rands` `Vec<f64>` allocation, a `160x120` diffusion/decay pass, and two full `19,200`-cell `update_foraging_metrics()` scans per step. `maze` runs `30` SOR iterations (`omega = 1.5`) per step over `1,536` cells plus per-edge `powf` conductance updates and `maze_bfs`; `streaming` runs `20` SOR iterations (`omega = 1.4`) over `192` cells and `356` edges plus per-edge `powi(4)`, Kuramoto `sin` coupling, and a 9-point-per-edge splat in `render_field`. Expected bottleneck: `foraging`/`memory` step time scales with `agents` and trig/`rem_euclid` math plus full-grid diffusion/metrics scans; `maze` scales with SOR iterations; `render_field` resamples to every output pixel (`w * h`) and writes RGBA via `write_field` (`copper` default), so browser upload scales with output resolution rather than internal grid size.
 - **Sandpile**: each frame's relaxation loop scales with avalanche size and cascading topples; large avalanches create step-time spikes.
 - **Boids / Hard disks**: pairwise `O(N^2)` neighbor or collision checks over configured counts (`boids` `40..600`).
 - **SPH**: spatial hash over a 3x3 cell neighborhood plus Poly6/Spiky/viscosity kernels; particle speed capped at 900.
@@ -437,6 +459,6 @@ Each cell stores 9 D2Q9 populations in `f` and `f_next`, plus a `solid` mask and
 3. Run `aether-cli bench-suite <steps>` (3 repeats per simulation) and record `medianMsPerStep`, `renderMs`, `renderMode`, and `outputBufferBytes` for all registered simulations; use `bench <steps>` if a single pass is sufficient.
 4. Run `aether-cli convergence` to verify numerical orders, FFT scaling, and simulation-specific conservation studies on the target build.
 5. Run `aether-cli validate`, `aether-cli fuzz <seeds>`, and `aether-cli report` to confirm invariants and stability across all simulations; use `aether-cli metrics <sim_id> ...` for targeted conservation checks at specific `dt`, resolution, and presets.
-6. For heavy simulations (`seismic`, `mhd`, `gpe`, `percolation`, `cahn_hilliard`), also record focused runs at the intended browser stage size (`metrics`/`run` and `bench-suite`) and profile the browser rAF callback as described above.
+6. For heavy simulations (`seismic`, `mhd`, `gpe`, `percolation`, `cahn_hilliard`, `slime_mold`), also record focused runs at the intended browser stage size (`metrics`/`run` and `bench-suite`, including each `slime_mold` preset/mode: `foraging_network`, `chemotaxis`, `maze`, `shuttle`, `habituation`) and profile the browser rAF callback as described above.
 7. Keep native `bench` output separate from browser frame-time analysis: measure WASM `aether_step` / `aether_render` and JS `ImageData`/`Path2D`/Canvas2D cost separately when optimizing `web/app.js`.
 8. Record exact hardware, OS, Rust version, resolution, seed, preset, step count, and browser/device pixel ratio with every published table.

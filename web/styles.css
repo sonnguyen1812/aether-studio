@@ -568,7 +568,15 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 .metric-row .mv { font-family: var(--font-mono); font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
 
 .desc-block { padding-bottom: 16px; }
-.sim-description { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); max-width: 68ch; }
+.sim-description {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
 
 .topbar-actions,
 .seed-actions,
@@ -2386,50 +2394,153 @@ html[data-theme="paper"] .import-state-btn.danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  height: 32px;
-  padding: 0 9px;
+  min-width: 42px;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0.06em;
   color: var(--text);
+  white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
 }
 .lang-toggle-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
   border-color: var(--copper);
   color: #fbead6;
 }
-[data-theme="paper"] .lang-toggle-btn:hover:not(:disabled) {
-  color: var(--copper);
+.lang-toggle-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.lang-toggle-btn:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
+html[data-theme="paper"] .lang-toggle-btn {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+html[data-theme="paper"] .lang-toggle-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--copper);
+  color: var(--copper-dim);
+}
+html[data-theme="paper"] .lang-toggle-btn:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
 }
 
 .explanation-block {
   padding: 12px 14px;
+  min-width: 0;
+}
+.explanation-block .block-title {
+  margin-bottom: 10px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+html[data-theme="paper"] .explanation-block .block-title {
+  color: #4b5355;
 }
 .sim-explanation {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
+  min-width: 0;
+  max-width: 68ch;
   font-size: 12px;
   line-height: 1.6;
   color: var(--muted);
-  max-width: 68ch;
+  overflow-wrap: anywhere;
 }
 .sim-explanation p {
   margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .sim-explanation p:first-child {
   color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.6;
 }
-[data-theme="paper"] .sim-explanation p:first-child {
+.sim-explanation p:first-child:not(:last-child) {
+  padding-bottom: 8px;
+  border-bottom: 1px dotted var(--line-strong);
+}
+html[data-theme="paper"] .sim-explanation {
+  color: #4b5355;
+}
+html[data-theme="paper"] .sim-explanation p:first-child {
   color: var(--text);
+}
+html[data-theme="paper"] .sim-description {
+  color: #4b5355;
 }
 
 @media (max-width: 720px) {
   .lang-toggle-btn {
-    min-width: 40px;
-    height: 36px;
-    padding: 0 10px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .explanation-block {
+    padding: 12px;
+  }
+  .sim-explanation,
+  .sim-description {
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .sim-explanation {
+    gap: 10px;
+  }
+  .sim-explanation p:first-child {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lang-toggle-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .explanation-block {
+    padding: 10px 12px;
+  }
+  .sim-explanation,
+  .sim-description {
+    max-width: none;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .sim-explanation {
+    gap: 8px;
+  }
+  .sim-explanation p:first-child {
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lang-toggle-btn {
+    transition: none;
+  }
+  .lang-toggle-btn:active:not(:disabled) {
+    transform: none;
   }
 }

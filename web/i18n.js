@@ -6,6 +6,7 @@ import { SIM_TRANSLATIONS_3 } from "./i18n_sims_3.js";
 import { SIM_TRANSLATIONS_4 } from "./i18n_sims_4.js";
 import { SIM_TRANSLATIONS_5 } from "./i18n_sims_5.js";
 import { SIM_TRANSLATIONS_6 } from "./i18n_sims_6.js";
+export { UI_STRINGS };
 
 const LANG_KEY = "aether-lang";
 export const LANGS = ["vi", "en"];

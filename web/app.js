@@ -119,7 +119,7 @@ const applyPreset = (id) => wasm.aether_apply_preset(scratchPtr, writeScratch(id
 
 function hideLoading() {
   els.loading.classList.add("hidden");
-  els.loading.textContent = "Initializing engine…";
+  els.loading.textContent = t("loading");
 }
 function showLoadingError(title, detail, onRetry) {
   const box = el("div", { style: "max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;" },
@@ -281,7 +281,7 @@ function toggleFavorite(id = currentSim) {
 function buildFavToggle() {
   if ($("fav-toggle-btn") || !els.simCategory?.parentNode) return;
   const btn = el("button", { id: "fav-toggle-btn", type: "button", className: "preset-btn fav-toggle", html: ICON_STAR,
-    attrs: { "aria-label": "Toggle favorite simulation", title: "Toggle favorite", "aria-pressed": "false" } });
+    attrs: { "aria-label": t("favToggleLabel"), title: t("favToggleLabel"), "aria-pressed": "false" } });
   btn.addEventListener("click", () => toggleFavorite());
   els.simCategory.insertAdjacentElement("afterend", btn);
   updateFavToggle();
@@ -656,13 +656,15 @@ function renderNotebook() {
   if (!items.length) { list.appendChild(el("div", { text: t("noSnapshots"), style: "font-size:11.5px;color:var(--muted);padding:4px 0;" })); return; }
   const btn = (text, fn, attrs) => { const b = el("button", { type: "button", className: "preset-btn", text, attrs, style: "font-size:10.5px;padding:3px 6px;" }); b.addEventListener("click", fn); return b; };
   for (const item of items) {
+    const meta = metaList.find((m) => m.id === item.sim);
+    const title = meta ? simText(meta).name : (item.simName || item.sim || t("snapshot"));
     const info = el("div", { style: "min-width:0;flex:1;" },
-      el("div", { text: item.simName || item.sim || "Snapshot", style: "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" }),
+      el("div", { text: title, style: "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" }),
       el("div", { text: item.timestamp ? new Date(item.timestamp).toLocaleString() : "", style: "color:var(--muted);font-size:10.5px;" }));
     list.appendChild(el("div", { className: "notebook-item", style: "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11px;" },
       info, el("div", { style: "display:flex;gap:4px;flex-shrink:0;" },
         btn(t("restore"), () => restoreSnapshot(item)),
-        btn(t("delete"), () => saveNotebook(loadNotebook().filter((x) => x.id !== item.id)), { "aria-label": t("delete") }))));
+        btn(t("delete"), () => saveNotebook(loadNotebook().filter((x) => x.id !== item.id)), { "aria-label": t("deleteSnapshotAria") }))));
   }
 }
 function buildNotebookSection() {
@@ -711,8 +713,8 @@ function selectSim(id, opts = {}) {
   if (!meta) return false;
   if (!wasm.aether_create(scratchPtr, writeScratch(meta.id), stageW, stageH, 1337)) {
     showLoadingError(
-      `Failed to initialize ${meta.name}`,
-      "The simulation could not be created by the WebAssembly engine. Retry or select another simulation.",
+      t("initFailedTitle", { name: simText(meta).name }),
+      t("initFailedDetail"),
       () => selectSim(meta.id)
     );
     return false;
@@ -957,9 +959,10 @@ function rebuildMetricsDom(metrics) {
 }
 function updatePlotHeader(plotName, plotValueText) {
   if (plotName === null) {
-    if (plotHeaderState?.mode === "none") return;
-    els.plotHeader.replaceChildren(el("span", { className: "plot-name", text: t("noPlotSeries") }));
-    plotHeaderState = { mode: "none" };
+    const text = t("noPlotSeries");
+    if (plotHeaderState?.mode === "none" && plotHeaderState.text === text) return;
+    els.plotHeader.replaceChildren(el("span", { className: "plot-name", text }));
+    plotHeaderState = { mode: "none", text };
     return;
   }
   if (plotHeaderState?.mode !== "series") {
@@ -1161,7 +1164,7 @@ const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step o
 function toggleHelp(force) {
   if (!helpOverlay) {
     const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
-    helpOverlay = el("div", { id: "help-overlay", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Help and keyboard shortcuts" }, style: "position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(11,14,17,.72);" }, body);
+    helpOverlay = el("div", { id: "help-overlay", attrs: { role: "dialog", "aria-modal": "true", "aria-label": t("helpAria") }, style: "position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(11,14,17,.72);" }, body);
     helpOverlay._body = body;
     helpOverlay.addEventListener("click", (e) => { if (e.target === helpOverlay) toggleHelp(false); });
     document.body.appendChild(helpOverlay);
@@ -1200,6 +1203,7 @@ function refreshExportLabels() {
   if (cm) { cm.title = t("copyMetricsTitle"); cm.setAttribute("aria-label", t("copyMetricsTitle")); }
   const expTitle = $("export-panel")?.querySelector(".block-title");
   if (expTitle) expTitle.textContent = t("export");
+  $("state-import-file")?.setAttribute("aria-label", t("importStateAria"));
 }
 function refreshNotebookLabels() {
   const nb = $("notebook-panel");
@@ -1208,11 +1212,15 @@ function refreshNotebookLabels() {
   if (bt) bt.textContent = t("labNotebook");
   setBtnLabel("notebook-save-btn", t("saveSnapshot")); setBtnLabel("notebook-export-btn", t("exportNotebook"));
   setBtnLabel("notebook-import-btn", t("importNotebook")); setBtnLabel("notebook-clear-btn", t("clear"));
+  $("notebook-import-file")?.setAttribute("aria-label", t("importNotebookAria"));
   renderNotebook();
 }
 function applyLanguage() {
   applyStaticI18n();
-  if (helpOverlay && helpOverlay.style.display !== "none") toggleHelp(false);
+  if (helpOverlay) {
+    helpOverlay.setAttribute("aria-label", t("helpAria"));
+    if (helpOverlay.style.display !== "none") toggleHelp(false);
+  }
   const search = $("sim-search");
   if (search) { search.placeholder = t("searchPlaceholder"); search.setAttribute("aria-label", t("searchAria")); }
   const favFilterBtn = $("fav-filter-btn");
@@ -1236,7 +1244,7 @@ function applyLanguage() {
     if (currentMeta) {
       els.simCategory.textContent = simText(currentMeta).category;
       els.simDescription.textContent = simText(currentMeta).description || "";
-      renderPresets(); renderControls(); renderExplanation();
+      renderPresets(); renderControls();
       rebuildMetricsDom(lastMetrics);
       if (plotKey) updatePlotHeader(metricLabel(plotKey), fmtNum(plotHistory[plotHistory.length - 1] ?? 0));
       else updatePlotHeader(null, "");
@@ -1244,6 +1252,7 @@ function applyLanguage() {
     const s2 = $("sim-search");
     if (s2 && s2.value) filterSimList(s2.value);
   }
+  renderExplanation();
   fetchCredit();
   drawPlot();
 }

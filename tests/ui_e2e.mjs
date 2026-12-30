@@ -388,6 +388,46 @@ const result = await page.evaluate(async () => {
     }
   }
 
+  // i18n / language toggle + simulation explanation smoke check.
+  {
+    const langBtn = document.getElementById("lang-toggle-btn");
+    const expEl = document.getElementById("sim-explanation");
+    if (!langBtn) fail("missing #lang-toggle-btn");
+    if (!expEl) fail("missing #sim-explanation");
+    if (document.documentElement.lang !== "vi") fail("default documentElement.lang is " + JSON.stringify(document.documentElement.lang) + ", expected \"vi\"");
+    if (expEl && !(expEl.textContent || "").trim()) fail("#sim-explanation has empty text");
+    const prevSim = A.sim;
+    try {
+      if (!A.selectSim("slime_mold")) fail("selectSim(\"slime_mold\") returned false");
+      else {
+        await sleep(30);
+        const viText = (expEl?.textContent || "").trim();
+        if (!viText.includes("Physarum")) fail("slime_mold explanation missing \"Physarum\": " + JSON.stringify(viText.slice(0, 120)));
+        if (!viText.includes("Sinh học")) fail("slime_mold explanation missing Vietnamese category \"Sinh học\": " + JSON.stringify(viText.slice(0, 120)));
+        if (typeof A.setLang !== "function") fail("missing window.__aether.setLang");
+        else {
+          A.setLang("en");
+          await sleep(30);
+          const enText = (expEl?.textContent || "").trim();
+          if (enText === viText || enText.includes("Sinh học")) fail("setLang(\"en\") did not change explanation to English: " + JSON.stringify(enText.slice(0, 120)));
+          const enLabel = (langBtn?.textContent || "").trim();
+          if (enLabel.toUpperCase() !== "VI") fail("lang button label after setLang(\"en\") is " + JSON.stringify(enLabel) + ", expected \"VI\"");
+          A.setLang("vi");
+          await sleep(30);
+          const restoredText = (expEl?.textContent || "").trim();
+          if (restoredText !== viText || !restoredText.includes("Physarum") || !restoredText.includes("Sinh học")) {
+            fail("setLang(\"vi\") did not restore Vietnamese explanation: " + JSON.stringify(restoredText.slice(0, 120)));
+          }
+          if (document.documentElement.lang !== "vi") fail("documentElement.lang after setLang(\"vi\") is " + JSON.stringify(document.documentElement.lang));
+        }
+      }
+    } catch (err) {
+      fail("i18n check threw: " + (err && err.message ? err.message : String(err)));
+    } finally {
+      if (prevSim && A.sim !== prevSim) A.selectSim(prevSim);
+    }
+  }
+
   let minFont = Infinity, minTag = "";
   const small = [];
   const skipTags = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "HEAD", "META", "LINK", "OPTION", "svg", "path"]);

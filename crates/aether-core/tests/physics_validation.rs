@@ -2144,3 +2144,61 @@ fn precession_newtonian_closed_and_gr_advances_perihelion() {
     assert!(!dl.segments.is_empty() && !dl.circles.is_empty());
     assert!(dl.segments.iter().all(|v| v.is_finite()) && dl.circles.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn slime_mold_conductance_prunes_to_shortest_path() {
+    use aether_core::sims::slime_mold::SlimeMoldSim;
+
+    let mut sim = SlimeMoldSim::new(800, 600, 1337);
+    sim.apply_preset("maze");
+    sim.set_param("flow_gamma", ParamValue::Float(2.0));
+    sim.set_param("mortality", ParamValue::Float(0.35));
+
+    for _ in 0..10 {
+        sim.step(1.0 / 60.0);
+    }
+    let veins_early = metric_f64(&sim, "Active Veins");
+    let path_early = metric_f64(&sim, "Path Length");
+
+    for _ in 0..250 {
+        sim.step(1.0 / 60.0);
+    }
+    let veins_late = metric_f64(&sim, "Active Veins");
+    let path_length = metric_f64(&sim, "Path Length");
+    let mean_flow = metric_f64(&sim, "Mean Flow");
+
+    assert!(
+        veins_late <= veins_early * 1.25,
+        "active veins should prune or stabilize: {veins_early} -> {veins_late}"
+    );
+    assert!(
+        path_length <= path_early,
+        "active flow path should shorten toward the shortest path: {path_early} -> {path_length}"
+    );
+    assert!(path_length.is_finite() && path_length >= 1.0, "bad path length: {path_length}");
+    assert!(mean_flow.is_finite() && mean_flow > 0.0, "bad mean flow: {mean_flow}");
+}
+
+#[test]
+fn slime_mold_streaming_phase_sync() {
+    use aether_core::sims::slime_mold::SlimeMoldSim;
+
+    let mut sim = SlimeMoldSim::new(800, 600, 1337);
+    sim.apply_preset("shuttle");
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let sync_order = metric_f64(&sim, "Sync Order");
+    let mean_flow = metric_f64(&sim, "Mean Flow");
+    let trail_mass = metric_f64(&sim, "Trail Mass");
+
+    assert!(
+        sync_order.is_finite() && (0.5..=1.0).contains(&sync_order),
+        "sync order out of range: {sync_order}"
+    );
+    assert!(mean_flow.is_finite() && mean_flow > 0.0, "bad mean flow: {mean_flow}");
+    assert!(
+        trail_mass.is_finite() && trail_mass > 0.15,
+        "bad trail mass (mean radius): {trail_mass}"
+    );
+}
