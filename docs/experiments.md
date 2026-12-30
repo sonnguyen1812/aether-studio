@@ -1267,3 +1267,67 @@ Notes on current build status:
 - **What to Measure / Observe**: Whirl count `Δφ / 2π` per radial cycle, stability of the orbit, energy `E` and `L`, and plunge time.
 - **Physics / Math**: In the Schwarzschild effective potential `V_eff(r) = -GM/r + L²/(2r²) - G M L²/(c² r³)`, the extra attractive term deepens the well and pushes the innermost stable circular orbit (ISCO) out to `r_ISCO = 6 GM/c² = 3 r_s`. As `r_p` approaches the unstable circular orbit, `dφ/dr` diverges at periastron, producing arbitrarily many whirls before radial escape or plunge.
 - **Follow-up Question**: What happens to the whirl count and orbital period as `r_p` approaches the unstable circular orbit, and why does the weak-field formula `6π GM / (c² a(1 - e²))` underpredict precession in the strong-field regime?
+
+---
+
+## 51. Slime Mold (`slime_mold`)
+
+### Experiment 89: Network Formation from Dispersed Food Patches
+- **Simulation / Preset**: `slime_mold` — Foraging Network (`foraging_network`)
+- **Parameters to Change**: `agents`, `sensor_angle_deg`, `sensor_offset`, `turn_angle_deg`, `decay`, `diffusion`
+- **Procedure**:
+  1. Load `foraging_network` (`behavior_mode = foraging`, `agents = 3500`, `sensor_angle_deg = 22.5`, `sensor_offset = 9`, `turn_angle_deg = 45`, `decay = 0.04`, `diffusion = 0.35`).
+  2. Let the inoculum spread from the center until the three food patches are reached and initial explorative branches form.
+  3. Raise `decay` toward `0.15` (or `diffusion` toward `1.0`) to prune weak exploratory filaments, then lower `decay` back to `0.04`.
+  4. Left-drag to paint an extra food patch and watch new veins reinforce toward it; right-drag a salt barrier across an existing vein and observe rerouting.
+- **What to Measure / Observe**: `Trail Mass`, `Food Reached`, `Active Veins`, and the emergence of a sparse, low-cost transport network connecting the food patches.
+- **Physics / Math**: Agents sense `Phi * (1 + 2 * food) - 3 * repel` at forward, forward-left, and forward-right offsets (`sensor_offset`, `sensor_angle_deg`) and steer by `±turn_angle_deg`. Positive feedback between pheromone deposition and chemotactic attraction reinforces used paths, while decay `delta` and diffusion `D` prune unused branches, yielding a trade-off between transport efficiency and network cost.
+- **Follow-up Question**: How does the ratio `decay / diffusion` control the branching angle and total `Active Veins` at steady state, and what happens when `sensor_offset` is very small or very large?
+
+### Experiment 90: Chemotaxis vs Salt Aversion Across a Repellent Barrier
+- **Simulation / Preset**: `slime_mold` — Chemotaxis & Aversion (`chemotaxis`)
+- **Parameters to Change**: `sensor_angle_deg`, `sensor_offset`, `decay`, `diffusion`, pointer food/repellent placement
+- **Procedure**:
+  1. Load `chemotaxis` (`behavior_mode = foraging`): a vertical repellent stripe occupies the center (`x = GW/2`) between the inoculum and food patches.
+  2. Observe how foraging fronts avoid crossing the salt stripe while still routing around its ends toward food blobs.
+  3. Right-drag across a previously open corridor to force the plasmodium to detour around the salt zone.
+  4. Left-drag food directly inside or beside a repellent stripe and compare deposition vs avoidance.
+- **What to Measure / Observe**: `Food Reached`, `Trail Mass`, `Active Veins`, and spatial geometry of detours around the repellent barrier.
+- **Physics / Math**: The sensory value is `Phi * (1 + 2 * food) - 3 * repel`. Food acts as a positive multiplier on trail sensing, whereas repellent subtracts a negative term weighted by 3, creating a steep repulsive gradient that deflects agents unless a strong food gradient overcomes it.
+- **Follow-up Question**: Can positive food reinforcement (`1 + 2 * food`) override a repellent stripe (`-3 * repel`), and under what parameter regime do agents tunnel through versus detour around salt?
+
+### Experiment 91: Maze Shortest-Path Selection via Adaptive Flow Network (Tero–Nakagaki)
+- **Simulation / Preset**: `slime_mold` — Maze Shortest Path (`maze`)
+- **Parameters to Change**: `flow_gamma` (Flow Nonlinearity γ), `mortality` (Tube Mortality μ), `time_scale`
+- **Procedure**:
+  1. Load `maze` (`behavior_mode = maze`, `flow_gamma = 1.8`, `mortality = 0.35`).
+  2. Run at `time_scale = 1.0` and observe tube diameters adjusting across short and long corridors as flow redistributes.
+  3. Raise `mortality` toward `1.0` (or lower `flow_gamma` toward `1.0`) and compare how rapidly dead-end tubes are eliminated versus retained.
+  4. Vary `flow_gamma` between `1.0` and `2.5`: note the sharpening of selection toward the shortest path as the nonlinear flow exponent increases.
+- **What to Measure / Observe**: `Trail Mass`, `Active Veins`, and whether only the minimal-length path between inlet and outlet survives.
+- **Physics / Math**: Under Poiseuille-type flow `Q = (D / L) Δp`, tube evolution obeys `dD/dt = |Q|^γ − μD`. For `γ > 1`, large-flux short paths grow superlinearly while low-flux long corridors decay at rate `μ` and shrink to zero, so the network self-organizes onto the shortest path connecting high-pressure and low-pressure terminals.
+- **Follow-up Question**: Why does `γ = 1` fail to prune long parallel paths cleanly while `γ > 1` produces a unique shortest-path tube, and how does `mortality` shift the retention threshold?
+
+### Experiment 92: Shuttle Streaming Reversal and Phase Synchronization
+- **Simulation / Preset**: `slime_mold` — Shuttle Streaming (`shuttle`)
+- **Parameters to Change**: `stimulus_period` (Stimulus Period), `time_scale`, `decay`
+- **Procedure**:
+  1. Load `shuttle` (`behavior_mode = streaming`, default `stimulus_period = 30`).
+  2. Observe the periodic protoplasmic flow direction reversing back and forth across the plasmodial veins.
+  3. Change `stimulus_period` from `30` down to `10` and up to `120`; note how reversal frequency scales with the drive period.
+  4. Watch multiple veins a distance apart and check whether local oscillators lock into a common global phase.
+- **What to Measure / Observe**: `Mode`, `Trail Mass`, `Active Veins`, and the timing/regularity of streaming reversals and cross-network synchronization.
+- **Physics / Math**: Shuttle streaming is modeled as a peristaltic pressure-driven flow with period `stimulus_period`. Across connected veins, hydrodynamic coupling and shared chemical signaling entrain local oscillators, producing global phase synchronization (and transient phase slips when the period is strongly detuned).
+- **Follow-up Question**: How does detuning `stimulus_period` affect the synchronization order across veins, and why do real *Physarum* veins exhibit phase waves rather than perfectly simultaneous reversals?
+
+### Experiment 93: Habituation to Repeated Stimuli and Anticipation of Periodic Inputs
+- **Simulation / Preset**: `slime_mold` — Habituation & Memory (`habituation`)
+- **Parameters to Change**: `stimulus_period`, `time_scale`, `decay`, `mortality`
+- **Procedure**:
+  1. Load `habituation` (`behavior_mode = memory`, default `stimulus_period = 30`).
+  2. Observe the plasmodium's response to repeated benign stimuli over several periods: track how the response diminishes as the organism habituates.
+  3. Sweep `stimulus_period` so the regular interval matches the organism's internal relaxation timescale; watch anticipatory behavior emerge ahead of each stimulus.
+  4. Use left-drag food or right-drag repellent to test whether a new salient stimulus dishabituates the memory state.
+- **What to Measure / Observe**: `Trail Mass`, `Active Veins`, `Mode`, and the attenuation/anticipation cycles over successive `stimulus_period` windows.
+- **Physics / Math**: Habituation and anticipation emerge from history-dependent internal state coupled to trail/pressure dynamics: repeated harmless stimuli adapt the response gain downward, whereas a periodic drive allows internal relaxation to phase-lock and build anticipation of the next stimulus.
+- **Follow-up Question**: Why does the slime mold's response depend on stimulus history even though the current environmental fields are identical, and how does `stimulus_period` determine whether habituation or anticipatory resonance dominates?

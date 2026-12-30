@@ -138,6 +138,12 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `kuramoto` | Kuramoto Synchronization | DrawList | Coupled phase oscillators on a circle; spontaneous synchronization and order parameter |
 | `physarum` | Physarum Slime Mold | Field (RGBA) | Slime-mold agents sense trails at three angles, steer, deposit pheromone, and diffuse on a toroidal grid |
 
+### Biology (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `slime_mold` | Slime Mold (Physarum polycephalum) | Field (RGBA) | 160x120 toroidal multi-agent plasmodium with 4 behavior modes (`foraging`, `maze`, `streaming`, `memory`): chemotactic network formation, Tero–Nakagaki adaptive flow maze solver, peristaltic shuttle streaming, and habituation/anticipation memory; copper colormap |
+
 ### Optics (2)
 
 | ID | Name | Render Mode | Method / Notes |
@@ -282,6 +288,8 @@ Build the CLI with `cargo build --release -p aether-cli` and invoke `.\target\re
 ## Browser Studio Features
 
 - **Theme toggle**: switches between the dark oxidized-copper theme and the Archive Paper light theme (`data-theme="paper"`), persisted in `localStorage` (`aether-theme`).
+- **Vietnamese localization**: bilingual Vietnamese/English interface (`web/i18n*.js`).
+- **Phenomenon explanations panel**: live "Hiện tượng & Giải thích" panel explaining the observed physics and mechanics for the active simulation.
 - **Lab Notebook**: save, restore, delete, and export simulation snapshots from the right rail; snapshots persist in `localStorage` (`aether-notebook-v1`) and export as `aether-notebook.json`.
 - **Offline caching (PWA)**: `web/sw.js` registers a service worker (cache `aether-v3`) that caches the app shell, WASM engine, fonts, and icon while bypassing `/credit.json`.
 - **Telemetry and export**: live metrics, primary telemetry plot, PNG and CSV export, URL hash state, random seed/parameter controls, preset cycling, keyboard shortcuts, and fullscreen.
@@ -355,4 +363,6 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 - [docs/experiments.md](docs/experiments.md) — guided experiments and challenges.
 - [docs/simulations.md](docs/simulations.md) — detailed controls, presets, metrics, and experiment notes.
 - [docs/simulations-extended.md](docs/simulations-extended.md) — extended simulation reference.
+- [docs/slime-mold.md](docs/slime-mold.md) — Physarum polycephalum slime mold simulation reference.
+- [docs/slime-mold-vi.md](docs/slime-mold-vi.md) — tài liệu mô phỏng nấm nhầy Physarum polycephalum (tiếng Việt).
 - [CHANGELOG.md](CHANGELOG.md) — version and phase history.

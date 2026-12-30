@@ -1,9 +1,17 @@
-const CACHE = "aether-v15";
+const CACHE = "aether-v19";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./i18n.js",
+  "./i18n_ui.js",
+  "./i18n_sims_1.js",
+  "./i18n_sims_2.js",
+  "./i18n_sims_3.js",
+  "./i18n_sims_4.js",
+  "./i18n_sims_5.js",
+  "./i18n_sims_6.js",
   "./aether_core.wasm",
   "./favicon.svg",
   "./fonts/newsreader-latin.woff2",

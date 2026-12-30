@@ -80,7 +80,6 @@ impl PhononLatticeSim {
         }}
         let (fx, fy) = self.forces();
         for j in 0..N { for i in 0..N { let idx = j * N + i; let m = self.mass_at(i, j); self.vx[idx] += 0.5 * dt * fx[idx] / m; self.vy[idx] += 0.5 * dt * fy[idx] / m; }}
-        self.steps += 1;
     }
     fn kinetic(&self) -> f64 {
         let mut ke = 0.0;
@@ -110,6 +109,7 @@ impl Simulation for PhononLatticeSim {
     fn step(&mut self, dt: f32) {
         let total = (dt as f64) * self.time_scale; if !total.is_finite() || total <= 0.0 { return; }
         let h = (total / 2.0).min(0.02); for _ in 0..2 { self.step_verlet(h); }
+        self.steps += 1;
     }
     fn set_param(&mut self, key: &str, value: ParamValue) {
         let Some(v) = value.as_f64() else { return }; if !v.is_finite() { return; }

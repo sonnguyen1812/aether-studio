@@ -983,3 +983,4 @@ Changing `count` resets and respawns the flock.
 | `sandpile` | Abelian Sandpile | Statistical | Field | Queue relaxation (abelian) | Avalanche Size |
 | `cloth` | Mass-Spring Cloth | Mechanics | DrawList | Verlet + constraint projection | Kinetic Energy |
 | `boids` | Boids Flocking | Emergence | DrawList | Reynolds steering (Euler) | Order φ |
+| `slime_mold` | Slime Mold (Physarum polycephalum) | Biology | Field | Multi-agent chemotaxis + Tero–Nakagaki flow network | Trail Mass |

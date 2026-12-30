@@ -57,6 +57,7 @@ pub mod sandpile;
 pub mod seismic;
 pub mod shock_tube;
 pub mod sine_gordon;
+pub mod slime_mold;
 pub mod soliton;
 pub mod sph;
 pub mod spin_wave;
@@ -139,6 +140,7 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "phyllotaxis" => Some(Box::new(phyllotaxis::PhyllotaxisSim::new(width, height, seed))),
         "phonon_lattice" => Some(Box::new(phonon_lattice::PhononLatticeSim::new(width, height, seed))),
         "precession" => Some(Box::new(precession::PrecessionSim::new(width, height, seed))),
+        "slime_mold" => Some(Box::new(slime_mold::SlimeMoldSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -213,5 +215,6 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &phyllotaxis::PhyllotaxisSim::META,
         &phonon_lattice::PhononLatticeSim::META,
         &precession::PrecessionSim::META,
+        &slime_mold::SlimeMoldSim::META,
     ]
 }

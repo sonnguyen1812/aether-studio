@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (69 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), and the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (69 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), and the Wave 19 addition (`slime_mold`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -3667,3 +3667,92 @@ Weak-field perihelion advance per revolution:
 - Measure `Periapsis Advance` in **Mercury** and compare against `6 pi G M / (a (1 - e²) c²)`.
 - Compare **Eccentric Comet** with a circular orbit of equal semi-major axis: eccentricity amplifies precession as `1 / (1 - e²)`.
 - Approach **ISCO Plunge** (`r_p -> 6 GM / c²`) and observe orbital frequency decline and spiral plunge into the central mass.
+
+---
+
+## 54. Slime Mold (`slime_mold`)
+
+- **Category**: Biology
+- **Render mode**: Field (`160 x 120` toroidal grid; RGBA pixels via `copper` colormap)
+- **Behavior modes**: 4 (`foraging`, `maze`, `streaming`, `memory`)
+
+### Governing Equations
+
+```text
+Multi-agent chemotactic foraging (three-sensor rule on toroidal 160 x 120 grid):
+  Sense(x, y) = Phi(x, y) * (1 + 2 * food(x, y)) - 3 * repel(x, y)
+  F = Sense(x + s cos theta, y + s sin theta)
+  L = Sense(x + s cos(theta - alpha), y + s sin(theta - alpha))
+  R = Sense(x + s cos(theta + alpha), y + s sin(theta + alpha))
+  if F > L and F > R: keep heading
+  else if F < L and F < R: theta <- theta +/- Delta_theta (seeded random)
+  else if L > R: theta <- theta - Delta_theta
+  else if R > L: theta <- theta + Delta_theta
+  x <- (x + v cos theta) mod W,   y <- (y + v sin theta) mod H
+  Deposit: Phi(x, y) <- min(Phi + (1 + 0.5 * food) * step, 40)
+
+Trail field evolution:
+  Phi_next = ((1 - D) * Phi + D * blur_5pt(Phi)) * (1 - delta * step)
+
+Adaptive flow-network / maze solver (Tero–Nakagaki model):
+  dD/dt = |Q|^gamma - mu * D,   Q = (D / L) * Delta p
+  where D is vein conductance, gamma = flow_gamma, mu = tube mortality
+
+Shuttle streaming & memory modes:
+  peristaltic reversal period = stimulus_period
+  habituation / anticipation memory state evolves under periodic stimulus
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `160 x 120` toroidal domain (`GW = 160`, `GH = 120`) with `trail`, `food`, `repel`, and double-buffered `trail_next` float arrays.
+- **Behavior modes (`behavior_mode`)**:
+  - `foraging` — multi-agent chemotactic network formation with trail diffusion and evaporation; agents sample ahead, ahead-left, and ahead-right sensors, turn by `turn_angle_deg`, and deposit trail mass weighted by food.
+  - `maze` — Tero–Nakagaki adaptive flow-network solver (`dD/dt = |Q|^γ − μD`, `Q = (D/L)Δp`) finding shortest paths through maze corridors.
+  - `streaming` — peristaltic shuttle streaming driven by periodic stimulus (`stimulus_period`) with flow reversals and phase synchronization across veins.
+  - `memory` — habituation to repeated stimuli and anticipatory response to periodic inputs.
+- **Stepping**: `scale = clamp(dt * 60, 0.25, 2.0) * time_scale`; changing `behavior_mode`, `agents`, or `seed` resets the simulation.
+- **Pointer stamping**: Left button paints Gaussian food (`radius = 8`, additive to `food`); right button paints Gaussian repellent/salt (`radius = 8`, additive to `repel`).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `behavior_mode` | Behavior Mode | foraging, maze, streaming, memory | foraging | — |
+| `agents` | Agents | 500..8000 (step 500) | 3500 | — |
+| `sensor_angle_deg` | Sensor Angle | 5..90 (step 1) | 22.5 | ° |
+| `sensor_offset` | Sensor Offset | 2..30 (step 0.5) | 9.0 | cells |
+| `turn_angle_deg` | Turn Angle | 5..90 (step 1) | 45.0 | ° |
+| `decay` | Trail Decay | 0.005..0.15 (step 0.005) | 0.04 | — |
+| `diffusion` | Trail Diffusion | 0.0..1.0 (step 0.05) | 0.35 | — |
+| `flow_gamma` | Flow Nonlinearity γ | 1.0..2.5 (step 0.05) | 1.8 | — |
+| `mortality` | Tube Mortality μ | 0.05..1.0 (step 0.05) | 0.35 | — |
+| `stimulus_period` | Stimulus Period | 10..120 (step 5) | 30 | steps |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Foraging Network** (`foraging_network`): `foraging` mode with three food patches placed around a central inoculum; forms a vein network reinforcing paths between food sources.
+- **Chemotaxis & Aversion** (`chemotaxis`): `foraging` mode with three food patches plus a vertical repellent barrier at the midline (`x = GW/2`), contrasting attraction to food against salt avoidance.
+- **Maze Shortest Path** (`maze`): `maze` mode using the Tero–Nakagaki adaptive flow network to prune dead ends and retain the shortest path.
+- **Shuttle Streaming** (`shuttle`): `streaming` mode showing peristaltic protoplasmic shuttle streaming and periodic reversal.
+- **Habituation & Memory** (`habituation`): `memory` mode demonstrating habituation to repeated benign stimuli and anticipation of periodic stimuli.
+
+### Metrics
+
+- **Mode**: Active behavior mode (`foraging`, `maze`, `streaming`, or `memory`).
+- **Trail Mass**: Mean trail field value across all cells (primary metric).
+- **Food Reached**: Fraction of food cells covered by active trail (`trail > 0.2`).
+- **Active Veins**: Count of grid cells with `trail > 0.15`.
+- **Steps**: Total simulation steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Stamps chemoattractant food (`radius = 8` cells) that amplifies sensing and trail deposition.
+- **Right-click / drag**: Stamps salt/repellent (`radius = 8` cells) that strongly repels foraging agents (`-3 * repel`).
+- Switch `Behavior Mode` or load presets to explore adaptive flow solving, streaming reversals, and memory dynamics.
+
+### Experiments
+
+- See `docs/experiments.md` (Experiments 89–93) and dedicated references `docs/slime-mold.md` / `docs/slime-mold-vi.md` for network formation, chemotaxis vs salt aversion, maze shortest path, shuttle streaming reversal & sync, and habituation & anticipation.

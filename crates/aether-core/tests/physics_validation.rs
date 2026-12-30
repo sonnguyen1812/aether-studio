@@ -1936,3 +1936,211 @@ fn relativity_doppler_factor_formula_and_high_beta_wavefronts() {
     assert!(!dl.segments.is_empty() && !dl.circles.is_empty());
     assert!(dl.segments.iter().all(|v| v.is_finite()) && dl.circles.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn spiral_galaxy_flat_rotation_curve_and_arm_contrast() {
+    use aether_core::sims::spiral_galaxy::SpiralGalaxySim;
+
+    let mut sim = SpiralGalaxySim::new(800, 600, 1337);
+    sim.set_param("perturbation", ParamValue::Float(0.0));
+    sim.set_param("trail_length", ParamValue::Float(0.0));
+    sim.reset();
+    let star_positions = |s: &mut SpiralGalaxySim| -> Vec<(f64, f64)> {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        assert_eq!(dl.circles.len() % 7, 0);
+        let sc = 300.0 / 2.8;
+        dl.circles
+            .chunks_exact(7)
+            .filter(|c| c[2] <= 3.0)
+            .map(|c| ((c[0] as f64 - 400.0) / sc, (300.0 - c[1] as f64) / sc))
+            .collect()
+    };
+    let p0 = star_positions(&mut sim);
+    assert_eq!(p0.len(), 1200, "expected 1200 stars in drawlist");
+    // Phi = ln r gives v_c = 1; one step advances world time by dt * time_scale * 0.25.
+    let dt_world = (1.0 / 60.0) * 0.25;
+    sim.step(1.0 / 60.0);
+    let p1 = star_positions(&mut sim);
+    assert_eq!(p1.len(), p0.len());
+    let speeds: Vec<f64> = p0
+        .iter()
+        .zip(&p1)
+        .map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1) / dt_world)
+        .collect();
+    let mean_speed = speeds.iter().sum::<f64>() / speeds.len() as f64;
+    assert!(speeds.iter().all(|v| v.is_finite()), "non-finite star speed");
+    assert!((mean_speed - 1.0).abs() < 0.02, "flat rotation curve circular speed off: {mean_speed}");
+    assert!(metric_f64(&sim, "Mean Radius").is_finite());
+    assert!(metric_f64(&sim, "Energy").is_finite());
+    assert_eq!(metric_f64(&sim, "Steps"), 1.0);
+
+    for preset in ["grand_design", "flocculent", "barred", "m51_interaction", "ring"] {
+        sim.apply_preset(preset);
+        for _ in 0..10 {
+            sim.step(1.0 / 60.0);
+        }
+        let contrast = metric_f64(&sim, "Arm Contrast");
+        let mean_r = metric_f64(&sim, "Mean Radius");
+        let energy = metric_f64(&sim, "Energy");
+        assert!(contrast.is_finite() && (0.0..=1.0).contains(&contrast), "{preset} contrast {contrast}");
+        assert!(mean_r.is_finite() && mean_r > 0.0, "{preset} mean radius {mean_r}");
+        assert!(energy.is_finite(), "{preset} energy {energy}");
+        assert_eq!(metric_f64(&sim, "Steps"), 10.0);
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "{preset} render failed");
+        assert_eq!(dl.circles.len() % 7, 0);
+        assert_eq!(dl.segments.len() % 8, 0);
+        assert!(dl.circles.iter().all(|v| v.is_finite()) && dl.segments.iter().all(|v| v.is_finite()));
+    }
+}
+
+#[test]
+fn phyllotaxis_golden_angle_packs_better_than_bad_angle() {
+    use aether_core::sims::phyllotaxis::PhyllotaxisSim;
+
+    let setup = |angle: f64| -> PhyllotaxisSim {
+        let mut s = PhyllotaxisSim::new(800, 600, 42);
+        s.set_param("particle_count", ParamValue::Int(320));
+        s.set_param("spiral_pull", ParamValue::Float(0.0));
+        s.set_param("growth_rate", ParamValue::Float(120.0));
+        s.set_param("divergence_angle", ParamValue::Float(angle));
+        s.reset();
+        s.step(2.5);
+        s
+    };
+    let mut golden = setup(137.50776405003785);
+    let mut bad = setup(90.0);
+    let g_err = metric_f64(&golden, "Golden Error");
+    let b_err = metric_f64(&bad, "Golden Error");
+    assert!(g_err.is_finite() && g_err < 0.01, "golden angle error should vanish: {g_err}");
+    assert!(b_err.is_finite() && b_err > 40.0, "bad angle error should be large: {b_err}");
+    assert!((golden.primary_metric().expect("golden error primary").1 - g_err).abs() < 0.01);
+    assert_eq!(metric_f64(&golden, "Particle Count"), 320.0);
+    assert_eq!(metric_f64(&bad, "Particle Count"), 320.0);
+
+    let pts = |s: &mut PhyllotaxisSim| -> Vec<(f64, f64)> {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        assert_eq!(dl.circles.len() % 7, 0);
+        assert_eq!(dl.segments.len() % 8, 0);
+        assert!(dl.circles.iter().all(|v| v.is_finite()) && dl.segments.iter().all(|v| v.is_finite()));
+        let n = dl.circles.len() / 7;
+        dl.circles.chunks_exact(7).take(n - 1).map(|c| (c[0] as f64, c[1] as f64)).collect()
+    };
+    let min_dist = |p: &[(f64, f64)]| -> f64 {
+        let mut m = f64::MAX;
+        for i in 0..p.len() {
+            for j in (i + 1)..p.len() {
+                m = m.min((p[i].0 - p[j].0).hypot(p[i].1 - p[j].1));
+            }
+        }
+        m
+    };
+    let g_pts = pts(&mut golden);
+    let b_pts = pts(&mut bad);
+    assert_eq!(g_pts.len(), 320);
+    assert_eq!(b_pts.len(), 320);
+    let g_min = min_dist(&g_pts);
+    let b_min = min_dist(&b_pts);
+    assert!(g_min.is_finite() && b_min.is_finite() && b_min > 0.0, "golden={g_min} bad={b_min}");
+    assert!(g_min > b_min * 3.0, "golden angle packing should beat 90 deg: golden={g_min} bad={b_min}");
+    assert!(metric_f64(&golden, "Radius").is_finite() && metric_f64(&golden, "Radius") > 0.0);
+
+    for preset in ["sunflower", "fibonacci", "vortex_flower", "cactus", "alternate_spiral"] {
+        golden.apply_preset(preset);
+        golden.step(0.5);
+        let mut dl = DrawList::default();
+        assert!(golden.render_drawlist(&mut dl, 800, 600), "{preset} render failed");
+        assert!(dl.circles.len() >= 7 && dl.circles.len() % 7 == 0);
+        assert_eq!(dl.segments.len() % 8, 0);
+        assert!(dl.circles.iter().all(|v| v.is_finite()) && dl.segments.iter().all(|v| v.is_finite()));
+        assert_eq!(golden.metrics().len(), 5);
+        assert!(metric_f64(&golden, "Particle Count") >= 8.0);
+    }
+}
+
+#[test]
+fn phonon_lattice_mode_frequency_matches_dispersion_and_energy_conserved() {
+    use aether_core::sims::phonon_lattice::{dispersion_omega, PhononLatticeSim};
+
+    let pi = std::f64::consts::PI;
+    assert!((dispersion_omega(pi * 0.5, 1.0, 1.0) - 2.0f64.sqrt()).abs() < 1e-12, "1D dispersion formula mismatch");
+    let expected_mode_freq = |k: f64, m: f64, mkx: f64, mky: f64| -> f64 {
+        let wx = dispersion_omega(pi * mkx / 12.0, k, m);
+        let wy = dispersion_omega(pi * mky / 12.0, k, m);
+        (wx * wx + wy * wy).sqrt()
+    };
+
+    let mut sim = PhononLatticeSim::new(800, 600, 1337);
+    sim.apply_preset("acoustic_mode");
+    let f0 = metric_f64(&sim, "Mode Frequency");
+    let e0 = expected_mode_freq(1.0, 1.0, 3.0, 2.0);
+    assert!((f0 - e0).abs() < 1e-2, "default mode frequency {f0} vs {e0}");
+
+    sim.set_param("stiffness", ParamValue::Float(2.5));
+    sim.set_param("mass", ParamValue::Float(0.5));
+    sim.set_param("mode_kx", ParamValue::Float(5.0));
+    sim.set_param("mode_ky", ParamValue::Float(1.0));
+    let f1 = metric_f64(&sim, "Mode Frequency");
+    let e1 = expected_mode_freq(2.5, 0.5, 5.0, 1.0);
+    assert!((f1 - e1).abs() < 1e-2, "tuned mode frequency {f1} vs {e1}");
+
+    sim.set_param("stiffness", ParamValue::Float(1.0));
+    sim.set_param("mass", ParamValue::Float(1.0));
+    sim.set_param("mode_kx", ParamValue::Float(3.0));
+    sim.set_param("mode_ky", ParamValue::Float(2.0));
+    sim.apply_preset("acoustic_mode");
+    sim.set_param("damping", ParamValue::Float(0.0));
+    let energy0 = metric_f64(&sim, "Kinetic Energy") + metric_f64(&sim, "Potential Energy");
+    assert!(energy0.is_finite() && energy0 > 0.0, "bad initial phonon energy: {energy0}");
+    let (mut kmin, mut kmax) = (f64::INFINITY, f64::NEG_INFINITY);
+    for _ in 0..200 {
+        sim.step(1.0 / 60.0);
+        let ke = metric_f64(&sim, "Kinetic Energy");
+        assert!(ke.is_finite() && ke >= 0.0, "bad kinetic energy: {ke}");
+        kmin = kmin.min(ke);
+        kmax = kmax.max(ke);
+    }
+    let energy1 = metric_f64(&sim, "Kinetic Energy") + metric_f64(&sim, "Potential Energy");
+    let drift = (energy1 - energy0).abs() / energy0;
+    assert!(energy1.is_finite() && drift < 5e-3, "phonon energy drift {energy0} -> {energy1} (rel {drift})");
+    assert!(kmax - kmin > 1e-3, "normal mode kinetic energy should oscillate: {kmin}..{kmax}");
+    assert!(metric_f64(&sim, "Max Displacement").is_finite());
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+}
+
+#[test]
+fn precession_newtonian_closed_and_gr_advances_perihelion() {
+    use aether_core::sims::precession::PrecessionSim;
+
+    let mut newton = PrecessionSim::new(640, 480, 1);
+    newton.set_param("gr_strength", ParamValue::Float(0.0));
+    newton.set_param("eccentricity", ParamValue::Float(0.4));
+    for _ in 0..700 {
+        newton.step(1.0 / 60.0);
+    }
+    let advance0 = metric_f64(&newton, "Perihelion Advance");
+    assert!(advance0.is_finite() && advance0.abs() < 0.1, "Newtonian orbit should not precess: {advance0} deg");
+    let ecc0 = metric_f64(&newton, "Eccentricity");
+    assert!((ecc0 - 0.4).abs() < 0.02, "Newtonian eccentricity drifted: {ecc0}");
+    assert!(metric_f64(&newton, "Energy").is_finite());
+    assert!(metric_f64(&newton, "Orbital Period").is_finite());
+
+    let mut gr = PrecessionSim::new(640, 480, 1);
+    gr.set_param("gr_strength", ParamValue::Float(0.05));
+    gr.set_param("eccentricity", ParamValue::Float(0.3));
+    for _ in 0..900 {
+        gr.step(1.0 / 60.0);
+    }
+    let advance1 = metric_f64(&gr, "Perihelion Advance");
+    assert!(advance1.is_finite() && advance1 > 1.0, "GR orbit should advance perihelion: {advance1} deg");
+    assert!(advance1 > advance0 + 1.0);
+    assert!(metric_f64(&gr, "Eccentricity").is_finite());
+    assert!(metric_f64(&gr, "Energy").is_finite());
+    assert_eq!(metric_f64(&gr, "Steps"), 900.0 * 8.0);
+    let mut dl = DrawList::default();
+    assert!(gr.render_drawlist(&mut dl, 640, 480));
+    assert!(!dl.segments.is_empty() && !dl.circles.is_empty());
+    assert!(dl.segments.iter().all(|v| v.is_finite()) && dl.circles.iter().all(|v| v.is_finite()));
+}

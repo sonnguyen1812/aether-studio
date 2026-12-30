@@ -2380,3 +2380,56 @@ html[data-theme="paper"] .import-state-btn.danger {
     transform: none !important;
   }
 }
+
+/* Wave 19 — language toggle + phenomenon explanation panel */
+.lang-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 32px;
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  flex-shrink: 0;
+}
+.lang-toggle-btn:hover:not(:disabled) {
+  border-color: var(--copper);
+  color: #fbead6;
+}
+[data-theme="paper"] .lang-toggle-btn:hover:not(:disabled) {
+  color: var(--copper);
+}
+
+.explanation-block {
+  padding: 12px 14px;
+}
+.sim-explanation {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 68ch;
+}
+.sim-explanation p {
+  margin: 0;
+}
+.sim-explanation p:first-child {
+  color: var(--text);
+}
+[data-theme="paper"] .sim-explanation p:first-child {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .lang-toggle-btn {
+    min-width: 40px;
+    height: 36px;
+    padding: 0 10px;
+  }
+}
