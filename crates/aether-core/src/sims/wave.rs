@@ -422,9 +422,9 @@ impl Simulation for WaveSim {
         if total_dt <= 0.0 {
             return;
         }
-        let max_courant = 0.52;
+        let max_courant = 0.45;
         let raw_steps = (self.wave_speed * total_dt / max_courant).ceil() as usize;
-        let n_sub = raw_steps.clamp(1, 8);
+        let n_sub = raw_steps.clamp(1, 64);
         let sub_dt = total_dt / n_sub as f64;
         let t0 = self.time;
         for s in 0..n_sub {
