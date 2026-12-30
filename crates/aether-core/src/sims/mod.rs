@@ -1,3 +1,4 @@
+pub mod airfoil;
 pub mod billiards;
 pub mod blackhole;
 pub mod boids;
@@ -27,13 +28,16 @@ pub mod lenia;
 pub mod lorenz;
 pub mod magnetic_pendulum;
 pub mod mhd;
+pub mod molecular_dynamics;
 pub mod nbody;
 pub mod orbital3d;
 pub mod pendulum;
 pub mod percolation;
 pub mod physarum;
 pub mod plasma;
+pub mod plasma_pic;
 pub mod quantum;
+pub mod quasicrystal;
 pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
@@ -101,6 +105,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "spin_wave" => Some(Box::new(spin_wave::SpinWaveSim::new(width, height, seed))),
         "mhd" => Some(Box::new(mhd::MhdSim::new(width, height, seed))),
         "fourier_optics" => Some(Box::new(fourier_optics::FourierOpticsSim::new(width, height, seed))),
+        "molecular_dynamics" => Some(Box::new(molecular_dynamics::MolecularDynamicsSim::new(width, height, seed))),
+        "plasma_pic" => Some(Box::new(plasma_pic::PlasmaPicSim::new(width, height, seed))),
+        "quasicrystal" => Some(Box::new(quasicrystal::QuasicrystalSim::new(width, height, seed))),
+        "airfoil" => Some(Box::new(airfoil::AirfoilSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -156,5 +164,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &spin_wave::SpinWaveSim::META,
         &mhd::MhdSim::META,
         &fourier_optics::FourierOpticsSim::META,
+        &molecular_dynamics::MolecularDynamicsSim::META,
+        &plasma_pic::PlasmaPicSim::META,
+        &quasicrystal::QuasicrystalSim::META,
+        &airfoil::AirfoilSim::META,
     ]
 }
