@@ -460,7 +460,7 @@ impl FallingSandSim {
             3 => [(116 + j).clamp(0, 255) as u8, (120 + j).clamp(0, 255) as u8, (128 + j).clamp(0, 255) as u8, 255],
             4 => [(62 + j / 2).clamp(0, 255) as u8, (46 + j / 2).clamp(0, 255) as u8, (32 + j / 2).clamp(0, 255) as u8, 255],
             5 => {
-                let hot = (life.min(12) as f32 / 12.0);
+                let hot = life.min(12) as f32 / 12.0;
                 [255, (80.0 + 140.0 * hot) as u8, (20.0 + 50.0 * hot) as u8, 255]
             }
             6 => [(194 + j / 2).clamp(0, 255) as u8, (214 + j / 2).clamp(0, 255) as u8, (232 + j / 2).clamp(0, 255) as u8, 255],

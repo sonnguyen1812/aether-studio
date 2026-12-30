@@ -6,6 +6,12 @@ const $ = (id) => document.getElementById(id);
 const THEME_KEY = "aether-theme";
 const ICON_SUN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 const ICON_MOON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const ICON_STAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const FAV_KEY = "aether-favorites-v1", RECENT_KEY = "aether-recent-v1";
+function loadIdList(key, max) { try { const a = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string").slice(0, max) : []; } catch { return []; } }
+function saveIdList(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr)); } catch {} }
+let favorites = loadIdList(FAV_KEY, 64), recents = loadIdList(RECENT_KEY, 6);
+let recording = false, recordStart = 0, recordTimer = null, recordSim = null, recordRows = [];
 const isPaperTheme = () => document.documentElement.dataset.theme === "paper";
 function initTheme() {
   let saved = null;
@@ -173,24 +179,59 @@ function filterSimList(query) {
   if (label) label.style.display = hasMatch ? "" : "none";
 }
 
-function buildSelectors() {
-  els.simSelect.innerHTML = "";
+function renderSimList() {
+  if (!els.simList) return;
   els.simList.innerHTML = "";
-  const groups = new Map();
-  for (const meta of metaList) {
-    els.simSelect.appendChild(el("option", { text: meta.name, attrs: { value: meta.id } }));
-    if (!groups.has(meta.category)) groups.set(meta.category, []);
-    groups.get(meta.category).push(meta);
-  }
-  for (const [cat, items] of groups) {
-    els.simList.appendChild(el("div", { className: "sim-group-label", text: cat }));
+  const addGroup = (label, items) => {
+    if (!items.length) return;
+    els.simList.appendChild(el("div", { className: "sim-group-label", text: label }));
     for (const m of items) {
-      const btn = el("button", { className: "sim-item", html: `<span>${m.name}</span><span class="sim-item-dot"></span>` });
+      const btn = el("button", { className: "sim-item" + (m.id === currentSim ? " active" : ""), html: `<span>${m.name}</span><span class="sim-item-dot"></span>` });
       btn.dataset.simId = m.id;
       btn.addEventListener("click", () => selectSim(m.id));
       els.simList.appendChild(btn);
     }
+  };
+  const byId = (ids) => ids.map((id) => metaList.find((m) => m.id === id)).filter(Boolean);
+  addGroup("Recent", byId(recents));
+  addGroup("Favorites", byId(favorites));
+  const groups = new Map();
+  for (const meta of metaList) {
+    if (!groups.has(meta.category)) groups.set(meta.category, []);
+    groups.get(meta.category).push(meta);
   }
+  for (const [cat, items] of groups) addGroup(cat, items);
+  const search = $("sim-search");
+  if (search && search.value) filterSimList(search.value);
+}
+function updateFavToggle() {
+  const btn = $("fav-toggle-btn");
+  if (!btn) return;
+  const on = Boolean(currentSim && favorites.includes(currentSim));
+  btn.setAttribute("aria-pressed", String(on));
+  btn.style.color = on ? "var(--copper, #e0a458)" : "";
+  const svg = btn.querySelector("svg");
+  if (svg) svg.style.fill = on ? "currentColor" : "none";
+}
+function toggleFavorite(id = currentSim) {
+  if (!id) return;
+  favorites = favorites.includes(id) ? favorites.filter((x) => x !== id) : [id, ...favorites];
+  saveIdList(FAV_KEY, favorites);
+  renderSimList(); updateFavToggle();
+}
+function buildFavToggle() {
+  if ($("fav-toggle-btn") || !els.simCategory?.parentNode) return;
+  const btn = el("button", { id: "fav-toggle-btn", type: "button", className: "preset-btn fav-toggle", html: ICON_STAR,
+    attrs: { "aria-label": "Toggle favorite simulation", title: "Toggle favorite", "aria-pressed": "false" } });
+  btn.addEventListener("click", () => toggleFavorite());
+  els.simCategory.insertAdjacentElement("afterend", btn);
+  updateFavToggle();
+}
+
+function buildSelectors() {
+  els.simSelect.innerHTML = "";
+  for (const meta of metaList) els.simSelect.appendChild(el("option", { text: meta.name, attrs: { value: meta.id } }));
+  renderSimList();
   for (const cm of COLORMAPS) {
     els.colormapSelect.appendChild(el("option", { text: cm[0].toUpperCase() + cm.slice(1), attrs: { value: cm } }));
   }
@@ -208,6 +249,7 @@ function buildExportGroup() {
   const iconLink = svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
   const iconShuffle = svg('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>');
   const iconCycle = svg('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>');
+  const iconRec = svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>');
   const mkBtn = (id, label, icon, handler) => {
     const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
       style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
@@ -222,6 +264,7 @@ function buildExportGroup() {
     if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
   }
   actions.append(mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG), mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV),
+    mkBtn("record-telemetry-btn", "Record", iconRec, toggleRecording),
     mkBtn("copy-url-btn", "Copy URL", iconLink, copyURL), mkBtn("random-seed-btn", "Randomize Seed", iconShuffle, randomizeSeed),
     mkBtn("random-params-btn", "Randomize Params", iconShuffle, randomizeParams), mkBtn("next-preset-btn", "Next Preset", iconCycle, () => cyclePreset(1)));
 }
@@ -252,6 +295,33 @@ function exportCSV() {
     lines.push(`${ms},${new Date(ms).toISOString()},${plotHistory[i]}`);
   }
   triggerDownload(new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" }), `aether-${currentSim}-telemetry.csv`);
+}
+function recordSample() {
+  const t = ((performance.now() - recordStart) / 1000).toFixed(3);
+  if (plotKey && plotHistory.length) recordRows.push(`${t},${String(plotKey).replace(/[",\n]/g, "_")},${plotHistory[plotHistory.length - 1]}`);
+  for (const [k, v] of lastMetrics) recordRows.push(`${t},${String(k).replace(/[",\n]/g, "_")},${v}`);
+}
+function updateRecordButton() {
+  const btn = $("record-telemetry-btn");
+  if (!btn) return;
+  const label = btn.querySelector("span");
+  if (label) label.textContent = recording ? "● Stop Recording" : "Record";
+  btn.setAttribute("aria-pressed", String(recording));
+  btn.classList.toggle("active", recording);
+}
+function stopRecording() {
+  if (!recording) return;
+  recording = false; clearInterval(recordTimer); recordTimer = null; recordSample();
+  const sim = recordSim || currentSim || "sim";
+  const ts = new Date().toISOString().replace(/[:.]/g, "-");
+  const csv = `time_s,metric_key,value\n${recordRows.join("\n")}${recordRows.length ? "\n" : ""}`;
+  triggerDownload(new Blob([csv], { type: "text/csv;charset=utf-8" }), `aether-recording-${sim}-${ts}.csv`);
+  updateRecordButton();
+}
+function toggleRecording() {
+  if (recording) { stopRecording(); return; }
+  recording = true; recordSim = currentSim; recordStart = performance.now(); recordRows = [];
+  recordSample(); recordTimer = setInterval(recordSample, 200); updateRecordButton();
 }
 async function copyURL() {
   clearTimeout(urlTimer); urlTimer = null; syncUrlNow();
@@ -403,6 +473,9 @@ function selectSim(id, opts = {}) {
   hideLoading();
   currentMeta = meta;
   currentSim = meta.id;
+  recents = [meta.id, ...recents.filter((x) => x !== meta.id)].slice(0, 6);
+  saveIdList(RECENT_KEY, recents);
+  renderSimList(); updateFavToggle();
   plotHistory = []; plotTimes = []; plotKey = null;
   paramState = defaultParamsFor(meta);
   activePresetId = opts.preset !== undefined ? opts.preset : (meta.presets?.[0]?.id ?? null);
@@ -759,6 +832,8 @@ function exposeDebugApi() {
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
     copyURL, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
+    getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
+    toggleRecording, get recording() { return recording; },
   };
 }
 async function boot() {
@@ -773,7 +848,7 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas(); buildNotebookSection(); buildThemeToggle();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle();
   applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }

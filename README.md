@@ -1,39 +1,141 @@
 # Aether — Computational Physics & Chaos Studio
 
-A zero-dependency Rust workspace and browser studio for exploring computational physics in real time. The simulation engine is pure safe Rust with no external crates, compiled both natively (CLI and HTTP server) and to `wasm32-unknown-unknown` for the browser via a small C ABI. The browser studio is vanilla ES modules with Canvas2D rendering and self-hosted fonts.
+A zero-dependency Rust workspace and browser studio for exploring computational physics in real time. The simulation engine is pure safe Rust with no external crates, compiled both natively (CLI and HTTP server) and to `wasm32-unknown-unknown` for the browser via a small C ABI. The browser studio is vanilla ES modules with Canvas2D rendering, a dark instrument theme, an Archive Paper light theme, offline service-worker caching, and self-hosted fonts.
 
 ## Architecture
 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 13 simulations (listed below).
+  - `sims/`: 37 registered simulations (32 implemented, 5 pending metadata stubs), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
-- **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, preset reports, validation, fuzzing, and PPM frame export.
+- **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
-- **`web/`** — Vanilla ES module browser studio (`index.html`, `app.js`, `styles.css`, self-hosted Newsreader and IBM Plex fonts, `aether_core.wasm`). Renders field simulations via RGBA `ImageData` and particle/vector simulations via Canvas2D from `DrawList` buffers. Includes controls, presets, live metrics, telemetry plot, URL hash state, and PNG/CSV export.
-- **`tools/`** — PowerShell scripts for WASM builds and credit ledger monitoring.
-- **`docs/`** — Architecture, physics, user guide, benchmark methodology, and simulation reference.
+- **`web/`** — Vanilla ES module browser studio (`index.html`, `app.js`, `styles.css`, `sw.js`, self-hosted Newsreader and IBM Plex fonts, `aether_core.wasm`). Renders field simulations via RGBA `ImageData` and particle/vector simulations via Canvas2D from `DrawList` buffers. Includes controls, presets, live metrics, telemetry plot, URL hash state, PNG/CSV export, theme toggle, Lab Notebook, and service-worker offline caching.
+- **`tests/`** — Node 22+ ESM checks: `wasm_abi.mjs` and `ui_e2e.mjs`.
+- **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
+- **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (13)
+## Simulations (37 registered)
 
-| ID | Name | Category | Render Mode | Method / Notes |
-| --- | --- | --- | --- | --- |
-| `nbody` | N-Body Gravity | Gravity | DrawList | Barnes-Hut quadtree (direct sum for `N <= 32`), symplectic leapfrog, trails, camera pan/zoom |
-| `fluid` | Lattice Boltzmann Fluid | Fluid | Field (RGBA) | D2Q9 LBM, BGK collision, streaming, bounce-back obstacles, dye advection |
-| `wave` | Wave Interference | Waves | Field (RGBA) | 2D damped wave equation finite differences, harmonic sources, double-slit barrier, reflections |
-| `pendulum` | Double Pendulum Chaos | Chaos | DrawList | RK4 coupled Lagrangian double pendulum, trails, sensitivity ghost ensemble |
-| `lorenz` | Strange Attractors | Chaos | DrawList | RK4 on Lorenz, Rössler, Aizawa, and Thomas systems; 3D perspective projection, yaw/pitch/zoom |
-| `reaction` | Reaction-Diffusion | Patterns | Field (RGBA) | Gray-Scott two-species Laplacian solver, feed/kill presets, pointer painting |
-| `plasma` | Charged Particle Plasma | Electromagnetism | DrawList | Charged particles in E/B fields (ExB drift, mirror, Penning, dipole, Coulomb), trails |
-| `fractal` | Fractal Explorer | Fractals | Field (RGBA) | Mandelbrot, Julia, Burning Ship, Newton; smooth escape-time coloring; pan and zoom |
-| `quantum` | Quantum Wave Packet | Quantum | Field (RGBA) | 2D split-step Fourier Schrödinger solver using radix-2 `fft2d` on an N×N grid |
-| `ising` | Ising Model | Statistical | Field (RGBA) | 2D Metropolis Monte Carlo with periodic boundaries, coupling `J`, field `H`, temperature `T` |
-| `sandpile` | Abelian Sandpile | Statistical | Field (RGBA) | Toppling at threshold 4, avalanche tracking, self-organized criticality, grain conservation |
-| `cloth` | Mass-Spring Cloth | Mechanics | DrawList | Verlet integration with structural, shear, and bend constraints; gravity, wind, tearing |
-| `boids` | Boids Flocking | Emergence | DrawList | Reynolds separation, alignment, cohesion, vision radius, attractor/repeller, wrap or steer |
+### Gravity (3)
 
-Field simulations (`render_field`) write RGBA pixels into `AetherEngine::pixel_buf` using scientific colormaps. DrawList simulations (`render_drawlist`) emit flat `f32` arrays in screen pixels: segments `[x1, y1, x2, y2, r, g, b, a]` and circles `[x, y, radius, r, g, b, a]`.
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `nbody` | N-Body Gravity | DrawList | Barnes-Hut quadtree (`N > 32`; direct sum for `N <= 32`), symplectic leapfrog, trails, camera pan/zoom |
+| `blackhole` | Gravitational Lensing | Field (RGBA) | Per-pixel Schwarzschild ray bending: shadow, photon ring, Einstein ring, starfield lensing, Doppler-beamed accretion disk |
+| `orbital3d` | 3D Orbital Mechanics | DrawList | Perspective 3D orbital sandbox with symplectic leapfrog gravity and projected 3D orbit trails |
+
+### Fluid (3)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `fluid` | Lattice Boltzmann Fluid | Field (RGBA) | D2Q9 LBM, BGK collision, streaming, bounce-back obstacles, dye advection, thermal buoyancy, drag forcing |
+| `sph` | SPH Fluid Particles | DrawList | 2D SPH with Poly6 density, Spiky pressure, viscosity, and spatial hash grid |
+| `vortex` | Point Vortex Dynamics | DrawList | Pending implementation (metadata stub) |
+
+### Waves (2)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `wave` | Wave Interference | Field (RGBA) | 2D damped wave equation finite differences, CFL substepping, harmonic sources, double-slit barrier, reflections, Mach cones |
+| `soliton` | KdV Solitons | DrawList | Pending implementation (metadata stub) |
+
+### Chaos (4)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `pendulum` | Double Pendulum Chaos | DrawList | RK4 coupled Lagrangian double pendulum, trails, sensitivity ghost ensemble |
+| `lorenz` | Strange Attractors | DrawList | RK4 on Lorenz, Rössler, Aizawa, and Thomas systems; 3D perspective projection, yaw/pitch/zoom |
+| `billiards` | Chaotic Billiards | DrawList | Elastic reflections across Sinai square, Bunimovich stadium, circular, mushroom, and triangular tables; Lyapunov pair and Poincaré section |
+| `chaos_map` | Chaos Maps & Bifurcation | DrawList | Pending implementation (metadata stub) |
+
+### Patterns (2)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `reaction` | Reaction-Diffusion | Field (RGBA) | Gray-Scott, FitzHugh-Nagumo, Brusselator, and Barkley excitable media; pointer painting and pacing barriers |
+| `lenia` | Lenia Continuous Automata | Field (RGBA) | Radial ring kernel convolution on toroidal grid with Gaussian growth function; pointer painting |
+
+### Electromagnetism (3)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `plasma` | Charged Particle Plasma | DrawList | Boris-pushed particles in E/B fields: ExB drift, magnetic mirror, Penning trap, dipole and Coulomb orbits |
+| `electrostatic` | 2D Electrostatics | Field (RGBA) | 2D Poisson/Laplace solver with SOR relaxation; draggable charges and grounded conductor cells |
+| `em_wave` | 1D Maxwell EM Waves | DrawList | Pending implementation (metadata stub) |
+
+### Fractals (2)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `fractal` | Fractal Explorer | Field (RGBA) | Mandelbrot, Julia, Burning Ship, Newton, Tricorn, Celtic, Phoenix, Multibrot; smooth escape-time coloring; pan and zoom |
+| `raymarch3d` | 3D Raymarched Fractals | Field (RGBA) | Sphere-traced 3D SDF studio: Mandelbulb, Mandelbox, Menger sponge, Gyroid, Torus Knot; soft shadows and AO |
+
+### Quantum (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `quantum` | Quantum Wave Packet | Field (RGBA) | 2D split-step Fourier Schrödinger solver using radix-2 `fft2d` on a 128x128 complex grid |
+
+### Statistical (4)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `ising` | Ising Model | Field (RGBA) | 2D Metropolis, checkerboard, Kawasaki, and Wolff cluster dynamics with running observables |
+| `sandpile` | Abelian Sandpile | Field (RGBA) | Toppling at threshold 4, avalanche tracking, self-organized criticality, grain conservation |
+| `galton` | Galton Board & Monte Carlo | DrawList | Peg-board binomial histogram with theoretical normal curve; Monte Carlo Pi and 2D random walk modes |
+| `hard_disks` | Hard-Disk Molecular Dynamics | DrawList | Elastic disk-disk and wall collisions, velocity rescaling thermostat, Maxwell-Boltzmann comparison |
+
+### Mechanics (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `cloth` | Mass-Spring Cloth | DrawList | Verlet integration with structural, shear, and bend constraints; gravity, wind, pressure, tearing, collisions |
+
+### Emergence (3)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `boids` | Boids Flocking | DrawList | Reynolds separation, alignment, cohesion, vision radius, attractor/repeller, wrap or steer |
+| `kuramoto` | Kuramoto Synchronization | DrawList | Coupled phase oscillators on a circle; spontaneous synchronization and order parameter |
+| `physarum` | Physarum Slime Mold | Field (RGBA) | Slime-mold agents sense trails at three angles, steer, deposit pheromone, and diffuse on a toroidal grid |
+
+### Optics (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `rayoptics` | Ray Optics Lab | DrawList | 2D geometric ray tracing: mirrors, thin lenses, Snell refraction, prism dispersion, total internal reflection |
+
+### Growth (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `dla` | Diffusion-Limited Aggregation | Field (RGBA) | Random-walk walkers stick to a cluster; radial DLA, tree DLA, Eden growth, percolation, directed DLA |
+
+### Complex Systems (5)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `traffic` | Traffic Flow CA | Field (RGBA) | Nagel-Schreckenberg multi-lane ring-road CA with autonomous vehicles, lane changing, phantom jams |
+| `epidemic` | Spatial Epidemic SIR | Field (RGBA) | Spatial SIR/SEIR cellular epidemic (S/I/R/V); left-drag infects, right-drag isolates |
+| `falling_sand` | Falling Sand Automaton | Field (RGBA) | Powder and fluid sandbox: sand piles, water flow, fire combustion, evaporation, steam, plant growth |
+| `celauto` | Cellular Automata Zoo | Field (RGBA) | Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld, Langton's Ant with paint brushes |
+| `wildfire` | Wildfire Spread CA | DrawList | Pending implementation (metadata stub) |
+
+### Geophysics (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `erosion` | Hydraulic Terrain Erosion | Field (RGBA) | Procedural fractal heightmap eroded by water droplets that carve sediment, deposit it, and evaporate |
+
+### Acoustics (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `chladni` | Chladni Plate Modes | Field (RGBA) | Rectangular and circular plate eigenmodes with modal superposition and sand settling on nodal lines |
+
+Field simulations (`render_field`) write RGBA pixels into `AetherEngine::pixel_buf` using scientific colormaps. DrawList simulations (`render_drawlist`) emit flat `f32` arrays in screen pixels: segments `[x1, y1, x2, y2, r, g, b, a]` and circles `[x, y, radius, r, g, b, a]`. Simulations implementing both methods render in field mode when `render_field` returns `true`.
 
 ## Build, Test & Run
 
@@ -58,14 +160,30 @@ cargo test --workspace
 # Build the WASM engine and copy it to web/aether_core.wasm
 powershell -NoProfile -File tools/build-wasm.ps1
 
+# Verify the WASM C ABI and smoke-test every registered simulation (Node 22+)
+node tests/wasm_abi.mjs
+
 # Build release native CLI and server
 cargo build --release -p aether-cli -p aether-server
 
 # Start the local studio server (defaults: port 4173, web root web/)
 .\target\release\aether-server.exe 4173 web
 
+# Run browser UI end-to-end smoke test against the running server (Node 22+)
+node tests/ui_e2e.mjs
+
+# Run the full local check script (cargo test, WASM build, ABI test, release build; add -Ui for UI test)
+powershell -NoProfile -File tools/check-all.ps1
+powershell -NoProfile -File tools/check-all.ps1 -Ui
+
 # Open http://127.0.0.1:4173/
 ```
+
+## Tests
+
+- **`cargo test --workspace`** — Rust unit and integration tests covering physics invariants, conservation checks, determinism, presets, and rendering across implemented simulations.
+- **`node tests/wasm_abi.mjs`** — Zero-dependency Node 22+ ESM check of `web/aether_core.wasm`: exported ABI functions, scratch-buffer bounds, metadata JSON, parameter/preset/pointer calls, field and DrawList buffers, metrics JSON, and fresh memory views after growth.
+- **`node tests/ui_e2e.mjs`** — Zero-dependency Node 22+ ESM browser smoke test (via dev-browser) against `http://127.0.0.1:4173/`: verifies app boot, simulation list, transport/export/random controls, and console/page errors. Requires `aether-server` serving `web/` on port 4173.
 
 ## CLI
 
@@ -81,24 +199,41 @@ Build the CLI with `cargo build --release -p aether-cli` and invoke `.\target\re
 # Run one simulation headless at 800x600, seed 1337, dt = 1/60
 .\target\release\aether-cli.exe run nbody 120 figure_eight
 
-# Benchmark all 13 simulations at 640x480, seed 1337 (default 60 steps)
+# Benchmark all registered simulations at 640x480, seed 1337 (default 60 steps)
 .\target\release\aether-cli.exe bench 60
+
+# Multi-repeat timing suite: min / median / mean msPerStep, renderMs, buffer bytes
+.\target\release\aether-cli.exe bench-suite 60
+
+# Numerical convergence study: RK4 order, Velocity Verlet drift, FFT scaling, figure-8 drift
+.\target\release\aether-cli.exe convergence
 
 # Run all simulations across presets and collect metrics/timings (optional JSON file)
 .\target\release\aether-cli.exe report bench_report.json
 
 # Smoke-check create/reset/step/render/finite metrics for every simulation
+.\target\release\aether-cli.exe check-all
 .\target\release\aether-cli.exe validate
 
 # Deterministic random parameter and pointer stress test across all simulations
 .\target\release\aether-cli.exe fuzz 8
+
+# Export a 480x360, 45-step gallery (PPM for field sims, JSON for drawlist sims, index.html)
+.\target\release\aether-cli.exe gallery gallery
 
 # Export a field simulation frame to binary PPM (P6)
 .\target\release\aether-cli.exe render fluid 120 fluid.ppm
 .\target\release\aether-cli.exe render quantum 60 quantum.ppm double_slit 320 240 cyanotype
 ```
 
-`render` rejects DrawList simulations because they do not produce RGBA pixel buffers. `validate` and `fuzz` exit non-zero on failure. See [docs/benchmarks.md](docs/benchmarks.md) for methodology and result templates.
+`check-all` steps each simulation 15 frames at 480x360 and checks buffers and finite metrics; `validate` does the same for 20 frames at 320x240. `render` rejects DrawList simulations because they do not produce RGBA pixel buffers. `check-all`, `validate`, and `fuzz` exit non-zero on failure. See [docs/benchmarks.md](docs/benchmarks.md) for methodology and [docs/performance.md](docs/performance.md) for performance architecture and limits.
+
+## Browser Studio Features
+
+- **Theme toggle**: switches between the dark oxidized-copper theme and the Archive Paper light theme (`data-theme="paper"`), persisted in `localStorage` (`aether-theme`).
+- **Lab Notebook**: save, restore, delete, and export simulation snapshots from the right rail; snapshots persist in `localStorage` (`aether-notebook-v1`) and export as `aether-notebook.json`.
+- **Offline caching (PWA)**: `web/sw.js` registers a service worker (cache `aether-v3`) that caches the app shell, WASM engine, fonts, and icon while bypassing `/credit.json`.
+- **Telemetry and export**: live metrics, primary telemetry plot, PNG and CSV export, URL hash state, random seed/parameter controls, preset cycling, keyboard shortcuts, and fullscreen.
 
 ## WASM Build Script
 
@@ -131,28 +266,42 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ```text
 .
 ├── Cargo.toml
+├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 13 sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 37 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
-│   ├── aether-cli/         # Native CLI: list, meta, run, bench, report, validate, fuzz, render
+│   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json
-├── web/                    # Browser studio: index.html, app.js, styles.css, fonts, aether_core.wasm
+├── web/                    # Browser studio: index.html, app.js, styles.css, sw.js, fonts, aether_core.wasm
+├── tests/
+│   ├── wasm_abi.mjs        # Node 22+ WASM ABI and smoke test
+│   └── ui_e2e.mjs          # Node 22+ browser UI smoke test
 ├── tools/
 │   ├── build-wasm.ps1      # Build WASM release and copy to web/aether_core.wasm
+│   ├── check-all.ps1       # Run cargo test, WASM build, ABI test, release build, optional UI test
 │   └── credit_watch.ps1    # Delify credit ledger monitor
 ├── docs/
 │   ├── architecture.md     # Simulation trait, render modes, WASM ABI
 │   ├── physics.md          # Governing equations and invariants per simulation
 │   ├── user-guide.md       # Studio controls, shortcuts, and headless usage
 │   ├── benchmarks.md       # Benchmark methodology, CLI workflow, and result template
-│   └── simulations.md      # Per-simulation controls, presets, metrics, and experiments
+│   ├── performance.md      # Performance architecture, resolution caps, profiling, known limits
+│   ├── design.md           # Visual language, tokens, components, accessibility
+│   ├── experiments.md      # Guided experiments and challenges
+│   ├── simulations.md      # Per-simulation controls, presets, metrics, and experiments
+│   └── simulations-extended.md # Extended simulation reference
 └── .audit/                 # Generated credit_latest.json and credit_history.tsv
 ```
 
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — engine contracts, render modes, WASM ABI.
-- [docs/physics.md](docs/physics.md) — algorithms, equations, and invariants for all 13 simulations.
+- [docs/physics.md](docs/physics.md) — algorithms, equations, and invariants.
 - [docs/user-guide.md](docs/user-guide.md) — studio layout, keyboard shortcuts, and CLI examples.
 - [docs/benchmarks.md](docs/benchmarks.md) — timing and conservation methodology, CLI commands, result tables.
+- [docs/performance.md](docs/performance.md) — performance architecture, internal resolution caps, spatial acceleration, profiling commands, known limits.
+- [docs/design.md](docs/design.md) — studio visual system, tokens, typography, accessibility, anti-slop rules.
+- [docs/experiments.md](docs/experiments.md) — guided experiments and challenges.
 - [docs/simulations.md](docs/simulations.md) — detailed controls, presets, metrics, and experiment notes.
+- [docs/simulations-extended.md](docs/simulations-extended.md) — extended simulation reference.
+- [CHANGELOG.md](CHANGELOG.md) — version and phase history.

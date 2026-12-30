@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to Aether are recorded here by version and development phase. The workspace version is `0.1.0`.
+
+## [0.1.0] — Initial workspace
+
+### Phase 1: Core engine and math
+
+- Created `crates/aether-core` as a zero-dependency, pure safe Rust simulation engine.
+- Added math primitives: `Vec2`, `Vec3`, seeded `Rng`, `rk4_step`, `velocity_verlet_step`, symplectic leapfrog integrator, radix-2 1D/2D FFT (`fft1d`, `fft2d`), value noise, and fBm.
+- Defined the `Simulation` trait, `SimMeta`, `ParamSpec`, `PresetSpec`, and pointer input contracts (`Down`, `Move`, `Up`, `Wheel`).
+- Added `DrawList` flat `f32` geometry buffers (segments and circles), `AetherEngine` facade, and JSON metadata/metrics serializers.
+- Added 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`) and RGBA field mapping.
+- Implemented dual render modes: RGBA field output (`render_field`) and DrawList primitive output (`render_drawlist`).
+
+### Phase 2: Simulation catalog
+
+- Initial 13 simulations: `nbody`, `fluid`, `wave`, `pendulum`, `lorenz`, `reaction`, `plasma`, `fractal`, `quantum`, `ising`, `sandpile`, `cloth`, `boids`.
+- Extended implemented set: `kuramoto`, `rayoptics`, `dla`, `orbital3d`, `electrostatic`, `sph`, `physarum`, `lenia`, `blackhole`, `traffic`, `epidemic`, `galton`, `hard_disks`, `erosion`, `billiards`, `chladni`, `raymarch3d`, `falling_sand`, `celauto` (32 implemented simulations total).
+- Registered 5 additional placeholder simulations (`chaos_map`, `em_wave`, `soliton`, `vortex`, `wildfire`) with metadata stubs for 37 registered simulation IDs.
+- Added physics-specific methods and optimizations: Barnes-Hut quadtree and leapfrog for `nbody`, D2Q9 LBM for `fluid`, split-step Fourier `quantum` on a fixed 128x128 grid, spatial hash grid for `sph`, fixed/capped internal grids for `physarum`, `lenia`, `reaction`, `electrostatic`, `celauto`, `blackhole`, and `raymarch3d`, and CFL substepping for `wave`.
+
+### Phase 3: WebAssembly and native CLI
+
+- Added `crates/aether-wasm` (`cdylib`) built for `wasm32-unknown-unknown` with a hand-written C ABI and no `wasm-bindgen`.
+- Exposed zero-copy WASM linear memory views for RGBA pixels, DrawList segments/circles, background color, metadata JSON, metrics JSON, and a 4096-byte aligned scratch buffer for strings.
+- Added `crates/aether-cli` with `list`, `meta`, `run`, `bench`, `report`, `validate`, `fuzz`, and `render` (binary P6 PPM export for field simulations).
+- Added `crates/aether-server`, a zero-dependency HTTP/1.1 server for `web/` and `/credit.json`.
+- Added CLI tooling: `convergence` (RK4/Verlet order, FFT scaling, figure-8 energy drift), `bench-suite` (min/median/mean timings and buffer sizes), `gallery` (PPM/JSON gallery export with `index.html`), and `check-all` (buffer and finite-metric checks at 480x360).
+- Added PowerShell tools: `tools/build-wasm.ps1`, `tools/check-all.ps1`, and `tools/credit_watch.ps1`.
+
+### Phase 4: Browser studio and interface
+
+- Built the vanilla ES module studio in `web/` (`index.html`, `app.js`, `styles.css`) with Canvas2D field and DrawList rendering.
+- Adopted the dark "Oxidized Copper & Cyanotype" instrument theme with self-hosted Newsreader and IBM Plex fonts.
+- Added the Archive Paper light theme (`data-theme="paper"`), a topbar theme toggle persisted in `localStorage` (`aether-theme`), and paper-aware telemetry plotting.
+- Added controls, presets, live metrics, telemetry plot, URL hash state, keyboard shortcuts, fullscreen, random seed/parameter actions, and PNG/CSV export.
+- Added the Lab Notebook panel for saving, restoring, deleting, and exporting simulation snapshots in `localStorage` (`aether-notebook-v1`).
+- Added PWA offline caching via `web/sw.js` (cache `aether-v3`) covering the app shell, WASM binary, fonts, and icons while bypassing `/credit.json`.
+- Applied accessibility and anti-slop design rules: semantic roles/labels, focus states, reduced-motion handling, hairline borders, and restrained layout.
+
+### Phase 5: Tests and documentation
+
+- Added Rust unit and integration tests covering physics invariants, conservation checks, determinism, presets, and rendering across the implemented simulations.
+- Added `tests/wasm_abi.mjs` (Node 22+ ESM) to verify WASM exports, scratch-buffer limits, metadata, parameter/preset calls, field and DrawList buffers, metrics JSON, and memory-growth view recreation.
+- Added `tests/ui_e2e.mjs` (Node 22+ ESM) as a browser UI smoke test against `aether-server` at `http://127.0.0.1:4173/`.
+- Documented the engine in `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/design.md`, and `docs/experiments.md`.
+- Added `docs/performance.md` for runtime architecture, resolution caps, spatial acceleration, profiling commands, and known limits.
+- Updated `README.md` with the full 37-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.

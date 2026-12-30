@@ -742,3 +742,427 @@ The following four IDs are registered in `all_meta()` and `create_sim()` as plac
 | `chladni` | Chladni Plate Modes | Acoustics | Stub (`crates/aether-core/src/sims/chladni.rs`) |
 
 No controls, presets, equations, or pointer interactions exist for these IDs yet; do not document or depend on their behavior until they are implemented.
+
+
+---
+
+## 17. Hard-Disk Molecular Dynamics (`hard_disks`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (unit box walls, moving piston wall, speed-colored disks, inset 24-bin Maxwell-Boltzmann histogram)
+
+### Governing Equations
+
+```text
+Equal-mass elastic disk-disk impulse (normal n, relative normal speed rel = (v_i - v_j) . n):
+  v_i' = v_i - rel * n,   v_j' = v_j + rel * n   (applied when rel > 0)
+Moving piston wall (position x_p, velocity u_wall):
+  v_x' = 2 u_wall - v_x   when v_x > u_wall
+Thermostat rescale:   v <- v * sqrt(T_target / T_current)
+2D temperature:       T = <|v|^2> / 2
+Pressure estimate:    P = N T / A,   A = (piston_x - 0.02) * 0.96
+2D Maxwell-Boltzmann: f(v) = (v / T) exp(-v^2 / (2 T))
+```
+
+### Numerical Method
+
+- **Substeps**: 4 per frame; `h = clamp(dt, 1e-4, 0.05) * time_scale / 4`.
+- **Integration**: Explicit Euler position update, followed by wall clamping/reflection, fixed-scatterer reflection (`SCATTER_R = 0.032`), and all-pairs `O(N^2)` overlap push-out plus impulse.
+- **Piston**: `phase += h * 1.2`; `piston_x = clamp(0.75 + piston_amp * sin(phase), 0.45, 0.98)`; `u_wall = piston_amp * 1.2 * cos(phase)`.
+- **Thermostat**: `temperature` change rescales velocities by `sqrt(T_target / T_current)`; if kinetic energy is zero, velocities are re-sampled from a seeded Gaussian.
+- **Histogram**: 24 bins over `[0, max(4 sqrt(T), 1)]`; curve `f(v)` plotted against the normalized bin density.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `particle_count` | Particles | 10..300 (step 10) | 120 | — |
+| `radius` | Disk Radius | 0.008..0.04 (step 0.002) | 0.018 | — |
+| `temperature` | Temperature | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `show_mb_curve` | Show MB Curve | toggle | true | — |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `reset` | Reset | button | — | — |
+
+Changing `particle_count`, `radius`, or `seed` resets positions and velocities; changing `temperature` rescales velocities immediately.
+
+### Presets
+
+- **Gas Equilibrium** (`gas_equilibrium`): 120 disks, radius `0.018`, `T = 1.0`.
+- **Heating** (`heating`): Same layout at `T = 2.8`; histogram shifts to higher speed.
+- **Cooling** (`cooling`): Same layout at `T = 0.35`; histogram narrows near the origin.
+- **Piston Compression** (`piston`): 100 disks, radius `0.016`, oscillating right wall (`amp = 0.2`).
+- **Lorentz Gas** (`lorentz`): 10 disks (`r = 0.012`) with 19 fixed scatterers on a staggered `5 x 4` lattice (`x = 0.14 + 0.175 gx (+0.0875 odd rows)`, `y = 0.14 + 0.24 gy`, scatterer radius `0.032`).
+
+### Metrics
+
+- **Temperature**: Current `T = <|v|^2>/2`.
+- **Kinetic Energy**: `0.5 * sum |v|^2`.
+- **Pressure**: `N T / A` using the live piston position.
+- **Collisions**: Cumulative collision count (walls, scatterers, pairs).
+- **Mean Speed**: Mean `|v|`.
+
+### Interaction Tips
+
+- **Left-click / drag**: Applies a radial velocity impulse `1.4 (1 - d / 0.18)` to disks within normalized distance `0.18` of the cursor.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Compare the empirical histogram against the overlaid MB curve at `T = 0.35`, `1.0`, and `2.8`.
+- Watch `Temperature` and `Pressure` during piston compression; the moving wall injects energy.
+- In the Lorentz preset, measure deflection statistics and diffusion with fixed scatterers.
+
+---
+
+## 18. Chladni Plate Modes (`chladni`)
+
+- **Category**: Acoustics
+- **Render mode**: Field (per-pixel eigenmode amplitude on copper colormap; sand particles drawn as parchment blocks)
+
+### Governing Equations
+
+```text
+Biharmonic plate eigenmode:
+  ∇^4 u = k^4 u
+Rectangular mode (superposition s):
+  psi = [sin(m pi x) sin(n pi y) + s sin((m+1) pi x) sin((n+1) pi y)] / (1 + s)
+Circular mode (r = 2 sqrt((x - 0.5)^2 + (y - 0.5)^2), zero for r >= 1):
+  psi = [J_m(k_{m,n} r) cos(m theta) + s J_{m+1}(k_{m+1,n} r) cos((m+1) theta)] / (1 + s)
+  Bessel root estimate: k_{m,n} ≈ (n + m/2 - 0.25) pi - (4 m^2 - 1) / (8 x)
+Sand forcing (gradient descent toward nodes):
+  v <- clamp(damp_v * v - gain * u * grad(u) * dt, ±0.22)
+  x <- x + 3.5 v dt
+```
+
+### Numerical Method
+
+- **Field**: 512-sample LUTs of `J_m(k1 r)` and `J_{m+1}(k2 r)` with linear interpolation; gradient via central difference (`e = 0.003`).
+- **Drive**: `phase += 2 pi frequency sdt`; `drive_amp = clamp((0.4 + 0.6 (1 - damping) + pointer_boost) * (0.85 + 0.15 cos phase), 0.05, 2.5)`.
+- **Sand**: `gain = 20 (1 - 0.65 damping)(0.5 + 0.5 time_scale)`, `damp_v = 0.88 - 0.10 damping` (`0.5..0.95`); positions clamped to `[0.005, 0.995]`, and to radius `0.485` on the circular plate.
+- **Mode field**: Superposition adds mode `(m+1, n+1)` (clamped to index 14); `m`, `n`, `shape`, and `superposition` changes rebuild the field.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `mode_m` | Mode m | 1..12 (step 1) | 3 | — |
+| `mode_n` | Mode n | 1..12 (step 1) | 4 | — |
+| `shape` | Plate Shape | rect, circle | rect | — |
+| `frequency` | Drive Freq | 0.2..4.0 (step 0.05) | 1.2 | Hz |
+| `damping` | Damping | 0.0..1.0 (step 0.02) | 0.15 | — |
+| `superposition` | Superposition | 0.0..1.0 (step 0.05) | 0.0 | — |
+| `sand_particles` | Sand Particles | 200..6000 (step 100) | 2400 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.05) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `shape` or `seed` resets the simulation (and respawns sand); changing `sand_particles` respawns sand.
+
+### Presets
+
+- **Rectangular Modes** (`rectangular`): `rect`, `m = 3, n = 4`, `s = 0`, `freq = 1.2 Hz`, `damping = 0.15`, 2400 sand.
+- **Square Symmetry** (`square`): `rect`, `m = 4, n = 4`, `freq = 1.6 Hz`, `damping = 0.12`, 2600 sand.
+- **Circular Plate** (`circular`): `circle`, `m = 3, n = 4`, `freq = 1.4 Hz`, `damping = 0.15`, 2400 sand.
+- **Superposition** (`superposition`): `rect`, `m = 3, n = 5`, `s = 0.55`, `freq = 1.8 Hz`, `damping = 0.10`, 3000 sand.
+- **High-Frequency Sand** (`high_freq`): `rect`, `m = 7, n = 9`, `s = 0.25`, `freq = 3.2 Hz`, `damping = 0.08`, 5000 sand.
+
+### Metrics
+
+- **Mode**: Shape label and `(m, n)`.
+- **Frequency**: Drive frequency in Hz.
+- **Nodal Fraction**: Percentage of grid cells with `|u| < 0.08`.
+- **Sand Concentration**: Percentage of sand particles with `|u| < 0.18`.
+- **Plate Energy**: `mean(u^2) * drive_amp^2`.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adds a transient `pointer_boost` (up to `2.0`) and scatters nearby sand radially.
+- **Mouse wheel**: Adjusts drive frequency by `±0.2 Hz` (`0.2..4.0`).
+
+### Experiments
+
+- Count nodal lines for rectangular modes (`m - 1` vertical and `n - 1` horizontal) and watch sand accumulate along them.
+- Enable superposition to break the rectangular symmetry and compare resulting figures.
+- Compare circular Bessel modes with rectangular patterns and observe Sand Concentration convergence.
+
+---
+
+## 19. 3D Raymarched Fractals (`raymarch3d`)
+
+- **Category**: Fractals
+- **Render mode**: Field (sphere-traced SDF render, capped at 180 px on the longest side and resampled to viewport; copper colormap, range `0..1.5`)
+
+### Governing Equations
+
+```text
+Mandelbulb (5 iterations, q = p / scale):
+  z_{k+1} = r_k^n (sin(n theta) cos(n phi), sin(n theta) sin(n phi), cos(n theta)) + q
+  d(p) ≈ 0.5 ln(r) r / dr,   dr <- n r^(n-1) dr + 1
+Mandelbox:
+  box fold: z <- clamp(z, -1, 1) * 2 - z
+  sphere fold: r^2 < 0.25 -> z *= 4;  r^2 < 1 -> z /= r^2
+  z <- s z + q,  s = -(1.5 + 0.5 scale)
+Menger sponge: 3 octave folded box subtraction, scale *= 3
+Gyroid: g = sin(1.7x) cos(1.7y) + sin(1.7y) cos(1.7z) + sin(1.7z) cos(1.7x);  d = (|g| - 0.32) * 0.42
+Torus knot: rho - (0.72 + 0.3 cos 3 theta), z - 0.3 sin 3 theta;  tube radius 0.17, scaled 0.65
+Sphere: |q| - 0.95
+Output scaling: d_out = d * scale
+```
+
+### Numerical Method
+
+- **Camera**: Orbit distance `3.4 / zoom`; position `(dist cos(pitch) sin(yaw), dist sin(pitch), dist cos(pitch) cos(yaw))`; perspective FOV factor `0.72`; light direction normalized `(0.55, 0.78, 0.35)`.
+- **Sphere tracing**: Up to `detail_steps` steps; hit threshold `0.0015`; step `d * 0.78`; max distance `6.5`.
+- **Normals**: 4-tap tetrahedral finite difference (`e = 0.002`).
+- **Shading**: 10-step soft shadow (`k = 8`, `t += clamp(h, 0.02, 0.25)`, up to `3.0`), 3-sample ambient occlusion (`h = 0.02 i^2`, weight decay `0.55`), diffuse + rim + specular (`pow 20`), depth tint `0.85 + 0.15 sin(0.35 t)`, scaled by `light_intensity`.
+- **Animation**: `time += dt * time_scale`; gyroid and torus knot rotate about Y at `0.5 * time`; `auto_rotate` advances yaw at `0.25 rad/s`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `shape` | Shape | mandelbulb, mandelbox, menger, gyroid, torusknot, sphere | mandelbulb | — |
+| `power` | Power | 2.0..12.0 (step 0.25) | 8.0 | — |
+| `scale` | Scale / Fold | 0.5..3.0 (step 0.05) | 1.0 | — |
+| `detail_steps` | Detail Steps | 16..96 (step 4) | 36 | steps |
+| `camera_yaw` | Camera Yaw | -3.1416..3.1416 (step 0.02) | 0.7 | rad |
+| `camera_pitch` | Camera Pitch | -1.4..1.4 (step 0.02) | 0.35 | rad |
+| `zoom` | Zoom | 0.4..3.0 (step 0.05) | 1.0 | — |
+| `light_intensity` | Light Intensity | 0.2..2.5 (step 0.05) | 1.2 | — |
+| `time_scale` | Time Scale | 0.0..3.0 (step 0.05) | 0.6 | — |
+| `auto_rotate` | Auto Rotate | toggle | true | — |
+| `seed` | Seed | 1..999 (step 1) | 42 | — |
+
+### Presets
+
+- **Mandelbulb** (`mandelbulb`): `power = 8.0`, `scale = 1.0`, `detail_steps = 36`, `yaw = 0.7`, `pitch = 0.35`.
+- **Mandelbox** (`mandelbox`): `scale = 1.0`, `detail_steps = 40`, `yaw = 0.9`, `pitch = 0.3`.
+- **Menger Sponge** (`menger`): `detail_steps = 38`, `yaw = 0.6`, `pitch = 0.45`, `light = 1.25`.
+- **Gyroid** (`gyroid`): `detail_steps = 34`, `yaw = 0.5`, `pitch = 0.25`, `light = 1.3`.
+- **Torus Knot** (`torusknot`): `detail_steps = 38`, `yaw = 0.8`, `pitch = 0.5`, `light = 1.25`.
+
+### Metrics
+
+- **Shape**: Active SDF shape label.
+- **Raymarch Steps Avg**: Mean sphere-tracing steps per pixel.
+- **Distance**: Mean hit distance (or camera distance if no hits).
+- **Camera Yaw / Camera Pitch**: Orbit angles in radians.
+- **Steps**: Number of frame updates.
+
+### Interaction Tips
+
+- **Left-drag**: Orbits the camera (`dx * 0.01` yaw, `dy * 0.01` pitch clamped `±1.4`).
+- **Mouse wheel**: Zooms `×1.1` (wheel up) or `×0.9` (wheel down), clamped `0.4..3.0`.
+
+### Experiments
+
+- Sweep `power` from `2` to `12` on the Mandelbulb to see lobe count and surface detail change.
+- Compare `detail_steps = 16` vs `96` for silhouette artifacts and `Raymarch Steps Avg` cost.
+- Rotate the gyroid and torus knot with `time_scale` to observe the animated twist.
+
+---
+
+## 20. Falling Sand Automaton (`falling_sand`)
+
+- **Category**: Complex Systems
+- **Render mode**: Field (custom per-cell palette with per-cell hash jitter; grid auto-sized so the longest side is ≤ 140 cells, height ≤ 100)
+
+### Governing Equations
+
+```text
+Cellular update: x(t+1) = F(x(t), neighbors)
+States: 0 Empty, 1 Sand, 2 Water, 3 Wall, 4 Oil, 5 Fire, 6 Steam, 7 Plant
+Permeability: Sand -> {Empty, Water, Oil, Steam}; Water -> {Empty, Oil, Steam}; Oil -> {Empty, Steam}
+Liquid horizontal spread per substep: Water 4 cells, Oil 2 cells
+Fire: ignites Oil with p = 0.28 * temperature (life clamp(10 T, 3, 30))
+      ignites Plant with p = 0.22 * temperature (life clamp(6 T, 2, 20))
+      touching Water -> Fire becomes Steam (life 50); Water -> Steam with p = 0.6 * temperature
+Steam: rises, condenses to Water when life reaches 1
+Plant: grows into adjacent Water with p = 0.004 * temperature per substep
+```
+
+### Numerical Method
+
+- **Grid**: `scale = ceil(max(w, h) / 140)`; `gw = clamp(round(w / scale), 32, 140)`, `gh = clamp(round(h / scale), 32, 100)`.
+- **Substeps**: `round(steps_per_frame * time_scale)` clamped `1..8` per frame.
+- **Order**: Each substep clears `moved`; Pass 1 (bottom-to-top, alternating scan direction by parity) moves Sand/Water/Oil; Pass 2 (top-to-bottom) updates Fire, Steam, Plant.
+- **Gravity**: `0` disables powder/liquid falling; `0 < g < 1` gates moves probabilistically; `g >= 1` always moves.
+- **RNG**: SplitMix64 seeded from `seed`; fire/steam life from `temperature`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `material` | Material | sand, water, wall, oil, fire, steam, plant, empty | sand | — |
+| `brush_radius` | Brush Radius | 1..20 (step 1) | 5 | cells |
+| `gravity` | Gravity | 0.0..2.0 (step 0.1) | 1.0 | — |
+| `steps_per_frame` | Steps / Frame | 1..4 (step 1) | 2 | steps |
+| `wind` | Wind | -1.0..1.0 (step 0.05) | 0.0 | — |
+| `temperature` | Temperature / Life | 0.2..2.0 (step 0.1) | 1.0 | — |
+| `time_scale` | Time Scale | 0.25..4.0 (step 0.25) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `clear` | Clear Grid | button | — | — |
+
+### Presets
+
+- **Hourglass** (`hourglass`): Funnel walls with a central neck and an upper sand reservoir.
+- **Waterfall** (`waterfall`): Two elevated water reservoirs, floor/walls, and slanted stone obstacles.
+- **Terrarium** (`terrarium`): Enclosed tank with sinusoidal sand bed, walled water pool, seven plant stalks, and an oil pocket.
+- **Volcano** (`volcano`): Sloped cone walls with an oil chamber and fire cap, plus side water pools.
+- **Oil & Fire** (`oil_fire`): Layered oil/water basin, two fire sources, and a plant patch.
+- **Sandbox** (`sandbox`): Walled arena split by a central divider with sand, water, oil, and plant blocks.
+
+### Metrics
+
+- **Sand / Water / Fire / Steam**: Live cell counts per element.
+- **Active Cells**: Cells moved or changed in the last substep.
+- **Steps**: Total substeps executed.
+- **Mean Fill**: Percentage of non-empty cells.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints the selected material inside a circular brush of `brush_radius`.
+- **Right-click / drag**: Erases to Empty.
+- **Mouse wheel**: Adjusts `brush_radius` by `±1` (`1..20`).
+
+### Experiments
+
+- Verify conservation: sand and water counts stay constant unless converted by fire/plant.
+- Measure the angle of repose of sand piles by changing `gravity` and `steps_per_frame`.
+- Ignite oil near water to observe steam generation and condensation back to water.
+
+---
+
+## 21. Wildfire Spread CA (`wildfire`)
+
+- **Category**: Complex Systems
+- **Render mode**: Field (cell-state grid; unburnt fuel, active flame, ember/burnt, water/barrier cells)
+
+### Governing Equations
+
+```text
+Drossel-Schwabl style forest-fire CA with environmental modulation:
+  States: Empty, Fuel, Burning, Burnt, Water (barrier)
+  Spread probability to a Fuel 8-neighbor:
+    p_spread = p_base * fuel_factor * (1 + k_wind * wind_align) * slope_factor * (1 - moisture)
+  Fuel regrowth: empty/burnt cells become Fuel with probability p_grow per step
+  Ignition: random lightning strikes at rate p_lightning per cell per step
+  Burning cells burn for burn_time steps, then become Burnt (or Empty)
+```
+
+### Numerical Method
+
+- **Grid**: Aspect-matched cell grid on the viewport; synchronous double-buffered state update per CA tick, with optional toroidal wrap.
+- **Order**: Lightning ignition -> neighbor spread scan (Moore 8-neighborhood) -> burn-age countdown -> regrowth of burnt cells.
+- **Accumulator**: `dt * time_scale` drives discrete ticks per frame; `wind` biases directional spread probability along the wind vector.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `spread_prob` | Spread Probability | 0.05..1.0 (step 0.01) | 0.45 | — |
+| `wind` | Wind Strength | -1.0..1.0 (step 0.05) | 0.0 | — |
+| `moisture` | Moisture | 0.0..1.0 (step 0.01) | 0.2 | — |
+| `regrowth` | Regrowth Rate | 0.0..0.2 (step 0.002) | 0.02 | 1/step |
+| `lightning` | Lightning Rate | 0.0..0.01 (step 0.0005) | 0.001 | 1/cell/step |
+| `burn_time` | Burn Duration | 2..30 (step 1) | 10 | steps |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Single Ignition** (`single_ignition`): One central fire in a dense fuel grid, zero wind, moderate moisture.
+- **Wind-Driven Front** (`wind_driven`): Strong positive wind (`0.8`) producing an elongated downwind fire front.
+- **Lightning Storm** (`lightning_storm`): High lightning rate with slow regrowth, producing many competing burns.
+- **Damp Forest** (`damp_forest`): High moisture (`0.7`) and low spread probability; fire fails to percolate.
+- **Regrowth Cycle** (`regrowth_cycle`): Elevated regrowth rate with periodic lightning, showing self-organized critical patches.
+
+### Metrics
+
+- **Burning Cells**: Active flame count.
+- **Fuel Fraction**: Percentage of cells still holding unburnt fuel.
+- **Burnt Area**: Cumulative burnt fraction.
+- **Spread Rate**: New ignitions per step (cells/step).
+- **Steps**: Total CA ticks.
+
+### Interaction Tips
+
+- **Left-click / drag**: Ignites fuel cells under the cursor.
+- **Right-click / drag**: Paints water/barrier cells that block spread.
+- **Mouse wheel**: Adjusts brush radius.
+
+### Experiments
+
+- Vary `moisture` from `0` to `1` to find the percolation threshold where fires stop spreading.
+- Compare burnt-area shapes under wind `-0.8`, `0.0`, and `+0.8`.
+- Sweep `regrowth` to observe the transition between extinction and self-sustaining fire cycles.
+
+---
+
+## 22. Cellular Automata Zoo (`celauto`)
+
+- **Category**: Complex Systems
+- **Render mode**: Field (fixed `140 x 100` grid, discrete per-rule palette: dark background with rule-specific colors for states `0..3`)
+
+### Governing Equations
+
+```text
+General synchronous rule: s(t+1) = F(N(s(t), r), s(t)), Moore 8-neighborhood (wrapping optional)
+Conway Life (B3/S23):    live survives on 2 or 3 live neighbors; dead born on 3
+HighLife (B36/S23):      same as Life, plus dead born on 6 live neighbors
+Brian's Brain:           1 (alive) -> 2 (dying) -> 0 (dead); dead becomes 1 if exactly 2 neighbors are 1
+Rule 110 (1D):           new[x] = bit ((l << 2) | (c << 1) | r) of 110
+Wireworld:               0 empty, 1 conductor, 2 head, 3 tail
+                         head -> tail; tail -> conductor; conductor -> head if 1 or 2 neighbor heads
+Langton's Ant:           on 0 turn right (+1 mod 4) and set 1; on 1 turn left (-1 mod 4) and set 0; move 1 cell
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `140 x 100` cells; 2D rules use synchronous double-buffered update; Rule 110 shifts rows down by one row per step and writes the new top row; Langton's Ant updates one cell and one heading per step.
+- **Stepping**: Accumulator `acc += speed * dt`, executes `floor(acc)` steps (capped at `32` per frame).
+- **Seeding**: Life/HighLife Bernoulli(`density`); Brian's Brain Bernoulli(`0.4 density`); Rule 110 top row Bernoulli(`max(density, 0.35)`); Wireworld conductor rows every 8 rows from `y = 4` with probability `density + 0.3`; Ant starts at `(70, 50)` heading up.
+- **RNG**: xorshift64* seeded from `seed ^ 0x9E37_79B9_7F4A_7C15`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `rule` | Rule | life, highlife, brians, rule110, wireworld, ant | life | — |
+| `cell_size` | Cell Size | 1..12 (step 1) | 4 | px |
+| `speed` | Speed | 0.5..60.0 (step 0.5) | 12.0 | steps/s |
+| `density` | Density | 0.02..0.9 (step 0.01) | 0.28 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `wrap` | Wrap Edges | toggle | true | — |
+| `clear` | Clear | button | — | — |
+| `step` | Step | button | — | — |
+
+Changing `rule` resets the grid; `density` and `seed` apply on the next reset; `clear` empties the grid; `step` advances one generation.
+
+### Presets
+
+- **Gosper Glider Gun** (`glider_gun`): Life, centered 36-column glider gun stamp.
+- **Pulsar** (`pulsar`): Life, centered period-3 pulsar stamp.
+- **Random Soup** (`soup`): Life, random soup at the current `density`.
+- **Wireworld Diode** (`diode`): Wireworld, centered diode stamp.
+- **Rule 110 Ether** (`ether`): Rule 110, repeating 14-bit ether background `00010011011111` across the top row.
+
+### Metrics
+
+- **Live Cells**: State-1 count (Wireworld counts states `>= 2`; Rule 110 counts live cells in the top row).
+- **Generation**: Total steps executed.
+- **Rule**: Active rule label.
+- **Activity**: Percentage of cells that changed in the last step.
+- **Entropy**: Shannon entropy over the four cell states, in bits.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints state `1` in a circular brush of radius `cell_size / 2` (clamped `0..6` cells).
+- **Mouse wheel**: Adjusts `speed` by `±0.5 steps/s` (`0.5..60`).
+
+### Experiments
+
+- Run the Gosper glider gun and track linear `Live Cells` growth.
+- Let Rule 110 evolve from the ether background and observe chaotic gliders and domain boundaries.
+- Run Langton's Ant for several thousand steps to observe the emergent highway after the initial chaos.
+- Compare Life vs HighLife soup evolution and `Entropy` decay.

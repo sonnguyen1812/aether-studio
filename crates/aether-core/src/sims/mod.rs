@@ -1,10 +1,12 @@
 pub mod billiards;
 pub mod blackhole;
 pub mod boids;
+pub mod brownian;
 pub mod celauto;
 pub mod chaos_map;
 pub mod chladni;
 pub mod cloth;
+pub mod crystal_growth;
 pub mod dla;
 pub mod electrostatic;
 pub mod em_wave;
@@ -15,6 +17,7 @@ pub mod fluid;
 pub mod fractal;
 pub mod galton;
 pub mod hard_disks;
+pub mod hydrogen;
 pub mod ising;
 pub mod kuramoto;
 pub mod lenia;
@@ -29,6 +32,7 @@ pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
+pub mod seismic;
 pub mod soliton;
 pub mod sph;
 pub mod traffic;
@@ -77,6 +81,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "vortex" => Some(Box::new(vortex::VortexSim::new(width, height, seed))),
         "soliton" => Some(Box::new(soliton::SolitonSim::new(width, height, seed))),
         "em_wave" => Some(Box::new(em_wave::EmWaveSim::new(width, height, seed))),
+        "hydrogen" => Some(Box::new(hydrogen::HydrogenSim::new(width, height, seed))),
+        "brownian" => Some(Box::new(brownian::BrownianSim::new(width, height, seed))),
+        "crystal_growth" => Some(Box::new(crystal_growth::CrystalGrowthSim::new(width, height, seed))),
+        "seismic" => Some(Box::new(seismic::SeismicSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -120,5 +128,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &vortex::VortexSim::META,
         &soliton::SolitonSim::META,
         &em_wave::EmWaveSim::META,
+        &hydrogen::HydrogenSim::META,
+        &brownian::BrownianSim::META,
+        &crystal_growth::CrystalGrowthSim::META,
+        &seismic::SeismicSim::META,
     ]
 }

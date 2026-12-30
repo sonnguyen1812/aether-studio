@@ -2,11 +2,13 @@
 
 use std::collections::HashSet;
 
-use aether_core::engine::DrawList;
+use aether_core::engine::{DrawList, PointerKind};
 use aether_core::sims::{
-    boids::BoidsSim, cloth::ClothSim, fluid::FluidSim, fractal::FractalSim, ising::IsingSim,
-    lorenz::LorenzSim, nbody::NBodySim, pendulum::PendulumSim, plasma::PlasmaSim,
-    quantum::QuantumSim, reaction::ReactionSim, sandpile::SandpileSim, wave::WaveSim,
+    billiards::BilliardsSim, boids::BoidsSim, celauto::CelautoSim, chladni::ChladniSim,
+    cloth::ClothSim, erosion::ErosionSim, falling_sand::FallingSandSim, fluid::FluidSim,
+    fractal::FractalSim, hard_disks::HardDisksSim, ising::IsingSim, lorenz::LorenzSim,
+    nbody::NBodySim, pendulum::PendulumSim, plasma::PlasmaSim, quantum::QuantumSim,
+    raymarch3d::Raymarch3dSim, reaction::ReactionSim, sandpile::SandpileSim, wave::WaveSim,
 };
 use aether_core::{ParamValue, Simulation};
 
@@ -261,4 +263,258 @@ fn boids_positions_finite_and_alignment_orders_flock() {
     assert!(sim.render_drawlist(&mut dl, 600, 450));
     assert!(!dl.segments.is_empty() && !dl.circles.is_empty());
     assert_drawlist_finite(&dl, -50.0, 650.0, -50.0, 500.0);
+}
+
+#[test]
+fn hard_disks_conserves_kinetic_energy_and_keeps_speeds_bounded() {
+    let mut sim = HardDisksSim::new(800, 600, 1337);
+    sim.apply_preset("gas_equilibrium");
+    let ke0 = metric_f64(&sim, "Kinetic Energy");
+    let t0 = metric_f64(&sim, "Temperature");
+    assert!(ke0.is_finite() && ke0 > 0.0);
+    assert!((t0 - 1.0).abs() < 1e-2, "initial temperature {t0}");
+    for _ in 0..120 {
+        sim.step(1.0 / 60.0);
+    }
+    let ke1 = metric_f64(&sim, "Kinetic Energy");
+    let t1 = metric_f64(&sim, "Temperature");
+    let mean_speed = metric_f64(&sim, "Mean Speed");
+    let collisions = metric_f64(&sim, "Collisions");
+    let pressure = metric_f64(&sim, "Pressure");
+    let rel = (ke1 - ke0).abs() / ke0;
+    assert!(rel < 1e-4, "kinetic energy drifted: {ke0} -> {ke1} (rel {rel})");
+    assert!((t1 - t0).abs() < 1e-3, "temperature drifted: {t0} -> {t1}");
+    assert!(mean_speed.is_finite() && mean_speed > 0.0 && mean_speed <= (2.0 * t1).sqrt() + 1e-2);
+    assert!(mean_speed < 5.0, "unbounded mean speed: {mean_speed}");
+    assert!(collisions > 0.0, "expected elastic collisions");
+    assert!(pressure.is_finite() && pressure > 0.0);
+}
+
+#[test]
+fn erosion_changes_terrain_and_preserves_bounds() {
+    let mut sim = ErosionSim::new(64, 64, 42);
+    sim.apply_preset("alpine_peaks");
+    sim.set_param("droplets_per_frame", ParamValue::Int(128));
+    let eroded0 = metric_f64(&sim, "Total Eroded");
+    let max0 = metric_f64(&sim, "Max Height");
+    let mut before = vec![0u8; 64 * 64 * 4];
+    assert!(sim.render_field(&mut before, 64, 64, "copper"));
+    assert!(before.chunks_exact(4).all(|px| px[3] == 255));
+    for _ in 0..30 {
+        sim.step(1.0 / 60.0);
+    }
+    let eroded1 = metric_f64(&sim, "Total Eroded");
+    let max1 = metric_f64(&sim, "Max Height");
+    let mean1 = metric_f64(&sim, "Mean Height");
+    let var1 = metric_f64(&sim, "Roughness Variance");
+    let sediment = metric_f64(&sim, "Sediment in Transit");
+    assert_eq!(metric_f64(&sim, "Steps"), 30.0);
+    assert_eq!(metric_f64(&sim, "Droplets"), 30.0 * 128.0);
+    assert!(eroded1.is_finite() && eroded1 > eroded0, "erosion should accumulate: {eroded0} -> {eroded1}");
+    assert!(max1.is_finite() && max1 > 0.0 && max1 <= 4.0, "max height out of bounds: {max1}");
+    assert!(max1 <= max0 + 1e-3, "erosion should not raise peaks: {max0} -> {max1}");
+    assert!(mean1.is_finite() && mean1 >= 0.0 && mean1 <= 4.0, "mean height out of bounds: {mean1}");
+    assert!(var1.is_finite() && var1 >= 0.0, "roughness variance negative: {var1}");
+    assert!(sediment.is_finite() && sediment >= 0.0, "sediment out of bounds: {sediment}");
+    let mut after = vec![0u8; 64 * 64 * 4];
+    assert!(sim.render_field(&mut after, 64, 64, "copper"));
+    assert_ne!(before, after, "terrain should change over steps");
+    assert!(sim.primary_metric().expect("erosion primary metric").1.is_finite());
+}
+
+#[test]
+fn billiards_conserves_speed_stays_inside_and_bounces_increase() {
+    let mut sim = BilliardsSim::new(800, 600, 1337);
+    sim.apply_preset("sinai");
+    let speed0 = metric_f64(&sim, "Speed |v|");
+    let bounces0 = metric_f64(&sim, "Bounces");
+    assert!(speed0.is_finite() && speed0 > 0.0);
+    assert_eq!(bounces0, 0.0);
+    for _ in 0..180 {
+        sim.step(1.0 / 60.0);
+    }
+    let speed1 = metric_f64(&sim, "Speed |v|");
+    let bounces1 = metric_f64(&sim, "Bounces");
+    assert!((speed1 - speed0).abs() < 1e-2, "speed should be conserved: {speed0} -> {speed1}");
+    assert!(bounces1 > bounces0 && bounces1 > 0.0, "bounces should increase: {bounces0} -> {bounces1}");
+    let lyap = metric_f64(&sim, "Lyapunov λ");
+    let div = metric_f64(&sim, "Divergence");
+    assert!(lyap.is_finite(), "non-finite Lyapunov: {lyap}");
+    assert!(div.is_finite() && div >= 0.0, "bad divergence: {div}");
+    let mut dl = DrawList::default();
+    assert!(sim.render_drawlist(&mut dl, 800, 600));
+    assert!(!dl.circles.is_empty() && !dl.segments.is_empty());
+    assert_drawlist_finite(&dl, 0.0, 800.0, 0.0, 600.0);
+}
+
+#[test]
+fn chladni_nodal_lines_have_lower_amplitude_and_render_non_uniform() {
+    let mut sim = ChladniSim::new(180, 140, 42);
+    sim.set_param("shape", ParamValue::Str("rect".into()));
+    sim.set_param("mode_m", ParamValue::Float(3.0));
+    sim.set_param("mode_n", ParamValue::Float(4.0));
+    sim.set_param("superposition", ParamValue::Float(0.0));
+    sim.set_param("sand_particles", ParamValue::Float(0.0));
+    let mut buf = vec![0u8; 180 * 140 * 4];
+    assert!(sim.render_field(&mut buf, 180, 140, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let lum = |x: usize, y: usize| -> u32 {
+        let o = (y * 180 + x) * 4;
+        buf[o] as u32 + buf[o + 1] as u32 + buf[o + 2] as u32
+    };
+    // (1/6, 1/8) is a positive antinode; x = 1/3 is a nodal line.
+    let antinode = lum(29, 17);
+    let nodal = lum(60, 17);
+    assert!(antinode > nodal + 100, "antinode ({antinode}) should exceed nodal line ({nodal})");
+    let colors: HashSet<[u8; 3]> = buf.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(colors.len() > 8, "chladni render should be non-uniform, got {} colors", colors.len());
+
+    sim.set_param("sand_particles", ParamValue::Float(1200.0));
+    sim.reset();
+    let conc0 = metric_f64(&sim, "Sand Concentration");
+    for _ in 0..180 {
+        sim.step(1.0 / 60.0);
+    }
+    let conc1 = metric_f64(&sim, "Sand Concentration");
+    assert!(conc1 > conc0, "sand should concentrate on nodal lines: {conc0}% -> {conc1}%");
+    let energy = metric_f64(&sim, "Plate Energy");
+    let nodal_pct = metric_f64(&sim, "Nodal Fraction");
+    assert!(energy.is_finite() && energy > 0.0);
+    assert!(nodal_pct.is_finite() && nodal_pct > 0.0 && nodal_pct < 100.0);
+}
+
+#[test]
+fn raymarch3d_renders_non_uniform_finite_pixels() {
+    let mut sim = Raymarch3dSim::new(96, 72, 1);
+    sim.apply_preset("mandelbulb");
+    sim.set_param("detail_steps", ParamValue::Int(24));
+    let (w, h) = (96usize, 72usize);
+    let mut buf = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut buf, w as u32, h as u32, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let (mut min_l, mut max_l) = (u8::MAX, 0u8);
+    for px in buf.chunks_exact(4) {
+        let l = px[0].max(px[1]).max(px[2]);
+        min_l = min_l.min(l);
+        max_l = max_l.max(l);
+    }
+    assert!(max_l > min_l + 15, "raymarch render should be non-uniform: {min_l}..{max_l}");
+    let avg_steps = metric_f64(&sim, "Raymarch Steps Avg");
+    let distance = metric_f64(&sim, "Distance");
+    assert!(avg_steps.is_finite() && avg_steps > 0.0, "bad avg steps: {avg_steps}");
+    assert!(distance.is_finite() && distance > 0.0, "bad distance: {distance}");
+    assert!(sim.primary_metric().expect("raymarch primary metric").1.is_finite());
+    for _ in 0..5 {
+        sim.step(1.0 / 60.0);
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 5.0);
+    assert!(metric_f64(&sim, "Camera Yaw").is_finite());
+}
+
+#[test]
+fn falling_sand_piles_and_fire_water_interact() {
+    let mut sim = FallingSandSim::new(140, 100, 42);
+    sim.set_param("clear", ParamValue::Bool(true));
+    sim.set_param("material", ParamValue::Str("sand".into()));
+    sim.set_param("brush_radius", ParamValue::Int(4));
+    sim.pointer(PointerKind::Down, 68.0, 20.0, 1);
+    sim.pointer(PointerKind::Move, 72.0, 20.0, 1);
+    sim.pointer(PointerKind::Up, 72.0, 20.0, 0);
+    let sand0 = metric_f64(&sim, "Sand");
+    assert!(sand0 > 0.0);
+    let mut before = vec![0u8; 140 * 100 * 4];
+    assert!(sim.render_field(&mut before, 140, 100, "copper"));
+    let sand_in_row = |buf: &[u8], y: usize| -> usize {
+        (0..140)
+            .filter(|&x| {
+                let o = (y * 140 + x) * 4;
+                buf[o] > 180 && buf[o + 2] < 130
+            })
+            .count()
+    };
+    assert!(sand_in_row(&before, 20) > 0);
+    assert_eq!(sand_in_row(&before, 99), 0);
+    for _ in 0..60 {
+        sim.step(1.0 / 60.0);
+    }
+    let mut after = vec![0u8; 140 * 100 * 4];
+    assert!(sim.render_field(&mut after, 140, 100, "copper"));
+    assert_eq!(metric_f64(&sim, "Sand"), sand0, "sand must be conserved");
+    assert!(sand_in_row(&after, 99) >= 4, "sand should pile on the floor");
+    assert!(sand_in_row(&after, 20) < sand_in_row(&before, 20), "sand should fall from its initial row");
+
+    sim.set_param("clear", ParamValue::Bool(true));
+    sim.set_param("material", ParamValue::Str("water".into()));
+    sim.set_param("brush_radius", ParamValue::Int(4));
+    sim.pointer(PointerKind::Down, 60.0, 50.0, 1);
+    sim.pointer(PointerKind::Move, 66.0, 50.0, 1);
+    sim.pointer(PointerKind::Up, 66.0, 50.0, 0);
+    sim.set_param("material", ParamValue::Str("fire".into()));
+    sim.set_param("brush_radius", ParamValue::Int(1));
+    sim.pointer(PointerKind::Down, 68.0, 50.0, 1);
+    sim.pointer(PointerKind::Up, 68.0, 50.0, 0);
+    let water0 = metric_f64(&sim, "Water");
+    let fire0 = metric_f64(&sim, "Fire");
+    assert!(water0 > 0.0 && fire0 > 0.0);
+    for _ in 0..3 {
+        sim.step(1.0 / 60.0);
+    }
+    assert_eq!(metric_f64(&sim, "Fire"), 0.0, "water should extinguish adjacent fire");
+    assert!(metric_f64(&sim, "Steam") > 0.0, "fire/water contact should produce steam");
+    assert!(metric_f64(&sim, "Water") <= water0);
+}
+
+#[test]
+fn celauto_life_blinker_oscillates_and_block_is_still_life() {
+    let mut sim = CelautoSim::new(140, 100, 7);
+    sim.set_param("cell_size", ParamValue::Float(1.0));
+    sim.set_param("clear", ParamValue::Bool(true));
+    for x in 10..13 {
+        sim.pointer(PointerKind::Down, x as f32 + 0.5, 10.5, 1);
+        sim.pointer(PointerKind::Up, x as f32 + 0.5, 10.5, 0);
+    }
+    assert_eq!(metric_f64(&sim, "Live Cells"), 3.0);
+    let render = |s: &mut CelautoSim| -> Vec<u8> {
+        let mut buf = vec![0u8; 140 * 100 * 4];
+        assert!(s.render_field(&mut buf, 140, 100, "copper"));
+        assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+        buf
+    };
+    let live_at = |buf: &[u8], x: usize, y: usize| -> bool {
+        let o = (y * 140 + x) * 4;
+        buf[o + 1] > 128
+    };
+    let g0 = render(&mut sim);
+    for x in 10..13 {
+        assert!(live_at(&g0, x, 10), "horizontal blinker at ({x}, 10)");
+    }
+    assert!(!live_at(&g0, 11, 9) && !live_at(&g0, 11, 11));
+    sim.set_param("step", ParamValue::Bool(true));
+    let g1 = render(&mut sim);
+    assert_eq!(metric_f64(&sim, "Live Cells"), 3.0);
+    assert_eq!(metric_f64(&sim, "Generation"), 1.0);
+    for y in 9..12 {
+        assert!(live_at(&g1, 11, y), "vertical blinker at (11, {y})");
+    }
+    assert!(!live_at(&g1, 10, 10) && !live_at(&g1, 12, 10));
+    sim.set_param("step", ParamValue::Bool(true));
+    let g2 = render(&mut sim);
+    assert_eq!(metric_f64(&sim, "Generation"), 2.0);
+    assert_eq!(g2, g0, "blinker must oscillate with period 2");
+
+    sim.set_param("clear", ParamValue::Bool(true));
+    for (dx, dy) in [(0usize, 0usize), (1, 0), (0, 1), (1, 1)] {
+        sim.pointer(PointerKind::Down, 20.5 + dx as f32, 20.5 + dy as f32, 1);
+        sim.pointer(PointerKind::Up, 20.5 + dx as f32, 20.5 + dy as f32, 0);
+    }
+    assert_eq!(metric_f64(&sim, "Live Cells"), 4.0);
+    let b0 = render(&mut sim);
+    for _ in 0..4 {
+        sim.set_param("step", ParamValue::Bool(true));
+    }
+    let b1 = render(&mut sim);
+    assert_eq!(metric_f64(&sim, "Generation"), 4.0);
+    assert_eq!(metric_f64(&sim, "Live Cells"), 4.0);
+    assert_eq!(metric_f64(&sim, "Activity"), 0.0);
+    assert_eq!(b1, b0, "2x2 block must be stable still life");
 }
