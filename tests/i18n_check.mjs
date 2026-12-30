@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WASM_PATH = path.join(ROOT, "web", "aether_core.wasm");
 const I18N_PATH = path.join(ROOT, "web", "i18n.js");
-const MIN_SIM_COUNT = 83;
+const MIN_SIM_COUNT = 85;
 const REQUIRED_SIM_IDS = [
   "slime_mold",
   "double_pendulum",
@@ -26,6 +26,8 @@ const REQUIRED_SIM_IDS = [
   "three_body",
   "fitzhugh_nagumo",
   "mandelbulb",
+  "rossler_attractor",
+  "rayleigh_taylor",
 ];
 
 const REQUIRED_UI_KEYS = [

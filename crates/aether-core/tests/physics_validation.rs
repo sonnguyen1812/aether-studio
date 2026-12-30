@@ -2777,3 +2777,81 @@ fn mandelbulb_renders_non_uniform_finite_rgba_and_presets() {
         assert!(sim.primary_metric().expect("mandelbulb primary metric").1.is_finite());
     }
 }
+
+#[test]
+fn rossler_attractor_bounded_finite_and_nontrivial() {
+    use aether_core::sims::rossler_attractor::RosslerAttractorSim;
+
+    let mut sim = RosslerAttractorSim::new(800, 600, 1337);
+    sim.apply_preset("classic");
+    let mut max_z = 0.0f64;
+    for _ in 0..300 {
+        sim.step(1.0 / 60.0);
+        let x = metric_f64(&sim, "x");
+        let y = metric_f64(&sim, "y");
+        let z = metric_f64(&sim, "z");
+        assert!(x.is_finite() && y.is_finite() && z.is_finite(), "non-finite state: ({x}, {y}, {z})");
+        assert!(x.abs() < 80.0 && y.abs() < 80.0 && z.abs() < 80.0, "Rössler escaped: ({x}, {y}, {z})");
+        max_z = max_z.max(z.abs());
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 300.0);
+    assert!(max_z > 0.0, "Rössler orbit should move off its initial state");
+    for key in ["x", "y", "z", "Steps"] {
+        assert!(metric_f64(&sim, key).is_finite(), "non-finite metric `{key}`");
+    }
+    assert!(sim.primary_metric().expect("rossler primary metric").1.is_finite());
+
+    // The stub's RK4 substep is capped at h <= 0.01 (at most 0.12 time units per
+    // step), so the chaotic z excursion (> 1) needs a longer window than 300 frames
+    // at 1/60 s. Use dt = 1.0 (saturating the cap) to reach the spike.
+    sim.apply_preset("classic");
+    max_z = 0.0;
+    for _ in 0..1000 {
+        sim.step(1.0);
+        let x = metric_f64(&sim, "x");
+        let y = metric_f64(&sim, "y");
+        let z = metric_f64(&sim, "z");
+        assert!(x.is_finite() && y.is_finite() && z.is_finite(), "non-finite state: ({x}, {y}, {z})");
+        assert!(x.abs() < 80.0 && y.abs() < 80.0 && z.abs() < 80.0, "Rössler escaped: ({x}, {y}, {z})");
+        max_z = max_z.max(z.abs());
+    }
+    assert!(max_z > 1.0, "classic Rössler should make non-trivial z excursions: max |z| = {max_z}");
+    assert_eq!(metric_f64(&sim, "Steps"), 1000.0);
+    for key in ["x", "y", "z", "Steps"] {
+        assert!(metric_f64(&sim, key).is_finite(), "non-finite metric `{key}`");
+    }
+    assert!(sim.primary_metric().expect("rossler primary metric").1.is_finite());
+}
+
+#[test]
+fn rayleigh_taylor_mixing_grows_and_presets_stay_finite() {
+    use aether_core::sims::rayleigh_taylor::RayleighTaylorSim;
+
+    let mut sim = RayleighTaylorSim::new(800, 600, 1337);
+    sim.apply_preset("single_mode");
+    let mix0 = metric_f64(&sim, "Mixing Fraction");
+    assert!(mix0.is_finite() && (0.0..=1.0).contains(&mix0), "bad initial mixing: {mix0}");
+    // The stub's diffusion-only rho update caps h at 0.2 time units per step, so
+    // dt = 1.0 saturates the step size; mixing crosses 0.02 around step ~296.
+    for _ in 0..300 {
+        sim.step(1.0);
+        let mix = metric_f64(&sim, "Mixing Fraction");
+        assert!(mix.is_finite() && (0.0..=1.0).contains(&mix), "mixing fraction out of range: {mix}");
+    }
+    let mix1 = metric_f64(&sim, "Mixing Fraction");
+    assert!(mix1 > mix0 && mix1 > 0.02, "single_mode mixing did not grow: {mix0} -> {mix1}");
+    assert_eq!(metric_f64(&sim, "Steps"), 300.0);
+    assert!(sim.primary_metric().expect("rayleigh-taylor primary metric").1.is_finite());
+
+    for preset in ["single_mode", "multi_mode", "bubble_spike", "weak_gravity", "turbulent"] {
+        sim.apply_preset(preset);
+        assert_eq!(metric_f64(&sim, "Steps"), 0.0, "{preset}: reset should clear steps");
+        for _ in 0..20 {
+            sim.step(1.0 / 60.0);
+        }
+        let mix = metric_f64(&sim, "Mixing Fraction");
+        assert!(mix.is_finite() && (0.0..=1.0).contains(&mix), "{preset}: bad mixing fraction {mix}");
+        assert!(metric_f64(&sim, "Steps").is_finite(), "{preset}: non-finite Steps");
+        assert!(sim.primary_metric().expect("rayleigh-taylor primary metric").1.is_finite(), "{preset}: non-finite primary metric");
+    }
+}

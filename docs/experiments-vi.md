@@ -234,3 +234,95 @@ chuột phải/kéo đóng dấu `repel` (bán kính 8 ô; không tác động �
 - Các chỉ số nêu trên trùng tên metric thực trong giao diện từng mô phỏng; preset trùng `id` trong `crates/aether-core/src/sims/`.
 - Với các mô phỏng chưa hoàn thiện (`kuramoto`, `rayoptics`, `dla`, `orbital3d`), xem ghi chú trạng thái trong `docs/experiments.md`.
 - Quy trình mẫu: Reset → chọn preset → ghi số tại các mốc Steps cố định → chỉ đổi một tham số mỗi lần → so sánh và ghi câu trả lời vào bảng.
+
+
+---
+
+## Thí nghiệm cho các mô phỏng Wave 21-24
+
+> Các thí nghiệm dưới đây dùng đúng preset, nút điều khiển và chỉ số trong `crates/aether-core/src/sims/`.
+> Với mỗi mô phỏng: 2–3 thí nghiệm có chỉ dẫn; ghi số tại các mốc Steps cố định và chỉ đổi một tham số mỗi lần.
+
+### W1 — `double_pendulum` (Con lắc kép)
+- **Điều khiển:** `Mass 1/2`, `Length 1/2`, `Gravity`, `Damping` (0–1), `Theta 1/2` (−180°..180°), `Trail Length`, `Time Scale`, `Seed`. **Chỉ số:** `Energy` (chuẩn hóa), `Max Angle`, `Tip Speed`, `Lyapunov Estimate`, `Steps`. **Chuột:** trái cộng `w1 += 1.5, w2 -= 1.05`; phải trừ ngược lại.
+- **TN1 — Phân biệt chế độ tuần hoàn và hỗn loạn:** Chạy lần lượt `periodic_small` (θ1 0.25, θ2 −0.1), `near_separatrix` (2.4, −0.2), `chaotic` (2.094, 0). Ghi `Energy`, `Max Angle`, `Lyapunov Estimate` tại Steps 300/900. Quan sát vết trail đóng (tuần hoàn) so với rối (hỗn loạn); `Lyapunov Estimate` tăng ở `chaotic` và `near_separatrix`.
+- **TN2 — Tiêu tán theo `Damping`:** Chọn `flip` (2.8, 0.2), chạy `Damping` = 0, 0.05, 0.2. Quan sát `Energy` giảm dần về 0, `Max Angle` thu nhỏ; `Tip Speed` đạt đỉnh rồi tắt.
+- **TN3 — Nhiễu xung và độ nhạy separatrix:** Chọn `near_separatrix`, click trái giữa chừng để bơm vận tốc, so sánh `Lyapunov Estimate` trước/sau. Reset với `Theta 1` lệch 1° so với preset và ghi thời điểm lật đầu tiên (qua `Max Angle` / trail).
+
+### W2 — `bz_reaction` (Oregonator Belousov–Zhabotinsky)
+- **Điều khiển:** `Feed Rate ε` (0.02–0.20), `Time Scale ε` (0.005–0.08), `Oregonator q` (0.0005–0.01), `Diffusion u` (0.05–0.5), `Diffusion v` (0–0.2), `Time Scale`, `View Mode` (Both Fields / Activator u / Inhibitor v), `Seed`. **Chỉ số:** `Excited Fraction`, `Mean Inhibitor`, `Wave Speed`, `Steps`. **Chuột:** trái đặt `u = 1.0` (3×3), phải đặt `v = 0.8` (3×3), hỗ trợ kéo.
+- **TN1 — Xoắn, sóng đích và pacemaker:** Chạy `spiral_wave`, `broken_wave`, `pacemaker` tại cùng Steps. Ghi `Excited Fraction`, `Wave Speed`. Dùng chuột phải (v = 0.8) tạo vùng trơ cắt ngang sóng để tạo đầu sóng xoắn mới; quan sát hai mặt sóng gặp nhau triệt tiêu.
+- **TN2 — Tốc độ sóng theo khuếch tán và feed rate:** Trên `spiral_wave`, quét `Diffusion u` = 0.1 / 0.2 / 0.4 và `Feed Rate ε` = 0.04 / 0.08 / 0.14. Ghi `Wave Speed`, `Excited Fraction`; chuyển `View Mode` u/v để thấy lớp inhibitor theo sau activator.
+- **TN3 — Nhiễu động và tham số q:** Chọn `turbulence`, đổi `Oregonator q` = 0.001 / 0.002 / 0.006 và `Time Scale ε` = 0.01 / 0.02 / 0.04. Theo dõi `Mean Inhibitor`, `Excited Fraction`; thử đặt chướng ngại bằng chuột phải và xem sóng vòng quanh.
+
+### W3 — `kelvin_helmholtz` (Lớp cắt xoáy Kelvin–Helmholtz)
+- **Điều khiển:** `Vortex Count` (64–600, mặc định 240), `Shear Strength` (0.2–3.0), `Perturbation` (0–0.5), `Viscosity` (0–0.2), `Time Scale`, `View Mode` (Vorticity / Particles), `Seed`. **Chỉ số:** `Enstrophy`, `Circulation`, `Max Vorticity`, `Vortex Count`, `Steps`. **Chuột:** click trái chèn cặp xoáy ±`0.05·shear` cách nhau 0.04.
+- **TN1 — Cuộn theo lực cắt:** So sánh `low_noise` (shear 1.0, pert 0.02), `classic` (1.0, 0.08), `strong_shear` (2.0, 0.12). Ghi `Enstrophy`, `Max Vorticity` tại Steps 100/300/600; lực cắt lớn cuộn nhanh và `Max Vorticity` cao hơn.
+- **TN2 — Ngưỡng nhiễu loạn:** Chọn `classic`, đặt `Perturbation` = 0 rồi 0.08; thử thêm `Seed` khác nhau khi pert nhỏ. Quan sát thời điểm bắt đầu cuộn, `Enstrophy` và `Vortex Count`.
+- **TN3 — Nhớt và tiêm xoáy:** Trên `classic`, quét `Viscosity` = 0 / 0.02 / 0.1; click trái thêm cặp xoáy rồi ghi `Enstrophy`, `Circulation`, `Max Vorticity`. Đổi sang `View Mode` Particles để xem tracer cuộn; thử `double_shear` (hai lớp cắt ở y = 0 và y = 0.7).
+
+### W4 — `turing` (Gierer–Meinhardt Turing)
+- **Điều khiển:** `Production rate` (0.01–0.2), `Decay rate` (0.005–0.1), `Activator diffusion` (0.02–0.5), `Inhibitor diffusion` (0.2–2.0), `Saturation` (0–0.2), `Time Scale`, `View Mode` (Both Fields / Activator a / Inhibitor h), `Seed`. **Chỉ số:** `Pattern Contrast`, `Activator Mass`, `Dominant Wavelength`, `Steps`. **Chuột:** trái cộng `a += 3`, phải cộng `h += 4` (bán kính 4 ô).
+- **TN1 — So sánh 5 kiểu mẫu:** Chạy `spots` (feed 0.08, decay 0.03, Da 0.08, Dh 0.8, sat 0.05), `stripes` (0.05, 0.025, 0.05, 0.85, 0.0), `labyrinth` (0.07, 0.03, 0.06, 0.9, 0.02), `holes` (0.10, 0.04, 0.07, 1.0, 0.04), `self_rep` (0.14, 0.035, 0.12, 1.2, 0.08). Ghi `Pattern Contrast`, `Activator Mass`, `Dominant Wavelength` tại Steps 300/900.
+- **TN2 — Bước sóng theo tỉ lệ khuếch tán:** Trên `spots`, quét `Inhibitor diffusion` = 0.3 / 0.8 / 1.5; ghi `Dominant Wavelength` và `Pattern Contrast`. Thử hạ `Inhibitor diffusion` về gần `Activator diffusion` (0.15) để xem mẫu hình suy giảm/biến mất.
+- **TN3 — Kích tạo cục bộ và bão hòa:** Chọn `holes` hoặc `self_rep`, click trái (a + 3) và phải (h + 4) lên vài điểm rồi chạy tiếp; đổi `Saturation` = 0 / 0.05 / 0.15. Theo dõi `Pattern Contrast`, `Activator Mass` và sự nhân bản chồi mới.
+
+### W5 — `hopfield` (Bộ nhớ liên tưởng Hopfield)
+- **Điều khiển:** `Neurons (k×k)` (25–100, mặc định 64 → 8×8), `Stored Patterns` (1–10, mặc định 3), `Input Noise` (0–0.6), `Temperature` (0.001–2.0), `Time Scale`, `Seed`. Glyph 5×5: A, X, T, H, O, C, L, U, Z, E. **Chỉ số:** `Overlap`, `Recall Accuracy`, `Energy`, `Steps`. **Chuột:** click trái lật một ô spin.
+- **TN1 — Gợi nhớ chữ A và nhiễu:** Chạy `letter_A` (3 mẫu, noise 0.2, T 0.1) và `noisy_recall` (noise 0.35). Ghi `Overlap`, `Recall Accuracy`, `Energy` tại Steps 50/150; tăng `Input Noise` 0.1 → 0.3 → 0.5 và ghi mức sụp của recall.
+- **TN2 — Crosstalk theo số mẫu lưu:** Chạy `crosstalk` (8 mẫu, noise 0.25, T 0.4) rồi quét `Stored Patterns` = 3 / 6 / 8 / 10 ở k = 8 (Neurons 64). Ghi `Overlap`, `Recall Accuracy`; tìm số mẫu mà gợi nhớ bắt đầu hỏng.
+- **TN3 — Hạ năng lượng và nhiệt độ:** Chọn `energy_descent` (T 0.01, noise 0.3) rồi tăng `Temperature` 0.1 / 0.5 / 1.0. Ghi `Energy` theo Steps (giảm đơn điệu ở T thấp, dao động ở T cao); click vài ô lật spin rồi quan sát mạng tự hồi phục.
+
+### W6 — `rayleigh_benard` (Đối lưu Rayleigh–Bénard)
+- **Điều khiển:** `Rayleigh Number` (500–50000), `Prandtl Number` (0.1–20), `Buoyancy`, `Viscosity`, `Thermal Diffusion`, `Time Scale`, `View Mode` (Temperature / Vorticity / Speed), `Seed`. **Chỉ số:** `Nusselt Number`, `Max Speed`, `Kinetic Energy`, `Steps`. **Chuột:** trái làm nóng cục bộ (`temp = 1`, `vort ±3`), phải làm nguội (`temp = 0`).
+- **TN1 — Ngưỡng đối lưu:** Chạy `conduction` (Ra 1000, buoy 0.5), `onset` (Ra 1800), `rolls` (Ra 8000). Ghi `Nusselt Number`, `Kinetic Energy`, `Max Speed` tại Steps 300/600; dưới Ra ~ 1708 `Nusselt Number` ≈ 1 (dẫn nhiệt thuần), trên ngưỡng xuất hiện cuộn.
+- **TN2 — Từ cuộn đến plume và turbulent:** Chạy `plumes` (Ra 15000, vis 0.08) và `turbulent` (Ra 40000, vis 0.05, diff 0.08). So sánh `Nusselt Number`, `Kinetic Energy`; đổi `View Mode` temp/vorticity/speed để thấy cấu trúc dòng.
+- **TN3 — Prandtl và nhiễu biên:** Trên `rolls`, quét `Prandtl Number` = 0.5 / 1 / 5 / 10; click trái/phải để phun điểm nóng/lạnh. Ghi `Nusselt Number`, `Max Speed` trước/sau kích thích.
+
+### W7 — `ising_3d` (Ising 3D)
+- **Điều khiển:** `Temperature` (0.5–8.0), `Coupling J` (0.2–3.0, mặc định 1.0), `External Field` (−2..2), `Sweeps / Frame` (1–10, mặc định 4), `Time Scale`, `Seed`. **Chỉ số:** `Magnetization`, `Energy per Spin`, `Susceptibility`, `Heat Capacity`, `Steps`. **Chuột:** click lật cột spin 3×3 xuyên suốt trục z.
+- **TN1 — Ba pha quanh Tc ≈ 4.51:** Chạy `ferromagnetic` (T 2.0, spin +1), `critical` (T 4.5, ngẫu nhiên), `paramagnetic` (T 7.0, ngẫu nhiên). Ghi `Magnetization`, `Energy per Spin`, `Susceptibility`, `Heat Capacity` tại Steps 100/300; |M| gần 1 ở T thấp, đỉnh susceptibility/nhiệt dung gần Tc.
+- **TN2 — Vách miền và từ trường ngoài:** Chọn `domain_wall` (T 2.5, nửa trái +1 / nửa phải −1); chạy và quan sát vách miền co lại/ổn định. Đặt `External Field` = +0.5 rồi −0.5 và ghi `Magnetization`, `Energy per Spin`.
+- **TN3 — Thermal Quench:** Chọn `quench` (T tự giảm từ 7.0 xuống 1.5 trong 240 frame theo smoothstep). Ghi `Temperature` (suy ra từ chỉ số/đồ thị), `Magnetization`, `Susceptibility`, `Heat Capacity` ở các mốc; so sánh với `critical` và thử `Coupling J` 0.5 / 1.5 để thấy Tc dịch theo J.
+
+### W8 — `lotka_volterra` (Mồi–thú Lotka–Volterra)
+- **Điều khiển:** `Prey Growth α` (0.1–3), `Predation β` (0.05–2), `Predator Death γ` (0.05–2), `Predator Growth δ` (0.02–1.5), `Initial Prey`, `Initial Predators` (0.5–30), `Time Scale`, `Seed`. **Chỉ số:** `Prey`, `Predators`, `Mean Prey (window)`, `Mean Predators (window)`, `Steps`. **Chuột:** click trong mặt phẳng pha đặt `(prey, pred)` theo tọa độ chuẩn hóa 0–30.
+- **TN1 — Chu trình kín và cân bằng:** So sánh `classic` (α 1.0, β 0.4, γ 0.5, δ 0.2; prey0 10, pred0 5) với `stable` (prey0 = γ/δ = 2.5, pred0 = α/β = 2.5, lệch nhẹ ×1.002/×0.998). Ghi `Prey`, `Predators`, `Mean Prey (window)`, `Mean Predators (window)`; quan sát quỹ đạo đóng quanh điểm (2.5, 2.5) so với xoáy nhỏ ở `stable`.
+- **TN2 — Tắt dần, bùng phát và thu hoạch:** Chạy `damped` (thêm hãm `0.08·x`), `outbreak` (α 1.2, prey0 24, pred0 1, hiệu ứng Allee `0.03·x²/(x+1)`), `harvest` (thu hoạch cố định 0.55). Ghi `Mean Prey (window)`, `Mean Predators (window)` tại Steps 200/600; so sánh biên độ và mức cân bằng mới.
+- **TN3 — Quét β và đặt lại điều kiện đầu:** Trên `classic`, đổi `Predation β` = 0.2 / 0.4 / 0.8; click trong mặt phẳng pha để đặt lại `(prey, pred)` rồi ghi chu kỳ/biên độ qua `Prey`, `Predators`.
+
+### W9 — `chua_circuit` (Mạch Chua)
+- **Điều khiển:** `Alpha` (5–20), `Beta` (10–40), `Slope m0` (−2..−0.2), `Slope m1` (−1..−0.01), `Time Scale`, `Trail Length` (50–2000), `Seed`. **Chỉ số:** `x`, `y`, `z`, `Speed`, `Steps`. **Chuột:** click/kéo dời trạng thái `(x, y, z)`.
+- **TN1 — Double scroll, periodic và funnel:** Chạy `double_scroll` (α 15.6, β 28, m0 −1.143, m1 −0.714), `periodic` (α 12, β 20, m0 −1.0, m1 −0.5, state (0.87, −2.28, −16.42)), `funnel` (α 15.6, β 36). Ghi `x`, `y`, `z`, `Speed`; tăng `Trail Length` lên 2000 để thấy rõ hình học hấp dẫn.
+- **TN2 — Quét tham số Beta/Alpha:** Trên `double_scroll`, quét `Beta` = 20 / 28 / 36 và `Alpha` = 10 / 15.6; ghi biên độ `(x, y, z)` và `Speed` để thấy chuyển từ cuộn kép sang phễu/tuần hoàn.
+- **TN3 — Nhiễu trạng thái và độ bền quỹ đạo tuần hoàn:** Trên `periodic`, đổi `Slope m1` −0.5 → −0.7 rồi click/kéo làm lệch trạng thái; so sánh quỹ đạo trở về chu trình tuần hoàn hay rơi sang hỗn loạn (đọc `x, y, z`, `Speed`).
+
+### W10 — `coupled_pendulums` (Chuỗi con lắc ghép)
+- **Điều khiển:** `Pendulum Count` (8–48, mặc định 24), `Coupling κ` (0–1, mặc định 0.2), `Gravity` (1–15), `Damping` (0–0.3), `Initial Amplitude` (1–60°), `Initial Mode` (Fundamental Mode / Second Mode / Beat / Localized Wavepacket / Random), `Time Scale`, `Seed`. **Chỉ số:** `Total Energy`, `Max Angle`, `Mean Angle`, `Steps`. **Chuột:** click lên con lắc i cộng `omega[i] += 2.0`.
+- **TN1 — Truyền năng lượng và mode dao động:** Chạy `beat` (nửa trái lệch biên độ, nửa phải 0) rồi `localized` (gói Gauss quanh n/4). Quan sát dải màu dưới cùng (biên độ góc / tốc độ) chuyển năng lượng sang nửa còn lại; ghi `Total Energy`, `Max Angle`.
+- **TN2 — Mode cơ bản và mode bậc hai:** Chạy `fundamental` (sin πf) và `second` (sin 2πf) với `Initial Mode` tương ứng; so sánh số bụng sóng và `Mean Angle`. Đổi `Pendulum Count` = 12 / 24 / 48 và `Coupling κ` = 0.05 / 0.2 / 0.6.
+- **TN3 — Tắt dần và kích xung:** Trên `beat`, quét `Damping` = 0 / 0.02 / 0.1; click một con lắc giữa chuỗi để bơm xung `omega += 2.0`. Ghi `Total Energy`, `Max Angle` theo Steps và so sánh tốc độ tắt.
+
+### W11 — `izhikevich_network` (Mạng thần kinh Izhikevich)
+- **Điều khiển:** `Excitatory Ratio` (0.5–0.95, mặc định 0.8), `Input Current` (0–15, mặc định 5.0), `Noise` (0–5, mặc định 1.0), `Synaptic Coupling` (0–2, mặc định 0.5), `Time Scale`, `Seed`. **Chỉ số:** `Firing Rate`, `Sync Index`, `Mean Voltage`, `Steps`. **Chuột:** click đặt `v[i] = 30` gây spike tức thời.
+- **TN1 — Đáp ứng theo dòng vào:** Chọn `tonic_spiking` (lưu ý: các preset hiện chỉ reset mạng với cùng bộ điều khiển mặc định; chế độ khác biệt tạo bởi các slider). Quét `Input Current` = 0 / 2 / 5 / 10; ghi `Firing Rate`, `Mean Voltage` tại Steps 100/300.
+- **TN2 — Đồng bộ theo ghép synapse và nhiễu:** Chọn `synchronized_burst`, quét `Synaptic Coupling` = 0 / 0.5 / 1.5 và `Noise` = 0 / 1 / 3. Ghi `Sync Index`, `Firing Rate`; ghép mạnh làm spike đồng loạt, nhiễu cao phá đồng bộ.
+- **TN3 — Tỉ lệ excitatory và kích thích cục bộ:** Thử `Excitatory Ratio` = 0.5 / 0.8 / 0.95 (với `Noise` 1.0, `Coupling` 0.5); click vài nơ-ron để tạo spike lan truyền; so sánh `Firing Rate`, `Sync Index`, `Mean Voltage`.
+
+### W12 — `three_body` (Bài toán 3 vật)
+- **Điều khiển:** `Gravity G` (0.1–5), `Mass 1/2/3` (0.1–5; preset reset khối lượng về [1,1,1], riêng `burrau` dùng [3,4,5]), `Softening` (0.01–0.3, mặc định 0.05), `Time Scale`, `Trail Length` (20–1200, mặc định 400), `Seed`. **Chỉ số:** `Energy` (chuẩn hóa), `Steps`. **Chuột:** click truyền xung vận tốc cho vật 1: `vel[0] += (−wy·0.2, wx·0.2)`.
+- **TN1 — Quỹ đạo tuần hoàn và vai trò softening:** Chạy `figure_eight` và `lagrange` (tam giác đều, vận tốc tiếp tuyến 0.5). Ghi `Energy` tại Steps 200/600/1200 (≈ 1.000 khi bảo toàn tốt); tăng `Softening` 0.05 → 0.2 và quan sát sai lệch/trôi `Energy`.
+- **TN2 — Hỗn loạn và bài toán Pitago:** Chạy `chaotic`, `hierarchical` và `burrau` (m [3,4,5], đứng yên ban đầu). So sánh hình dạng vết, các lần gần nhau (close encounter) và `Energy`; đổi `Trail Length` 200 / 400 / 1200.
+- **TN3 — Nhiễu quỹ đạo figure-8:** Trên `figure_eight`, click để truyền xung cho vật 1 hoặc đổi `Mass 1` 1.0 → 1.1; theo dõi `Energy` và quỹ đạo vỡ dần thành chuyển động hỗn loạn.
+
+### W13 — `fitzhugh_nagumo` (Môi trường kích thích FitzHugh–Nagumo)
+- **Điều khiển:** `Stimulus Current I` (0–1, mặc định 0.3), `Recovery ε` (0.01–0.3, mặc định 0.08), `Threshold β` (0–1.5, mặc định 0.7), `Recovery γ` (0.2–2.0, mặc định 0.8), `Diffusion D` (0.05–1.0, mặc định 0.3), `Time Scale`, `View Mode` (Membrane v / Recovery w / Both), `Seed`. **Chỉ số:** `Excited Fraction`, `Mean Recovery`, `Steps`. **Chuột:** trái đặt `v = 1.5`, phải đặt `w = 1.5` (bàn 4×4).
+- **TN1 — Xung lan truyền và vùng trơ:** Chạy `traveling_pulse` (cột trái v = 1.5) và `spiral_wave` (đường cắt dọc ở giữa). Ghi `Excited Fraction`, `Mean Recovery`; click phải phía trước mặt sóng (w = 1.5) để tạo vùng trơ chặn/ngắt sóng.
+- **TN2 — Dao động định kỳ theo dòng kích thích:** So sánh `periodic` (reset đặt `stimulus = 0.45` kèm xung sin `0.25·sin(0.4·steps)`) với `quiescent`. Quét `Stimulus Current I` 0.1 / 0.3 / 0.6 và `Recovery ε` 0.04 / 0.08 / 0.2; ghi `Excited Fraction`, `Mean Recovery`.
+- **TN3 — Trạng thái trầm và khuếch tán:** Chạy `depressed` (v −1.2, w 0.6) rồi `traveling_pulse`; quét `Diffusion D` = 0.1 / 0.3 / 0.8 và `Threshold β` = 0.5 / 0.7 / 1.0. Theo dõi `Excited Fraction`, `Mean Recovery`; đổi `View Mode` w/both để tách pha phục hồi.
+
+### W14 — `mandelbulb` (Fractal 3D Mandelbulb)
+- **Điều khiển:** `Mandelbulb Power` (2–12, mặc định 8), `Iterations` (3–14, mặc định 8), `Zoom` (0.5–4, mặc định 1.6), `Rotation Speed` (0–1), `Light Angle` (0–360°, mặc định 45°), `Time Scale`, `View Mode` (Shaded / Orbit Trap / Iteration Depth), `Seed`. **Chỉ số:** `Power`, `Mean Iterations`, `Surface Fraction`, `Steps`. **Chuột:** kéo xoay yaw/pitch; lăn chuột chỉnh zoom (×0.9 / ×1.1, kẹp 0.5–4.0).
+- **TN1 — So sánh preset hình học:** Chạy `classic` (p 8, iter 8, zoom 1.6), `power3` (p 3, iter 9, zoom 1.8), `detail` (p 8, iter 12, zoom 1.7). Ghi `Power`, `Mean Iterations`, `Surface Fraction`; đổi `View Mode` shaded/orbit/depth để so sánh bề mặt, màu orbit trap và độ sâu lặp.
+- **TN2 — Zoom, xoay và chiếu sáng:** Chạy `zoom` (p 8, iter 10, zoom 3.0) và `satellite` (p 9, iter 10, zoom 2.2). Kéo chuột xoay góc nhìn, lăn chuột đổi zoom; quét `Iterations` 6 → 12 và `Light Angle` 45° / 135° / 225°, ghi `Mean Iterations`, `Surface Fraction`.
+- **TN3 — Quét số mũ Power:** Ở zoom 1.6, iter 8, quét `Mandelbulb Power` = 2 / 3 / 8 / 9 / 12. Quan sát hình thái thay đổi và ghi `Mean Iterations`, `Surface Fraction` để thấy độ phức tạp tăng theo p.

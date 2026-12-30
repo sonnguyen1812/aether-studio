@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 83 registered simulations (all implemented), listed below.
+  - `sims/`: 85 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,7 +16,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (83 registered)
+## Simulations (85 registered)
 
 ### Gravity (7)
 
@@ -30,7 +30,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `precession` | Relativistic Orbit Precession | DrawList | Post-Newtonian / Schwarzschild `1/r^3` relativistic central-force orbit integration (RK4) showing prograde perihelion advance rosette, periapsis markers, ISCO plunge; Mercury, strong-field, comet, Newtonian-limit presets |
 | `three_body` | Three-Body Problem | DrawList | Direct O(N^2) softened 3-body gravity (8 substeps, h <= 0.005), trails, normalized energy metric; figure-eight choreography, Lagrange triangle, chaotic scattering, hierarchical binary, Pythagorean problem presets |
 
-### Fluid (10)
+### Fluid (11)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `porous_flow` | Darcy Flow in Porous Media | Field (RGBA) | 2D Darcy flow through heterogeneous porous media; permeability field, pressure Poisson solve, Darcy flux, and tracer transport; channeling, layered, fracture, seepage, injection presets |
 | `kelvin_helmholtz` | Kelvin–Helmholtz Instability | DrawList | 2D discrete point-vortex shear layer with regularized cores, billow roll-up, and vortex merging; classic, double shear, strong shear, low noise, turbulent presets |
 | `rayleigh_benard` | Rayleigh–Bénard Convection | Field (RGBA) | 2D Boussinesq thermal convection (96x64) between hot bottom and cold top plates: vorticity–temperature evolution, buoyancy forcing, conduction/onset/rolls/plumes/turbulent presets; temperature, vorticity, and speed views |
+| `rayleigh_taylor` | Rayleigh–Taylor Instability | Field (RGBA) | 2D variable-density Boussinesq vorticity–density solver (96x64) with heavy fluid over light fluid: buoyancy forcing `-g A ∂ρ/∂x`, viscosity/diffusion, cosine interface perturbation, mixing fraction; density, vorticity, and speed views |
 
 ### Waves (3)
 
@@ -53,7 +54,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `soliton` | KdV Solitons | Field (RGBA) | Split-step Fourier + RK4 nonlinear KdV solver; elastic two-soliton collisions, soliton train, turbulence, wave breaking; scrolling kymograph |
 | `sine_gordon` | Sine-Gordon Solitons | Field (RGBA) | 1D/2D damped sine-Gordon equation `u_tt = c^2 u_xx - sin(u) - gamma u_t + drive`; kink/antikink collisions, breather, pendulum chain, fluxon lattice; kymograph and profile |
 
-### Chaos (6)
+### Chaos (7)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -63,6 +64,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `chaos_map` | Chaos Maps & Bifurcation | DrawList | Logistic, tent, Hénon, and standard maps; bifurcation diagram, Lyapunov curve, and cobweb orbit views with period/chaos diagnostics |
 | `magnetic_pendulum` | Magnetic Pendulum Chaos | DrawList | RK4 magnetic pendulum over 3 magnets (inverse-cube attraction), fractal basin map, damping, trails, driven/swirl presets |
 | `chua_circuit` | Chua's Circuit | DrawList | RK4 Chua circuit with piecewise-linear Chua diode; double-scroll, single-scroll, periodic, funnel, alternate chaos presets |
+| `rossler_attractor` | Rössler Attractor | DrawList | RK4 Rössler system (`x' = -y - z`, `y' = x + a y`, `z' = b + z(x - c)`) with 12 substeps/frame, 3D projected trail, auto-rotation, parameter controls `a`/`b`/`c`; classic, period-doubling, funnel, Möbius band, sparse chaos presets |
 
 ### Patterns (6)
 
@@ -351,7 +353,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 83 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 85 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

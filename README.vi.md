@@ -2,14 +2,14 @@
 
 Aether là một workspace Rust không phụ thuộc crate ngoài và một studio trình duyệt để khám phá vật lý tính toán theo thời gian thực. Engine mô phỏng viết bằng Rust an toàn thuần, biên dịch cả bản native (CLI và HTTP server) lẫn bản `wasm32-unknown-unknown` cho trình duyệt qua một C ABI nhỏ gọn. Studio web dùng ES module thuần với kết xuất Canvas2D, giao diện tiếng Việt mặc định, chuyển đổi VI/EN, theme tối "đồng oxy hóa" cùng theme giấy Archive Paper, cache ngoại tuyến bằng service worker và font tự lưu trữ.
 
-Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
+Bộ sưu tập hiện có **85 mô phỏng** thuộc 22 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
 
 ## Kiến trúc
 
 - **`crates/aether-core`** — Engine mô phỏng Rust an toàn thuần, không crate ngoài:
   - `math/`: `Vec2`, `Vec3`, `Rng` có hạt giống, bộ tích phân RK4 / Velocity Verlet / leapfrog symplectic, FFT radix-2 1D/2D, value noise và fBm.
   - `engine/`: trait `Simulation`, metadata `SimMeta` / `ParamSpec` / `PresetSpec`, bộ đệm hình học `DrawList` dạng `f32`, 12 bảng màu khoa học (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), facade `AetherEngine` và bộ xuất JSON metadata/chỉ số.
-  - `sims/`: 76 mô phỏng đã đăng ký (liệt kê bên dưới).
+  - `sims/`: 85 mô phỏng đã đăng ký (liệt kê bên dưới).
 - **`crates/aether-wasm`** — `cdylib` cho `wasm32-unknown-unknown`. Phơi một C ABI trên `Mutex<AetherEngine>` toàn cục, ghi pixel RGBA hoặc bộ đệm `DrawList` trực tiếp vào bộ nhớ tuyến tính WASM; chuỗi đi qua bộ đệm nháp 4096 byte. Không dùng `wasm-bindgen`.
 - **`crates/aether-cli`** — CLI native để xem metadata, chạy headless, benchmark, kiểm tra hội tụ, xuất báo cáo, validate, fuzz, tạo gallery và xuất khung hình PPM.
 - **`crates/aether-server`** — HTTP/1.1 không phụ thuộc, phục vụ `web/` và `.audit/credit_latest.json` tại `/credit.json` (mặc định cổng 4173).
@@ -17,17 +17,18 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 - **`tests/`** — Kiểm tra ESM chạy bằng Node 22+: `wasm_abi.mjs`, `i18n_check.mjs`, `ui_e2e.mjs`.
 - **`tools/`** — Script PowerShell: `build-wasm.ps1`, `check-all.ps1`, `credit_watch.ps1`.
 
-## 76 mô phỏng theo lĩnh vực
+## 85 mô phỏng theo lĩnh vực
 
-### Hấp dẫn & Thiên văn (6)
+### Hấp dẫn & Thiên văn (7)
 - `nbody` — Trọng lực N vật thể (Barnes-Hut quadtree, leapfrog symplectic)
 - `blackhole` — Thấu kính hấp dẫn lỗ đen (Cong Schwarzschild theo điểm ảnh, đĩa bồi tụ Doppler)
 - `orbital3d` — Cơ học quỹ đạo 3D
 - `grav_wave` — Sóng hấp dẫn Chirp (lưỡng cực sao đôi, dạng sóng biến dạng, sáp nhập/ringdown)
 - `spiral_galaxy` — Sóng mật độ thiên hà xoắn ốc (mô hình sóng mật độ xoay, quỹ đạo epicyclic)
 - `precession` — Tiến động quỹ đạo (lực trung tâm tương đối tính `1/r³`, hoa hồng tiến động điểm cận nhật, ISCO)
+- `three_body` — Bài toán 3 vật thể (hấp dẫn làm mềm trực tiếp 8 bước con, vệt quỹ đạo, bảo toàn năng lượng; hình số 8, tam giác Lagrange, tán xạ hỗn loạn, nhị phân thứ bậc, bài toán Pythagoras)
 
-### Chất lưu (9)
+### Chất lưu (10)
 - `fluid` — Chất lưu Boltzmann mạng (D2Q9 LBM, va chạm BGK, vật cản bounce-back, nổi nhiệt)
 - `sph` — Hạt lỏng SPH (nhân Poly6/Spiky, nhớt, lưới băm không gian)
 - `vortex` — Động lực học xoáy điểm (lưỡng cực, đường Kármán, vòng xoáy, sáp nhập)
@@ -37,18 +38,21 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 - `porous_flow` — Dòng Darcy trong môi trường xốp (trường thấm, Poisson áp suất, vận chuyển chất đánh dấu)
 - `kelvin_helmholtz` — Bất ổn định Kelvin–Helmholtz (lớp cắt xoáy điểm cuộn thành cuộn xoáy, sáp nhập xoáy)
 - `rayleigh_benard` — Đối lưu nhiệt Rayleigh–Bénard (Boussinesq 2D lưới 96×64, xoáy–hàm dòng, số Rayleigh/Prandtl, dẫn nhiệt, cuộn đối lưu, chùm nhiệt)
+- `rayleigh_taylor` — Bất ổn định Rayleigh–Taylor (chất lưu nặng trên chất lưu nhẹ, xoáy–tỷ trọng 96×64, nổi theo `-g A ∂ρ/∂x`, nhớt/khuếch tán, nhiễu giao diện cosin, bong bóng và ngón tay; xem tỷ trọng, xoáy, tốc độ)
 
 ### Sóng (3)
 - `wave` — Giao thoa sóng (phương trình sóng tắt dần 2D, khe đôi, phản xạ, nón Mach)
 - `soliton` — Soliton KdV (split-step Fourier + RK4, va chạm đàn hồi hai soliton, kymograph)
 - `sine_gordon` — Soliton Sine-Gordon (va chạm kink/antikink, breather, chuỗi con lắc, mạng fluxon)
 
-### Hỗn loạn (5)
+### Hỗn loạn (7)
 - `pendulum` — Con lắc kép hỗn loạn (RK4, vệt phát sáng, quần thể "ghost" nhạy điều kiện đầu)
 - `lorenz` — Hấp dẫn lạ (Lorenz, Rössler, Aizawa, Thomas; chiếu phối cảnh 3D)
 - `billiards` — Bi-a hỗn loạn (bàn Sinai, sân vận động Bunimovich, nấm, tam giác; mặt cắt Poincaré)
 - `chaos_map` — Ánh xạ hỗn loạn & phân nhánh (logistic, lều, Hénon, chuẩn; sơ đồ phân nhánh, Lyapunov)
 - `magnetic_pendulum` — Hỗn loạn con lắc từ (ba nam châm, bản đồ bồn hấp dẫn fractal)
+- `chua_circuit` — Mạch Chua (RK4 mạch Chua với điốt tuyến tính từng đoạn; cuộn kép, cuộn đơn, tuần hoàn, phễu, hỗn loạn thay thế)
+- `rossler_attractor` — Hấp dẫn Rössler (hệ RK4 `x' = −y − z`, `y' = x + a y`, `z' = b + z(x − c)`, 12 bước con, vệt 3D, tham số `a`/`b`/`c`; cổ điển, nhân đôi chu kỳ, phễu, dải Möbius, thưa; xem `z`)
 
 ### Mẫu hình & Hoa văn (6)
 - `reaction` — Phản ứng - Khuếch tán (Gray-Scott, FitzHugh-Nagumo, Brusselator, Barkley; vẽ bằng chuột)
@@ -71,9 +75,10 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 - `mhd` — Thủy động lực học từ (MHD) (xoáy–hàm dòng + thế vectơ, Orszag-Tang, tái nối từ)
 - `plasma_pic` — Plasma PIC (1D) (lưới 64 ô, gán điện tích CIC, đẩy leapfrog, Landau damping, hai dòng)
 
-### Fractal (2)
+### Fractal (3)
 - `fractal` — Khám phá Fractal (Mandelbrot, Julia, Burning Ship, Newton, Tricorn, Multibrot)
 - `raymarch3d` — Fractal 3D dò tia hình cầu (Mandelbulb, Mandelbox, Menger, Gyroid, nút xuyến; đổ bóng mềm, AO)
+- `mandelbulb` — Fractal Mandelbulb 3D (dò tia hình cầu qua lặp `z ← z^p + c` tọa độ cầu, bộ ước lượng khoảng cách DE, tô màu orbit-trap, chế độ shaded/orbit/depth; cổ điển, lập phương, chi tiết cao, cận cảnh, vệ tinh)
 
 ### Lượng tử (4)
 - `quantum` — Gói sóng lượng tử (Schrödinger split-step Fourier 2D trên lưới 128×128)
@@ -93,11 +98,12 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 - `phonon_lattice` — Mạng phonon 2D (vuông/tam giác/honeycomb/lưỡng nguyên tử, gói sóng, tắm nhiệt Langevin)
 - `ising_3d` — Mô hình Ising 3D (mạng lập phương 10×10×10, Metropolis Monte Carlo, từ hóa tự phát, vách miền, chuyển pha gần T_c ≈ 4.51 J)
 
-### Cơ học (4)
+### Cơ học (5)
 - `cloth` — Vải lò xo - khối lượng (tích phân Verlet, ràng buộc cấu trúc/cắt/uốn, trọng lực, gió, xé, va chạm)
 - `rigid_body` — Động lực học vật rắn (phương trình Euler RK4, hướng quaternion, lật Dzhanibekov)
 - `elastic_beam` — Oằn dầm đàn hồi (elastica rời rạc, công xôn võng, oằn Euler, cầu võng, vòm bật)
 - `double_pendulum` — Con lắc kép hỗn loạn (hai thanh cứng, phương trình Lagrange chính xác, lật vòng, vệt pha mờ dần)
+- `coupled_pendulums` — Chuỗi con lắc ghép lò xo (tối đa 48 con lắc ghép lò xo yếu, bước symplectic Euler; mode chuẩn, truyền năng lượng phách, gói sóng tán sắc)
 
 ### Nổi lên / Emergence (3)
 - `boids` — Đàn chim Boids (Flocking) (tách, thẳng hàng, kết tụ, bán kính nhìn, điểm hút/đẩy)
@@ -108,6 +114,10 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 - `slime_mold` — Nấm nhầy Physarum polycephalum (lưới 160×120 toroidal, 4 chế độ hành vi, bảng màu `copper`)
 - `turing` — Mẫu hình Turing (Gierer–Meinhardt phản ứng–khuếch tán 128×128, chất hoạt hóa a và chất ức chế h, vết đốm, sọc, mê lộ, lỗ đảo, tự nhân bản)
 
+### Thần kinh học (2)
+- `izhikevich_network` — Mạng nơ-ron xung Izhikevich (100 nơ-ron, synapse hưng phấn/ức chế, nhiễu và ghép nối toàn phần; xung đều, bùng nổ đồng bộ, bất đồng bộ, rung nhịp, xung nhanh)
+- `fitzhugh_nagumo` — Môi trường dễ kích thích FitzHugh–Nagumo (mô hình màng thần kinh hai biến 96×96 tuần hoàn, điện thế hoạt động lan truyền, đuôi trơ và sóng xoắn ốc; xem màng v, hồi phục w hoặc cả hai)
+
 ### Quang học (2)
 - `rayoptics` — Phòng thí nghiệm quang hình học (gương, thấu kính mỏng, khúc xạ Snell, lăng kính tán sắc, phản xạ toàn phần)
 - `fourier_optics` — Quang học Fourier & nhiễu xạ (nhiễu xạ vô hướng FFT 64×64, khe đơn/đôi, đĩa Airy, lỗ lục giác, cách tử)
@@ -115,13 +125,14 @@ Bộ sưu tập hiện có **76 mô phỏng** thuộc 21 lĩnh vực, kèm phư�
 ### Tăng trưởng (1)
 - `dla` — Kết tụ giới hạn khuếch tán (DLA) (walker ngẫu nhiên, DLA hướng tâm, DLA cây, Eden, DLA có hướng)
 
-### Hệ phức hợp (6)
+### Hệ phức hợp (7)
 - `traffic` — Giao thông ô tô (CA Nagel–Schreckenberg đa làn trên vành đai, xe tự hành, tắc nghẽn ma)
 - `epidemic` — Mô phỏng dịch bệnh SIR không gian (SIR/SEIR ô bào; kéo trái lây nhiễm, kéo phải cách ly)
 - `falling_sand` — Cát rơi tự động ô bào (bột và chất lỏng: cát, nước, lửa, hơi, cây mọc)
 - `celauto` — Vườn tự động ô bào (Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld, kiến Langton)
 - `wildfire` — Lan truyền cháy rừng tự động ô bào (bản đồ độ cao 140×100, nhiên liệu, gió, than, đường cắt lửa)
 - `hopfield` — Mạng Hopfield & trí nhớ liên tưởng (trọng số Hebb lưu mẫu pixel, cập nhật bất đồng bộ có nhiệt độ, năng lượng giảm dần, độ trùng khớp)
+- `lotka_volterra` — Mô hình Lotka–Volterra (hệ ODE con mồi–vật săn RK4, quỹ đạo pha, chu kỳ dao động lệch pha; cổ điển, ổn định, tắt dần, bùng phát, thu hoạch)
 
 ### Địa vật lý (2)
 - `erosion` — Xói mòn địa hình thủy lực (bản đồ độ cao fractal, giọt nước khắc và bồi lắng trầm tích)
@@ -252,7 +263,7 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 
 - **`cargo test --workspace`** — Kiểm thử unit và tích hợp Rust: bất biến vật lý, bảo toàn, tính tất định, preset và kết xuất trên các mô phỏng đã cài đặt.
 - **`node tests/wasm_abi.mjs`** — Kiểm tra độc lập bằng Node 22+ cho `web/aether_core.wasm`: hàm ABI được xuất, biên bộ đệm nháp, JSON metadata, gọi tham số/preset/con trỏ, bộ đệm trường và DrawList, JSON chỉ số, và view bộ nhớ mới sau khi bộ nhớ phát triển.
-- **`node tests/i18n_check.mjs`** — Kiểm tra độ phủ bản địa hóa: WASM có tối thiểu 76 mô phỏng và đủ các ID bắt buộc (`slime_mold`, `double_pendulum`, `bz_reaction`, `kelvin_helmholtz`, `turing`, `hopfield`, `rayleigh_benard`, `ising_3d`); mỗi mô phỏng có `name_vi`, `category_vi`, `desc_vi`, `explain_vi` (≥ 100 ký tự), `explain_en` (≥ 50 ký tự), nhãn `controls_vi`, `presets_vi` và `options_vi` cho mọi hộp chọn; `slime_mold` nhắc đủ thuật ngữ cốt lõi; `UI_STRINGS` có cùng khóa ở `en`/`vi`, đủ 12 hành động phím tắt và nội suy `creditRemaining` đúng; mọi mô phỏng có giải thích tiếng Việt khác rỗng.
+- **`node tests/i18n_check.mjs`** — Kiểm tra độ phủ bản địa hóa: WASM có tối thiểu 83 mô phỏng và đủ các ID bắt buộc (`slime_mold`, `double_pendulum`, `bz_reaction`, `kelvin_helmholtz`, `turing`, `hopfield`, `rayleigh_benard`, `ising_3d`); mỗi mô phỏng có `name_vi`, `category_vi`, `desc_vi`, `explain_vi` (≥ 100 ký tự), `explain_en` (≥ 50 ký tự), nhãn `controls_vi`, `presets_vi` và `options_vi` cho mọi hộp chọn; `slime_mold` nhắc đủ thuật ngữ cốt lõi; `UI_STRINGS` có cùng khóa ở `en`/`vi`, đủ 12 hành động phím tắt và nội suy `creditRemaining` đúng; mọi mô phỏng có giải thích tiếng Việt khác rỗng.
 - **`node tests/ui_e2e.mjs`** — Smoke-test trình duyệt qua dev-browser với `http://127.0.0.1:4173/`: khởi động ứng dụng, danh sách mô phỏng, điều khiển phát/xuất/ngẫu nhiên, chuyển ngôn ngữ và lỗi console/trang. Yêu cầu `aether-server` đang phục vụ `web/` ở cổng 4173.
 - **`tools/check-all.ps1`** — Chạy chuỗi `cargo test --workspace`, build WASM, `node tests/wasm_abi.mjs`, build release; cờ `-SkipRelease` bỏ bước release, `-Ui` bật thêm kiểm thử giao diện.
 
@@ -265,7 +276,7 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 ├── README.md
 ├── README.vi.md
 ├── crates/
-│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 76 mô phỏng, test
+│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 85 mô phỏng, test
 │   ├── aether-wasm/        # Wrapper C ABI cho wasm32-unknown-unknown
 │   ├── aether-cli/         # CLI native: list, meta, run, bench, bench-suite, convergence,
 │   │                       #   report, check-all, validate, fuzz, gallery, render, metrics
@@ -286,6 +297,9 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 │   ├── slime-mold-lab-vi.md # 5 bài thực hành nấm nhầy (tiếng Việt)
 │   ├── slime-mold-math-notes.md # Ghi chú toán học mô hình nấm nhầy
 │   ├── experiments-vi.md   # Thí nghiệm dẫn dắt và thử thách (tiếng Việt)
+│   ├── sims-vi/            # Tài liệu chi tiết từng mô phỏng (tiếng Việt)
+│   ├── thuat-ngu-vi.md     # Bảng thuật ngữ vật lý, toán học và Aether (tiếng Việt)
+│   ├── faq-vi.md           # Câu hỏi thường gặp về Aether (tiếng Việt)
 │   ├── localization.md     # Hệ thống đa ngôn ngữ VI/EN
 │   ├── architecture.md     # Trait Simulation, chế độ kết xuất, WASM ABI
 │   ├── physics.md          # Phương trình chủ đạo và bất biến theo mô phỏng
@@ -308,6 +322,9 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 - [docs/slime-mold-faq-vi.md](docs/slime-mold-faq-vi.md) — câu hỏi thường gặp về mô phỏng nấm nhầy (tiếng Việt).
 - [docs/slime-mold-math-notes.md](docs/slime-mold-math-notes.md) — ghi chú toán học chi tiết về các mô hình nấm nhầy (Wave 21/22).
 - [docs/experiments-vi.md](docs/experiments-vi.md) — thí nghiệm dẫn dắt và thử thách bằng tiếng Việt (Wave 21/22).
+- [docs/sims-vi/](docs/sims-vi/) — tham chiếu chi tiết từng mô phỏng bằng tiếng Việt (phương trình, tham số, preset, chỉ số và giải thích hiện tượng).
+- [docs/thuat-ngu-vi.md](docs/thuat-ngu-vi.md) — bảng thuật ngữ vật lý, toán học và lập trình Aether (tiếng Việt).
+- [docs/faq-vi.md](docs/faq-vi.md) — câu hỏi thường gặp về Aether bằng tiếng Việt.
 - [docs/i18n-vi.md](docs/i18n-vi.md) — hệ thống đa ngôn ngữ VI/EN và phím tắt `L` đổi ngôn ngữ.
 
 ### Tài liệu kỹ thuật & tiếng Anh

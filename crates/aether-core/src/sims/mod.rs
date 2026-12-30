@@ -42,12 +42,14 @@ pub mod lenia;
 pub mod lorenz;
 pub mod lotka_volterra;
 pub mod magnetic_pendulum;
+pub mod maxwell_2d;
 pub mod mandelbulb;
 pub mod mhd;
 pub mod molecular_dynamics;
 pub mod nbody;
 pub mod ocean_wave;
 pub mod orbital3d;
+pub mod orbital_resonance;
 pub mod pendulum;
 pub mod percolation;
 pub mod phonon_lattice;
@@ -173,6 +175,8 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "mandelbulb" => Some(Box::new(mandelbulb::MandelbulbSim::new(width, height, seed))),
         "rossler_attractor" => Some(Box::new(rossler_attractor::RosslerAttractorSim::new(width, height, seed))),
         "rayleigh_taylor" => Some(Box::new(rayleigh_taylor::RayleighTaylorSim::new(width, height, seed))),
+        "maxwell_2d" => Some(Box::new(maxwell_2d::Maxwell2dSim::new(width, height, seed))),
+        "orbital_resonance" => Some(Box::new(orbital_resonance::OrbitalResonanceSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -264,5 +268,7 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &mandelbulb::MandelbulbSim::META,
         &rossler_attractor::RosslerAttractorSim::META,
         &rayleigh_taylor::RayleighTaylorSim::META,
+        &maxwell_2d::Maxwell2dSim::META,
+        &orbital_resonance::OrbitalResonanceSim::META,
     ]
 }

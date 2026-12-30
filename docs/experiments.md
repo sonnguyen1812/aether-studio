@@ -1894,3 +1894,82 @@ Notes on current build status:
 - **Follow-up Question**: Which view mode best distinguishes surface geometry from escape-time complexity, and why does `light_angle` have no effect on the `depth` view?
 
 
+
+---
+
+## 66. Rössler Attractor (`rossler_attractor`)
+
+### Experiment 136: Period-Doubling Route and Z-Spike Timing
+- **Simulation / Preset**: `rossler_attractor` — Classic Rössler (`classic`), Period Doubling (`period_doubling`), Sparse Chaos (`sparse`)
+- **Parameters to Change**: `c` (Parameter c), `a` (Parameter a), `b` (Parameter b)
+- **Procedure**:
+  1. Load `classic` (`a = 0.2, b = 0.2, c = 5.7`) and watch the single-scroll spiral with sharp `z` spikes.
+  2. Reset `c` to `2.5`, let the orbit settle, then step upward (`3.5`, `4.0`, `4.2`, `4.5`, `5.0`, `5.7`).
+  3. Compare `period_doubling` (`c = 4.0`) and `sparse` (`c = 6.5`) for spike frequency and band thickness.
+- **What to Measure / Observe**: `z` spike interval, orbit banding in the 3D trail, and `Steps`.
+- **Physics / Math**: Rössler `dx/dt = -y - z`, `dy/dt = x + ay`, `dz/dt = b + z(x - c)`. For `c` above the homoclinic threshold, a stable period-1 limit cycle undergoes period doubling (period-2, 4, ...) and becomes a band-like chaotic attractor; each near-plane excursion produces a z-spike, so chaos manifests as irregular spike spacing.
+- **Follow-up Question**: Around which `c` values do period-2 and period-4 windows appear before chaos, and how does `z` distinguish periodic from chaotic regimes?
+
+### Experiment 137: Funnel Regime and Parameter Sensitivity
+- **Simulation / Preset**: `rossler_attractor` — Funnel Chaos (`funnel`), Möbius Band (`möbius`)
+- **Parameters to Change**: `a`, `b`, `c`, `trail_length`, `time_scale`
+- **Procedure**:
+  1. Load `funnel` (`a = 0.1, b = 0.1, c = 14.0`) and observe the wide funnel excursions and frequent z-spikes.
+  2. Lower `c` to `8.0` and `5.0`: note how the attractor shrinks back toward the spiral band.
+  3. Load `möbius` (`a = 0.1, b = 0.1, c = 4.0`) and compare its thin twisted band to `classic`.
+  4. Increase `trail_length` to `2000` and set `time_scale = 0.3` to trace slow orbits cleanly.
+- **What to Measure / Observe**: `x`, `y`, `z` range, trail density, and z-spike regularity.
+- **Physics / Math**: Varying `a` and `b` changes the unstable focus eigenvalue and return-plane geometry, while `c` controls the stretching threshold in `z' = b + z(x - c)`. In the funnel regime the trajectory makes large vertical excursions before folding back; in the Möbius regime the return map wraps tightly around a thin band.
+- **Follow-up Question**: Why does the funnel regime produce larger `z` excursions than the classic single-scroll band, and what role does the `x - c` threshold play?
+
+### Experiment 138: Pointer Perturbation and Trajectory Relaxation on the Attractor
+- **Simulation / Preset**: `rossler_attractor` — Classic Rössler (`classic`)
+- **Parameters to Change**: pointer left-click, `c`, `time_scale`, `trail_length`
+- **Procedure**:
+  1. Load `classic` and let a steady attractor trail build up (`trail_length = 900`).
+  2. Left-click several times to nudge `(x, z)` by `+0.2` and watch how the trajectory recovers.
+  3. Compare recovery after a click at `c = 5.7` vs `c = 4.0` (period doubling) and `c = 3.0` (periodic).
+  4. Repeat with `time_scale = 0.3` to observe the transient in slow motion.
+- **What to Measure / Observe**: `x`, `y`, `z`, time to return to the attractor band, and change in spike timing.
+- **Physics / Math**: The Rössler attractor is globally attracting in its basin: small kicks move the state off the attractor manifold, but the dissipative contraction (`div F = a + x - c < 0` on average) pulls trajectories back onto the same strange attractor. Near the period-doubling transition, sensitivity to initial perturbation grows and recovery trajectories diverge.
+- **Follow-up Question**: Why does the trajectory return to the same geometric attractor after a click yet visit a different sequence of spiral loops?
+
+---
+
+## 67. Rayleigh–Taylor Instability (`rayleigh_taylor`)
+
+### Experiment 139: Atwood Number and Buoyancy Growth Rate
+- **Simulation / Preset**: `rayleigh_taylor` — Single-Mode Mushroom (`single_mode`), Bubble & Spike (`bubble_spike`)
+- **Parameters to Change**: `atwood` (Atwood Number), `gravity` (Gravity), `perturbation`, `time_scale`
+- **Procedure**:
+  1. Load `single_mode` (`atwood = 0.6, gravity = 1.0, perturbation = 0.05`) and observe the interface roll up into a mushroom bubble and falling spike.
+  2. Lower `atwood` to `0.1`, then raise it to `0.95`, keeping `gravity = 1.0`.
+  3. Reset `atwood = 0.6` and vary `gravity` between `0.2` and `3.0`.
+  4. Record `Mixing Fraction` at fixed `Steps` across each run.
+- **What to Measure / Observe**: `Mixing Fraction` (primary metric), bubble/spike growth rate, and `Steps`.
+- **Physics / Math**: In the Boussinesq variable-density formulation, buoyancy enters through `-g * A * ∂ρ/∂x` with effective acceleration `g_eff = gravity * atwood`. Linear Rayleigh–Taylor growth scales as `gamma ~ sqrt(A g k)` for perturbation wavenumber `k`; larger `A` or `gravity` accelerates the mushroom roll-up and increases the rate at which intermediate densities (`0.2 < rho < 0.8`) fill the grid.
+- **Follow-up Question**: Does doubling `gravity` or doubling `atwood` produce the same growth rate in `Mixing Fraction`, and why (consider both enter via the product `g * A`)?
+
+### Experiment 140: Viscosity, Diffusion, and Interface Sharpening
+- **Simulation / Preset**: `rayleigh_taylor` — Single-Mode Mushroom (`single_mode`), Turbulent Mixing (`turbulent`)
+- **Parameters to Change**: `viscosity` (Viscosity), `diffusion` (Diffusion), `view_mode` (View Mode)
+- **Procedure**:
+  1. Load `single_mode` (`viscosity = 0.02, diffusion = 0.005`) and switch `view_mode` between `density`, `vorticity`, and `speed`.
+  2. Set `viscosity = 0.005` and `diffusion = 0.001`: watch sharper finger edges and finer vorticity filaments.
+  3. Raise `viscosity` to `0.2` and `diffusion` to `0.05`: observe smoothing of the interface and damping of vorticity.
+  4. Compare `Mixing Fraction` trajectories across the extremes at equal `Steps`.
+- **What to Measure / Observe**: `Mixing Fraction`, interface sharpness, and vorticity intensity in the field view.
+- **Physics / Math**: Viscosity `nu` damps vorticity (`nu ∇²ω`) while mass diffusion `kappa` smears the density jump (`kappa ∇²ρ`). High `nu` suppresses vortex roll-up and slows penetration of the interface; high `kappa` broadens the diffuse mixing layer and causes `Mixing Fraction` to rise quickly even before advective roll-up. The explicit scheme is stable while `h * max(nu, kappa) < 0.25`.
+- **Follow-up Question**: Why does increasing `diffusion` raise `Mixing Fraction` even when vorticity and finger motion are damped?
+
+### Experiment 141: Multi-Mode Fingers, View Modes, and Pointer Seeding
+- **Simulation / Preset**: `rayleigh_taylor` — Multi-Mode Fingers (`multi_mode`), Weak Gravity (`weak_gravity`), Turbulent Mixing (`turbulent`)
+- **Parameters to Change**: `perturbation` (Perturbation), `view_mode`, pointer left-click, `seed`
+- **Procedure**:
+  1. Compare `single_mode` (`perturbation = 0.05`) with `multi_mode` and `turbulent`: observe the number of competing fingers and mixing fronts.
+  2. Set `perturbation = 0.0` (flat interface) and verify that the interface stays quiescent until perturbed; then left-click to flip a `5 x 5` density patch and add vorticity `+3.0`, seeding a local bubble/spike.
+  3. Switch `view_mode` between `density`, `vorticity`, and `speed` while bubbles rise.
+  4. Load `weak_gravity` and compare growth times against default `gravity`.
+- **What to Measure / Observe**: `Mixing Fraction`, number of fingers/bubbles, and vorticity/speed patterns.
+- **Physics / Math**: A flat interface (`perturbation = 0`) has no horizontal density gradient `∂ρ/∂x`, so the buoyancy torque vanishes and the equilibrium is linearly unstable only to perturbations. Non-zero perturbations seed growing modes of different wavenumbers; the fastest-growing modes select the finger wavelength, and pointer clicks inject localized density inversions plus vorticity that nucleate new bubbles/spikes.
+- **Follow-up Question**: Why does a perfectly flat heavy-over-light interface remain stationary in the discrete equations until a perturbation or pointer click breaks the symmetry?

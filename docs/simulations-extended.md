@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (83 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), the Wave 19 addition (`slime_mold`), the Wave 21 additions (`double_pendulum`, `bz_reaction`, `kelvin_helmholtz`), the Wave 22 additions (`turing`, `hopfield`, `rayleigh_benard`, `ising_3d`), the Wave 23 additions (`lotka_volterra`, `chua_circuit`, `coupled_pendulums`, `izhikevich_network`), and the Wave 24 additions (`three_body`, `fitzhugh_nagumo`, `mandelbulb`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (85 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), the Wave 19 addition (`slime_mold`), the Wave 21 additions (`double_pendulum`, `bz_reaction`, `kelvin_helmholtz`), the Wave 22 additions (`turing`, `hopfield`, `rayleigh_benard`, `ising_3d`), the Wave 23 additions (`lotka_volterra`, `chua_circuit`, `coupled_pendulums`, `izhikevich_network`), the Wave 24 additions (`three_body`, `fitzhugh_nagumo`, `mandelbulb`), and the Wave 29 additions (`rossler_attractor`, `rayleigh_taylor`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -4710,3 +4710,133 @@ Distance estimator:
 - Rotate `light_angle` from `45°` to `180°` and compare shading shadows across the bulb surface.
 - Switch `view_mode` between `shaded`, `orbit`, and `depth` on **Satellite Bulb**: explain what each visual encoding reveals about the underlying distance estimator.
 
+
+---
+
+## 69. Rössler Attractor (`rossler_attractor`)
+
+- **Category**: Chaos
+- **Render mode**: DrawList (3D perspective-projected trail + head glow, copper palette)
+
+### Governing Equations
+
+```text
+Rössler system (parameters a, b, c):
+  dx/dt = -y - z
+  dy/dt =  x + a y
+  dz/dt =  b + z (x - c)
+
+Phase-space divergence:
+  div F = a + x - c
+```
+
+### Numerical Method
+
+- **Integrator**: Classical RK4 on `(x, y, z)`, 12 substeps per frame with `h = min(dt * time_scale * 3.0 / 12, 0.01)`.
+- **Bounds**: Clamps `x, y` to `[-60, 60]` and `z` to `[-10, 80]` to guard against blow-up.
+- **Trail & projection**: Appends `(x, y, z)` to a trail capped at `trail_length` (`50..2000`, default `900`); projected with an auto-rotating yaw angle (`angle += 0.002` per step, scale `0.05 * min(w, h)`, `z` scaled by `0.8`, `y` by `0.35`).
+- **Stability & accuracy**: Fixed RK4 substep cap `h <= 0.01` keeps the single-scroll spiral and z-spikes accurate; extreme `a, b, c` can push trajectories into clamping.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `a` | Parameter a | 0.05..0.4 (step 0.01) | 0.2 | — |
+| `b` | Parameter b | 0.05..1.0 (step 0.01) | 0.2 | — |
+| `c` | Parameter c | 1.0..12.0 (step 0.1) | 5.7 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `trail_length` | Trail Length | 50..2000 (step 50) | 900 | steps |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Classic Rössler** (`classic`): `a = 0.2, b = 0.2, c = 5.7`. Standard single-scroll band attractor with sharp z-spikes.
+- **Period Doubling** (`period_doubling`): `a = 0.2, b = 0.2, c = 4.0`. Near the period-doubling cascade between periodic and chaotic spirals.
+- **Funnel Chaos** (`funnel`): `a = 0.1, b = 0.1, c = 14.0`. Wider funnel with larger excursions and frequent z-spikes.
+- **Möbius Band** (`möbius`): `a = 0.1, b = 0.1, c = 4.0`. Thin twisted band regime.
+- **Sparse Chaos** (`sparse`): `a = 0.2, b = 0.2, c = 6.5`. Wider spiral spacing with less dense folding.
+
+### Metrics
+
+- **x / y / z**: Current phase-space coordinates.
+- **z**: Current vertical coordinate (primary metric, drives the telemetry plot).
+- **Steps**: RK4 frames integrated since reset.
+
+### Interaction Tips
+
+- **Left-click**: Nudges `x` and `z` by `+0.2`, kicking the trajectory onto a nearby orbit.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Load **Classic Rössler** and watch `z` spike each time the trajectory completes a spiral loop; compare spike spacing in **Period Doubling** (`c = 4.0`) vs **Funnel Chaos** (`c = 14.0`).
+- Sweep `c` from `2.5` to `6.5` at fixed `a = b = 0.2`: locate the transition from periodic orbit (period-1/2/4) to banded chaos.
+- In **Classic Rössler**, left-click repeatedly to perturb `(x, z)`: explain why the trajectory relaxes back onto the same attractor but with different spike timing.
+
+---
+
+## 70. Rayleigh–Taylor Instability (`rayleigh_taylor`)
+
+- **Category**: Fluid
+- **Render mode**: Field (RGBA, fixed 96x64 grid resampled to viewport; `coolwarm` colormap)
+
+### Governing Equations
+
+```text
+Variable-density Boussinesq vorticity–density equations (2D, 96 x 64):
+  d(omega)/dt + u . grad(omega) = nu * laplacian(omega) - g * A * d(rho)/dx
+  d(rho)/dt   + u . grad(rho)   = kappa * laplacian(rho)
+  laplacian(psi) = -omega,   u = (d psi / dy, -d psi / dx)
+
+Initial interface:
+  y_iface(x) = 0.35 + perturbation * 0.5 * cos(2 pi x / W)
+  rho = 1 for y < y_iface, else 0 (light)
+Buoyancy parameter: g_eff = gravity * atwood
+Mixing fraction: fraction of cells with 0.2 < rho < 0.8
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `96 x 64` (`GX = 96`, `GY = 64`) with periodic horizontal wrapping and zero-vorticity boundary columns at `x = 0` and `x = 95`.
+- **Update**: Explicit Euler with `h = min(dt * time_scale * 2.0, 0.2)`; vorticity update adds viscosity `nu * lap(omega)` and buoyancy torque `-g * A * d(rho)/dx`, clamped to `[-80, 80]`; density diffuses by `kappa * lap(rho)` and clamps to `[0, 1]`.
+- **Stability & accuracy**: Explicit diffusion requires `h * max(nu, kappa) < 0.25`; the `h <= 0.2` cap and clamps keep the interface bounded. Lower `viscosity`/`diffusion` sharpens filaments and fingers; higher values smooth mixing.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `atwood` | Atwood Number | 0.1..0.95 (step 0.05) | 0.6 | — |
+| `gravity` | Gravity | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `viscosity` | Viscosity | 0.005..0.2 (step 0.005) | 0.02 | — |
+| `diffusion` | Diffusion | 0.001..0.05 (step 0.001) | 0.005 | — |
+| `perturbation` | Perturbation | 0.0..0.3 (step 0.01) | 0.05 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | density, vorticity, speed | density | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `perturbation` or `seed` resets the density interface.
+
+### Presets
+
+- **Single-Mode Mushroom** (`single_mode`): Single cosine interface perturbation producing a rising mushroom bubble and falling spike.
+- **Multi-Mode Fingers** (`multi_mode`): Shorter-wavelength perturbations producing multiple competing fingers.
+- **Bubble & Spike** (`bubble_spike`): Strong Atwood contrast highlighting bubble rise and spike fall.
+- **Weak Gravity** (`weak_gravity`): Low `gravity` slowing the linear growth rate.
+- **Turbulent Mixing** (`turbulent`): High perturbation and low viscosity/diffusion driving chaotic mixing.
+
+### Metrics
+
+- **Mixing Fraction**: Fraction of grid cells with `0.2 < rho < 0.8` (primary metric).
+- **Steps**: Time steps executed since reset.
+
+### Interaction Tips
+
+- **Left-click**: Flips density (`rho -> 1 - rho`) in a `5 x 5` cell patch and adds vorticity `+3.0`, seeding local bubbles/spikes.
+- **Mouse wheel**: Unused.
+- Switch `View Mode` between `density`, `vorticity`, and `speed` to inspect the interface and vortex roll-up.
+
+### Experiments
+
+- Compare **Single-Mode Mushroom** vs **Multi-Mode Fingers**: watch how the interface perturbation wavelength selects the number of rising bubbles and `Mixing Fraction` growth rate.
+- Raise `atwood` from `0.1` to `0.95` at fixed `gravity = 1.0`: measure how the buoyancy forcing `g * A` accelerates growth and sharpens spikes.
+- Sweep `viscosity` from `0.005` to `0.2` and `diffusion` from `0.001` to `0.05`: observe how dissipation damps fine fingers and slows the rise in `Mixing Fraction`.
