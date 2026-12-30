@@ -178,6 +178,6 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 
 ## Ghi chú kỹ thuật
 
-- Tổng số mô phỏng trong `all_meta()` (`crates/aether-core/src/sims/mod.rs`): **84**.
+- Tổng số mô phỏng trong `all_meta()` (`crates/aether-core/src/sims/mod.rs`): **83**.
 - Tên tiếng Việt ưu tiên khớp với `web/i18n_sims_*.js`; bốn mô phỏng chưa có trong tệp dịch (`three_body`, `fitzhugh_nagumo`, `mandelbulb`, `slime_mold`) được dịch tự nhiên theo tên và mô tả trong `META`.
 - Cột **Phương trình chi phối** sao nguyên văn trường `equation` từ `SimMeta` trong từng tệp `crates/aether-core/src/sims/<id>.rs` (chỉ thoát ký tự `|` để hiển thị đúng trong bảng Markdown).
