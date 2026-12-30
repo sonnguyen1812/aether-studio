@@ -1,6 +1,6 @@
 # Aether Simulations Reference
 
-Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 63 simulations in the 76-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
+Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 70 simulations in the 83-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
 Each section documents the governing equations, numerical scheme, stability and accuracy properties, controls (key, label, range, default, unit), presets, live metrics, pointer interactions, and suggested experiments.
 
 Units marked with `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left button, `2` = right button.
@@ -991,3 +991,208 @@ Changing `count` resets and respawns the flock.
 | `hopfield` | Hopfield Network Memory | Complex Systems | DrawList | Hebbian outer-product + asynchronous Glauber/Metropolis updates | Overlap |
 | `rayleigh_benard` | Rayleigh–Bénard Convection | Fluid | Field | 2D Boussinesq thermal convection (96x64) | Kinetic Energy |
 | `ising_3d` | 3D Ising Model | Statistical | DrawList | 3D cubic-lattice Metropolis Monte Carlo (10x10x10) | Magnetization |
+| `lotka_volterra` | Lotka–Volterra Predator–Prey | Complex Systems | DrawList | RK4 coupled ODEs (8 substeps, h <= 0.02) | Prey |
+| `chua_circuit` | Chua's Circuit | Chaos | DrawList | RK4 piecewise-linear Chua diode (12 substeps, h <= 0.01) | x |
+| `coupled_pendulums` | Coupled Pendulum Chain | Mechanics | DrawList | Symplectic Euler coupled pendulums (4 substeps, h <= 0.01) | Total Energy |
+| `izhikevich_network` | Izhikevich Spiking Network | Neuroscience | DrawList | 100-neuron Izhikevich ODEs (Euler, all-to-all spikes) | Firing Rate |
+| `three_body` | Three-Body Problem | Gravity | DrawList | Direct softened 3-body gravity (8 substeps, h <= 0.005) | Energy |
+| `fitzhugh_nagumo` | FitzHugh–Nagumo Excitable Medium | Neuroscience | Field | Explicit Euler 2D FitzHugh–Nagumo (96x96 periodic) | Excited Fraction |
+| `mandelbulb` | Mandelbulb Fractal | Fractals | Field | Spherical-coordinate raymarched Mandelbulb DE | Mean Iterations |
+
+---
+
+## 14. Three-Body Problem (`three_body`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (three mass-scaled bodies and fading orbit trails)
+
+### Governing Equations
+
+```text
+Softened 3-body gravitational acceleration:
+  r_i'' = G * sum_{j != i} m_j (r_j - r_i) / (|r_j - r_i|^2 + eps^2)^(3/2)
+
+Total mechanical energy:
+  E = sum_i 0.5 * m_i * |v_i|^2
+      - sum_{i < j} G * m_i * m_j / sqrt(|r_j - r_i|^2 + eps^2)
+```
+
+### Numerical Method
+
+- **Integrator**: Symplectic Euler (kick then drift) with 8 substeps per frame and step size `h = min(dt * time_scale * 1.5 / 8, 0.005)`; state positions and velocities are tracked in `f64`.
+- **Trails**: Per-body history capped at `trail_length` points (`20..1200`).
+- **Stability & accuracy**: Softening `eps` regularizes close encounters; the substep cap `h <= 0.005` keeps the figure-eight choreography stable at default `dt`. The `Energy` metric reports `E / |E_0|` normalized to the reset baseline.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | figure_eight, lagrange, chaotic, hierarchical, burrau | figure_eight | — |
+| `g` | Gravity G | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `m1` | Mass 1 | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `m2` | Mass 2 | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `m3` | Mass 3 | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `softening` | Softening | 0.01..0.3 (step 0.01) | 0.05 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `trail_length` | Trail Length | 20..1200 (step 20) | 400 | steps |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `seed` or switching presets triggers `reset()`.
+
+### Presets
+
+- **Figure-Eight Choreography** (`figure_eight`): Chenciner–Montgomery equal-mass periodic choreography (`m = 1` each, exact initial positions and velocities).
+- **Lagrange Triangle** (`lagrange`): Three equal masses on a rotating equilateral triangle of radius `1.0`.
+- **Chaotic Scattering** (`chaotic`): Asymmetric initial positions and velocities producing close encounters and ejection.
+- **Hierarchical Binary** (`hierarchical`): Close equal-mass binary with a distant third body on a wider orbit.
+- **Pythagorean Problem** (`burrau`): Burrau's `3-4-5` masses at rest at `(1, 3)`, `(-2, -1)`, `(1, -1)` exhibiting chaotic close encounters and ejection.
+
+### Metrics
+
+- **Energy**: Normalized total energy `E / |E_0|` (primary metric).
+- **Steps**: Integration steps executed since reset.
+
+### Interaction Tips
+
+- **Left-click**: Adds a tangential velocity kick to body 1 proportional to the cursor offset from center.
+- **Mouse wheel**: Unused.
+
+### Suggested Experiments
+
+1. Load **Figure-Eight Choreography** and compare `Energy` stability at default `softening = 0.05` vs `softening = 0.01` and `0.3`: identify where softening distorts the periodic orbit.
+2. Run **Lagrange Triangle** and vary `m1`, `m2`, `m3` away from equal masses: watch the equilateral orbit destabilize into chaotic motion.
+3. Load **Pythagorean Problem** (`burrau`): track how the `3-4-5` masses approach, exchange momentum, and eject one body while `Energy` remains conserved.
+4. Use **Hierarchical Binary** and left-click to kick body 1: test how small perturbations destabilize the outer orbit or alter binary eccentricity.
+
+---
+
+## 15. FitzHugh–Nagumo Excitable Medium (`fitzhugh_nagumo`)
+
+- **Category**: Neuroscience
+- **Render mode**: Field (RGBA, fixed 96x96 toroidal grid; `fire` colormap)
+
+### Governing Equations
+
+```text
+Two-variable FitzHugh–Nagumo nerve model on a 2D periodic tissue:
+  dv/dt = v - v^3 / 3 - w + D * laplacian(v) + I + pulse(t)
+  dw/dt = epsilon * (v + beta - gamma * w)
+
+Discrete update (explicit Euler, 5-point periodic Laplacian):
+  v_next = clamp(v + h * dv, -3, 3)
+  w_next = clamp(w + h * dw, -2, 3)
+  h = min(dt * time_scale * 4.0, 0.4)
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `96 x 96` periodic cells (`N = 96`), updated in-place into double buffers `vn`, `wn`.
+- **Excitation**: `v` acts as membrane potential (excitable above `0`), `w` as slow recovery variable; `periodic` preset adds a sinusoidal forcing `pulse(t) = 0.25 sin(0.4 * steps)`.
+- **Stability & accuracy**: Explicit Euler with `h <= 0.4` and clamping to `[-3, 3]` / `[-2, 3]` keeps the excitable waves bounded; smaller `epsilon` widens action-potential duration and slows recovery.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | traveling_pulse, spiral_wave, periodic, quiescent, depressed | traveling_pulse | — |
+| `stimulus` | Stimulus Current I | 0.0..1.0 (step 0.02) | 0.3 | — |
+| `epsilon` | Recovery ε | 0.01..0.3 (step 0.01) | 0.08 | — |
+| `beta` | Threshold β | 0.0..1.5 (step 0.05) | 0.7 | — |
+| `gamma` | Recovery γ | 0.2..2.0 (step 0.05) | 0.8 | — |
+| `diffusion` | Diffusion D | 0.05..1.0 (step 0.05) | 0.3 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | v, w, both | v | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Traveling Action Potential** (`traveling_pulse`): Excited left edge (`v = 1.5` column `x = 0`, `v = 0.8` column `x = 1`) launching a planar wave across the tissue.
+- **Spiral Wave** (`spiral_wave`): Broken-wave initial condition along `x = N/2` (`v = 1.5` upper half, `-1.0` lower half, `w = 0.4`) curling into a rotating spiral.
+- **Periodic Oscillation** (`periodic`): Elevated `stimulus = 0.45`, noisy initial state, and sinusoidal pacing forcing.
+- **Quiescent** (`quiescent`): Resting tissue (`v = -1`, `w = 0`) below threshold.
+- **Depressed / Refractory** (`depressed`): Hyperpolarized `v = -1.2` with elevated recovery `w = 0.6`.
+
+### Metrics
+
+- **Excited Fraction**: Fraction of cells with `v > 0` (primary metric).
+- **Mean Recovery**: Spatial mean of recovery variable `w`.
+- **Steps**: Total Euler steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Excites a `4 x 4` cell patch to `v = 1.5`.
+- **Right-click / drag**: Sets a `4 x 4` patch to refractory `w = 1.5`.
+- **Mouse wheel**: Unused.
+- Switch `View Mode` between `v` (membrane), `w` (recovery), and `both` to inspect the refractory tail.
+
+### Suggested Experiments
+
+1. Load **Traveling Action Potential** and raise `diffusion` from `0.05` to `1.0`: observe how wavefront speed increases with `D`.
+2. Load **Spiral Wave** and change `epsilon` from `0.08` to `0.02`: watch the spiral period lengthen and the core meander.
+3. In **Traveling Action Potential**, right-drag a refractory band (`w = 1.5`) ahead of the wave: verify the wave blocks or bends around the refractory zone.
+4. Switch to **Depressed / Refractory** and left-click to fire a pulse: explain why the wave fails to propagate until `w` decays.
+
+---
+
+## 16. Mandelbulb Fractal (`mandelbulb`)
+
+- **Category**: Fractals
+- **Render mode**: Field (RGBA; distance-estimator raymarch output; `copper` colormap)
+
+### Governing Equations
+
+```text
+3D Mandelbulb iteration in spherical coordinates (r, theta, phi):
+  (x, y, z) -> r^p * (sin(p theta) cos(p phi), sin(p theta) sin(p phi), cos(p theta)) + c
+  p = power (default 8.0)
+
+Distance estimator:
+  DE = 0.5 * |z| * ln|z| / |dz|
+```
+
+### Numerical Method
+
+- **Rendering**: Sphere-traced 3D fractal with animated camera yaw (`yaw += dt * 60 * time_scale * 0.01 * rotation_speed`), configurable `iterations`, `zoom`, `light_angle`, and three view modes (`shaded`, `orbit`, `depth`).
+- **Stability & accuracy**: Higher `iterations` resolves finer surface detail at increased cost; lower `power` (e.g., `3.0`) rounds the bulb into smoother lobes, while larger `power` produces sharper ridges.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Preset | classic, power3, detail, zoom, satellite | classic | — |
+| `power` | Mandelbulb Power | 2.0..12.0 (step 0.1) | 8.0 | — |
+| `iterations` | Iterations | 3..14 (step 1) | 8 | iter |
+| `zoom` | Zoom | 0.5..4.0 (step 0.05) | 1.6 | x |
+| `rotation_speed` | Rotation Speed | 0.0..1.0 (step 0.02) | 0.15 | — |
+| `light_angle` | Light Angle | 0..360 (step 5) | 45 | ° |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | shaded, orbit, depth | shaded | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Classic Mandelbulb** (`classic`): `power = 8.0, iterations = 8, zoom = 1.6`.
+- **Cubic Bulb** (`power3`): `power = 3.0, iterations = 9, zoom = 1.8` for smoother bulbous lobes.
+- **High Detail** (`detail`): `power = 8.0, iterations = 12, zoom = 1.7`.
+- **Close-Up Zoom** (`zoom`): `power = 8.0, iterations = 10, zoom = 3.0`.
+- **Satellite Bulb** (`satellite`): `power = 9.0, iterations = 10, zoom = 2.2`.
+
+### Metrics
+
+- **Power**: Current Mandelbulb exponent `p`.
+- **Mean Iterations**: Mean iteration count per pixel (primary metric).
+- **Steps**: Animation steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Rotates the view (`yaw += (x / width - 0.5) * 0.2`).
+- **Mouse wheel**: Unused.
+- Switch `View Mode` between `shaded`, `orbit` (orbit-trap colouring), and `depth` (iteration depth).
+
+### Suggested Experiments
+
+1. Load **Classic Mandelbulb** (`p = 8`) and sweep `power` from `8.0` to `3.0` and `2.0`: observe how the fractal lobes transform and symmetries change.
+2. Compare **High Detail** (`iterations = 12`) vs `iterations = 3` at fixed `power = 8.0`: watch fine ridges appear as `Mean Iterations` rises.
+3. Rotate `light_angle` from `45°` to `180°` and compare shading shadows across the bulb surface.
+4. Switch `view_mode` between `shaded`, `orbit`, and `depth` on **Satellite Bulb**: explain what each visual encoding reveals about the underlying distance estimator.
+

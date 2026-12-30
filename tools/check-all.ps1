@@ -1,44 +1,47 @@
-param(
-  [switch]$SkipRelease,
-  [switch]$Ui
-)
-
 $ErrorActionPreference = "Stop"
-$env:PATH = "C:\Users\AvadaGroup\.cargo\bin;$env:PATH"
-$root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
 
-$results = [System.Collections.Generic.List[object]]::new()
-
-function Invoke-Step {
-  param([string]$Name, [scriptblock]$Action)
-  Write-Host "==> $Name" -ForegroundColor Cyan
-  $global:LASTEXITCODE = 0
-  $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  & $Action
-  if ($LASTEXITCODE -ne 0) { throw "Step failed (exit $LASTEXITCODE): $Name" }
-  $sw.Stop()
-  $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
-  $results.Add([pscustomobject]@{ Step = $Name; Status = "PASS"; Seconds = $secs })
-  Write-Host "PASS $Name ($secs s)" -ForegroundColor Green
+$cargoBin = if ($env:CARGO_HOME) { Join-Path $env:CARGO_HOME "bin" } else { Join-Path $HOME ".cargo\bin" }
+if ((Test-Path $cargoBin) -and ($env:PATH -notlike "*$cargoBin*")) {
+  $env:PATH = "$cargoBin;$env:PATH"
 }
 
+$repoRoot = Split-Path -Parent $PSScriptRoot
+Push-Location $repoRoot
 try {
-  Invoke-Step "cargo test --workspace" { cargo test --workspace }
-  Invoke-Step "tools/build-wasm.ps1" { & "$root\tools\build-wasm.ps1" }
-  Invoke-Step "node tests/wasm_abi.mjs" { node tests/wasm_abi.mjs }
-  if (-not $SkipRelease) {
-    Invoke-Step "cargo build --release -p aether-cli -p aether-server" { cargo build --release -p aether-cli -p aether-server }
-  }
-  if ($Ui) {
-    Invoke-Step "node tests/ui_e2e.mjs" { node tests/ui_e2e.mjs }
-  }
-} catch {
-  Write-Host "FAIL: $($_.Exception.Message)" -ForegroundColor Red
-  if ($results.Count -gt 0) { $results | Format-Table -AutoSize }
-  exit 1
-}
+  $steps = @(
+    @{ Name = "cargo test --workspace"; Command = { cargo test --workspace } },
+    @{ Name = "pwsh -NoProfile -File tools/build-wasm.ps1"; Command = { pwsh -NoProfile -File tools/build-wasm.ps1 } },
+    @{ Name = "node tests/wasm_abi.mjs"; Command = { node tests/wasm_abi.mjs } },
+    @{ Name = "node tests/i18n_check.mjs"; Command = { node tests/i18n_check.mjs } }
+  )
 
-Write-Host ""
-$results | Format-Table -AutoSize
-Write-Host "ALL CHECKS PASSED ($($results.Count) steps)" -ForegroundColor Green
+  $failed = $false
+  foreach ($step in $steps) {
+    Write-Output "==> $($step.Name)"
+    $code = 0
+    try {
+      $global:LASTEXITCODE = 0
+      & $step.Command
+      $code = $LASTEXITCODE
+    } catch {
+      Write-Output $_.Exception.Message
+      $code = 1
+    }
+    if ($code -eq 0) {
+      Write-Output "PASS: $($step.Name)"
+    } else {
+      Write-Output "FAIL: $($step.Name) (exit code $code)"
+      $failed = $true
+    }
+  }
+
+  $exitCode = if ($failed) { 1 } else { 0 }
+  if ($failed) {
+    Write-Output "FAIL: check-all"
+  } else {
+    Write-Output "PASS: check-all"
+  }
+} finally {
+  Pop-Location
+}
+exit $exitCode

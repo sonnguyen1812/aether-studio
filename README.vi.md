@@ -142,7 +142,7 @@ Mô phỏng trường (`render_field`) ghi pixel RGBA vào `AetherEngine::pixel_
 ## Giao diện studio tiếng Việt
 
 - **Ngôn ngữ mặc định là tiếng Việt (`vi`)**, với bố cục ba cột: cột trái chọn lĩnh vực và tìm kiếm mô phỏng, khung giữa là canvas cùng phương trình chủ đạo và dải chỉ số trực tiếp, cột phải là cấu hình mẫu, tham số, bảng màu, đo lường, sổ thí nghiệm, mô tả và bảng giải thích.
-- **Chuyển đổi VI/EN**: nút `#lang-toggle-btn` ở thanh trên cùng hiển thị mã ngôn ngữ đích (`EN` khi đang ở tiếng Việt, `VI` khi đang ở tiếng Anh). Lựa chọn lưu vào `localStorage` khóa `aether-lang`; tham số URL `?lang=vi` hoặc `?lang=en` được ưu tiên hơn giá trị đã lưu. Thuộc tính `document.documentElement.lang` luôn được cập nhật theo ngôn ngữ đang dùng.
+- **Chuyển đổi VI/EN**: nút `#lang-toggle-btn` ở thanh trên cùng hiển thị mã ngôn ngữ đích (`EN` khi đang ở tiếng Việt, `VI` khi đang ở tiếng Anh); phím tắt `L` cũng đổi ngôn ngữ. Lựa chọn lưu vào `localStorage` khóa `aether-lang`; tham số URL `?lang=vi` hoặc `?lang=en` được ưu tiên hơn giá trị đã lưu. Thuộc tính `document.documentElement.lang` luôn được cập nhật theo ngôn ngữ đang dùng.
 - **Panel "Hiện tượng & Giải thích"** (`#explanation-panel`, `#sim-explanation`) nằm ở cột phải: giải thích cơ chế vật lý của hiện tượng đang quan sát và gợi ý thao tác cho từng mô phỏng, cập nhật khi đổi mô phỏng hoặc đổi ngôn ngữ, tách đoạn theo `\n\n` và dùng `aria-live="polite"`.
 - **Dữ liệu dịch**: `web/i18n.js` gom `SIM_TRANSLATIONS` từ `web/i18n_sims_1.js` … `i18n_sims_6.js` và mục `SLIME_MOLD_I18N` nội tuyến; mỗi mục gồm `name_vi`, `category_vi`, `desc_vi`, `explain_vi`, `explain_en`, `controls_vi`, `options_vi`, `presets_vi`. Chuỗi giao diện nằm trong `web/i18n_ui.js` (`UI_STRINGS` cho `vi` và `en`, gồm `shortcuts` và `metrics`).
 - **Khám phá & sắp xếp**: ô tìm kiếm (hỗ trợ cả tên tiếng Việt và tiếng Anh, phím `/`), gắn sao yêu thích, nhóm Gần đây, và danh sách theo từng lĩnh vực.
@@ -301,13 +301,24 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 
 ## Tài liệu
 
-- [docs/huong-dan-vi.md](docs/huong-dan-vi.md) — hướng dẫn sử dụng studio, đổi ngôn ngữ VI/EN, phím tắt và chơi mô phỏng nấm nhầy.
+### Tài liệu tiếng Việt
+- [docs/huong-dan-vi.md](docs/huong-dan-vi.md) — hướng dẫn sử dụng studio, đổi ngôn ngữ VI/EN (nút thanh trên cùng hoặc phím tắt `L`), phím tắt và chơi mô phỏng nấm nhầy.
 - [docs/slime-mold-vi.md](docs/slime-mold-vi.md) — cơ sở sinh học, ba mô hình toán học (Jones 2010, Tero–Nakagaki, shuttle streaming), bảng tham số, chỉ số và tài liệu tham khảo.
 - [docs/slime-mold-lab-vi.md](docs/slime-mold-lab-vi.md) — 5 bài thực hành trên giao diện Aether kèm giả thuyết, bảng dữ liệu và câu hỏi thảo luận.
+- [docs/slime-mold-faq-vi.md](docs/slime-mold-faq-vi.md) — câu hỏi thường gặp về mô phỏng nấm nhầy (tiếng Việt).
 - [docs/slime-mold-math-notes.md](docs/slime-mold-math-notes.md) — ghi chú toán học chi tiết về các mô hình nấm nhầy (Wave 21/22).
 - [docs/experiments-vi.md](docs/experiments-vi.md) — thí nghiệm dẫn dắt và thử thách bằng tiếng Việt (Wave 21/22).
+- [docs/i18n-vi.md](docs/i18n-vi.md) — hệ thống đa ngôn ngữ VI/EN và phím tắt `L` đổi ngôn ngữ.
+
+### Tài liệu kỹ thuật & tiếng Anh
+- [docs/architecture.md](docs/architecture.md) (cập nhật Wave 21/22) — trait `Simulation`, chế độ kết xuất, WASM ABI.
+- [docs/cli.md](docs/cli.md) — tham chiếu các lệnh của `aether-cli`.
+- [docs/wasm-abi.md](docs/wasm-abi.md) — đặc tả C ABI của `crates/aether-wasm`.
+- [docs/testing.md](docs/testing.md) — kiểm thử Rust, WASM ABI, i18n và giao diện trình duyệt.
+- [docs/visual-design.md](docs/visual-design.md) — hệ thống thị giác, token, typography, accessibility.
+- [docs/slime-mold-faq.md](docs/slime-mold-faq.md) — câu hỏi thường gặp về mô phỏng nấm nhầy (tiếng Anh).
 - [docs/slime-mold.md](docs/slime-mold.md), [docs/localization.md](docs/localization.md) — bản tiếng Anh về mô hình nấm nhầy và hệ thống bản địa hóa.
-- [docs/architecture.md](docs/architecture.md) (cập nhật Wave 21/22), [docs/physics.md](docs/physics.md), [docs/user-guide.md](docs/user-guide.md), [docs/benchmarks.md](docs/benchmarks.md), [docs/performance.md](docs/performance.md), [docs/design.md](docs/design.md), [docs/experiments.md](docs/experiments.md), [docs/simulations.md](docs/simulations.md), [docs/simulations-extended.md](docs/simulations-extended.md) — tham chiếu kiến trúc, vật lý, giao diện, hiệu năng và từng mô phỏng.
+- [docs/physics.md](docs/physics.md), [docs/user-guide.md](docs/user-guide.md), [docs/benchmarks.md](docs/benchmarks.md), [docs/performance.md](docs/performance.md), [docs/design.md](docs/design.md), [docs/experiments.md](docs/experiments.md), [docs/simulations.md](docs/simulations.md), [docs/simulations-extended.md](docs/simulations-extended.md) — tham chiếu vật lý, giao diện, hiệu năng và từng mô phỏng.
 - [CHANGELOG.md](CHANGELOG.md) — lịch sử phiên bản và các giai đoạn phát triển.
 
 ## Phím tắt
@@ -326,5 +337,6 @@ Phím tắt bị bỏ qua khi đang gõ trong ô nhập liệu (`input`, `select
 | `[` / `]` | Chuyển sang cấu hình mẫu trước / sau |
 | `/` | Đưa con trỏ vào ô tìm kiếm mô phỏng |
 | `P` | Chuyển sang bảng màu trường tiếp theo |
+| `L` | Đổi ngôn ngữ giao diện VI / EN |
 | `?` | Mở / đóng hộp thoại Trợ giúp & Phím tắt |
 | `Esc` | Đóng hộp thoại trợ giúp |

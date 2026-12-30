@@ -1613,3 +1613,284 @@ Notes on current build status:
 - **Physics / Math**: Because each sweep performs `N3 = 1000` random-site Metropolis trials, trajectories depend on RNG seed and total sweep count rather than frame rate. At `T ≈ T_c`, critical slowing down increases autocorrelation times, so large fluctuations persist over many sweeps; below `T_c`, droplets smaller than the critical nucleation radius shrink due to interface tension.
 - **Follow-up Question**: In `ferromagnetic` at `T = 2.0`, why does a left-click `-1` droplet disappear while the same flip at `T = 4.51` can seed a growing domain?
 
+---
+
+## 59. Lotka–Volterra Predator–Prey (`lotka_volterra`)
+
+### Experiment 115: Closed Orbits and Conserved Quantity in Phase Space
+- **Simulation / Preset**: `lotka_volterra` — Classic Cycles (`classic`), Stable Equilibrium (`stable`)
+- **Parameters to Change**: `prey0` (Initial Prey), `pred0` (Initial Predators), `alpha`, `beta`, `gamma`, `delta`
+- **Procedure**:
+  1. Load `classic` (`alpha = 1.0, beta = 0.4, gamma = 0.5, delta = 0.2`, `prey0 = 10, pred0 = 5`) and observe the closed phase-space loop.
+  2. Switch to `stable` (`prey0 = 2.5, pred0 = 2.5`) and note that the marker stays fixed at the non-trivial equilibrium `(gamma/delta, alpha/beta)`.
+  3. Return to `classic`, vary `prey0` and `pred0` to trace nested closed loops, and check that orbits never cross.
+  4. Adjust `beta` or `gamma` slightly mid-run and observe the equilibrium shift.
+- **What to Measure / Observe**: `Prey`, `Predators`, loop shape in phase space, and orbit period.
+- **Physics / Math**: For `dx/dt = alpha x - beta x y` and `dy/dt = delta x y - gamma y`, the first integral `H(x, y) = delta x - gamma ln(x) + beta y - alpha ln(y)` is conserved in the positive quadrant, so every non-equilibrium orbit is a closed periodic cycle centered at `(gamma/delta, alpha/beta)`.
+- **Follow-up Question**: Why does changing only the initial condition preserve `H` while changing `beta` or `gamma` alters the orbit topology?
+
+### Experiment 116: Outbreak Boom–Bust Amplitude and Delayed Phase Lag
+- **Simulation / Preset**: `lotka_volterra` — Prey Outbreak (`outbreak`), Classic Cycles (`classic`)
+- **Parameters to Change**: `prey0`, `pred0`, `alpha`, `delta`
+- **Procedure**:
+  1. Load `outbreak` (high initial prey, low predators) and observe the rapid prey spike followed by a predator surge.
+  2. Record the peak `Prey` and peak `Predators` timing: verify predator peaks lag prey peaks by roughly a quarter cycle.
+  3. Lower `prey0` toward `stable` equilibrium and compare oscillation amplitude.
+  4. Increase `alpha` (prey growth) and `delta` (predator conversion) and check how peak populations shift.
+- **What to Measure / Observe**: `Prey`, `Predators`, peak-to-trough amplitude, and quarter-period phase lag.
+- **Physics / Math**: Predator growth `delta x y` integrates past prey abundance, so `y` peaks after `x` passes `gamma/delta`; subsequently over-predation drives prey down and predators starve. Larger `H` (farther from equilibrium) gives wider boom-bust swings and longer periods.
+- **Follow-up Question**: Does increasing `delta` increase or decrease the peak predator population at fixed initial conditions, and why?
+
+### Experiment 117: Harvesting and Pointer Perturbation of Population State
+- **Simulation / Preset**: `lotka_volterra` — Harvesting (`harvest`), Damped Spiral (`damped`)
+- **Parameters to Change**: `gamma` (Predator Death γ), `beta` (Predation β), left-click pointer
+- **Procedure**:
+  1. Load `harvest` and compare long-time population levels with `classic`.
+  2. Increase `gamma` (predator mortality) and observe the change in `Prey` and `Predators` trajectories.
+  3. Left-click at different points in the phase portrait to jump `(prey, pred)` to a new initial state and watch the new orbit.
+  4. Load `damped` and inspect how trajectories settle toward equilibrium.
+- **What to Measure / Observe**: `Prey`, `Predators`, shift of equilibrium and orbit amplitude, and post-click recovery path.
+- **Physics / Math**: Raising `gamma` moves the prey nullcline `x* = gamma/delta` rightward while leaving `y* = alpha/beta` unchanged; a pointer click relocates the system instantaneously to a new `(x, y)` point on the phase plane.
+- **Follow-up Question**: How does shifting `gamma` alter the equilibrium prey density `x*` without changing the equilibrium predator density `y*`?
+
+---
+
+## 60. Chua's Circuit (`chua_circuit`)
+
+### Experiment 118: Double-Scroll Switching and Piecewise-Linear Diode Regions
+- **Simulation / Preset**: `chua_circuit` — Double Scroll (`double_scroll`)
+- **Parameters to Change**: `alpha` (Alpha), `beta` (Beta), `m0` (Slope m0), `m1` (Slope m1), `trail_length`
+- **Procedure**:
+  1. Load `double_scroll` (`alpha = 15.6, beta = 28.0, m0 = -1.143, m1 = -0.714`) and let the 3D trail fill.
+  2. Observe the trajectory orbiting one scroll around `x < 0`, then switching across `|x| < 1` to the opposite scroll.
+  3. Vary `m0` and `m1` slightly to see how the negative-resistance breakpoints `|x| = 1` shape the scroll width.
+  4. Increase `trail_length` from `800` to `2000` to resolve the layered scroll sheets.
+- **What to Measure / Observe**: `x`, `y`, `z`, dwell time per scroll, and whether the attractor forms two symmetric spirals.
+- **Physics / Math**: The Chua diode `f(x) = m1 x + 0.5 (m0 - m1)(|x + 1| - |x - 1|)` is piecewise linear with negative outer slope `m0` and inner slope `m1`. In the outer regions `|x| > 1` each scroll is locally unstable and orbits expand until switching through the central `|x| <= 1` region, creating the double-scroll attractor.
+- **Follow-up Question**: Why does the trajectory never leave the bounded double-scroll region even though `div F > 0` near the unstable origin?
+
+### Experiment 119: Route to Periodic Orbit vs Chaos Under Parameter Sweeps
+- **Simulation / Preset**: `chua_circuit` — Periodic Orbit (`periodic`), Double Scroll (`double_scroll`), Single Scroll (`single_scroll`)
+- **Parameters to Change**: `alpha`, `beta`, `time_scale`, left-click pointer
+- **Procedure**:
+  1. Load `periodic` and observe the closed periodic loop in 3D.
+  2. Left-click (`x += 0.2, z += 0.2`) to perturb the orbit and observe whether it returns to the limit cycle or transitions to chaos.
+  3. Sweep `alpha` from `5` to `20` and `beta` from `10` to `40`, watching the transition between periodic, single-scroll, and double-scroll regimes.
+  4. Compare `funnel` and `chaos_2` presets for alternative attractor geometries.
+- **What to Measure / Observe**: `x`, `y`, `z`, orbit closure vs aperiodic wandering, and sensitivity to initial perturbations.
+- **Physics / Math**: As `alpha` and `beta` vary, the Chua circuit undergoes period-doubling and crisis bifurcations between stable limit cycles and chaotic attractors; chaotic regimes exhibit positive largest Lyapunov exponent and sensitive dependence on initial state.
+- **Follow-up Question**: How does a small pointer perturbation distinguish a stable periodic orbit from a chaotic attractor?
+
+### Experiment 120: Fast Dynamics and Integration Resolution Across Breakpoints
+- **Simulation / Preset**: `chua_circuit` — Double Scroll (`double_scroll`), Alternate Chaos (`chaos_2`)
+- **Parameters to Change**: `time_scale`, `alpha`, `beta`, `trail_length`
+- **Procedure**:
+  1. Run `double_scroll` at `time_scale = 1.0` and record `(x, y, z)` trajectories over several hundred `Steps`.
+  2. Raise `time_scale` to `3.0` and `alpha` to `20.0`: observe whether the fast transitions across `|x| = 1` remain smooth.
+  3. Compare `Steps` and qualitative scroll shape at low vs high `time_scale`.
+  4. Switch to `chaos_2` and track whether the attractor remains bounded under the same settings.
+- **What to Measure / Observe**: `x`, `y`, `z`, `Steps`, and smoothness/boundedness of the projected trail.
+- **Physics / Math**: The implementation takes 12 RK4 substeps per frame with `h = min(dt * time_scale * 3 / 12, 0.01)`. Because `f(x)` is non-smooth at `x = ±1`, small `h` is essential to avoid artificial energy/amplitude drift at high `alpha`.
+- **Follow-up Question**: Why does `alpha` (controlling the fastest `x` rate) set the numerical step-size requirement more strongly than `beta`?
+
+---
+
+## 61. Coupled Pendulum Chain (`coupled_pendulums`)
+
+### Experiment 121: Normal Modes and Dispersion Relation
+- **Simulation / Preset**: `coupled_pendulums` — Fundamental Mode (`fundamental`), Second Mode (`second`)
+- **Parameters to Change**: `count` (Pendulum Count), `coupling` (Coupling κ), `gravity` (Gravity), `amplitude`
+- **Procedure**:
+  1. Load `fundamental` (`count = 24, coupling = 0.2, gravity = 9.81`) and observe all pendulums swinging in phase with no internal nodes.
+  2. Switch to `second` and observe the single central node and opposite-phase halves; compare oscillation frequency with `fundamental`.
+  3. Vary `coupling` from `0.0` to `1.0` and track how the second-mode frequency rises relative to the fundamental.
+  4. Change `gravity` and confirm the overall frequency scaling.
+- **What to Measure / Observe**: `Total Energy`, `Max Angle`, oscillation period, and node location along the chain.
+- **Physics / Math**: In the small-angle limit, linear normal modes satisfy `theta_i(t) ~ sin(k pi i / (N - 1))` with dispersion `omega_k^2 = g/L + 4 kappa sin^2(k pi / (2(N - 1)))`. At `kappa = 0` all modes degenerate to the single-pendulum frequency `sqrt(g/L)`; increasing `kappa` separates the branches.
+- **Follow-up Question**: At fixed `coupling = 0.2`, how close is the second-mode frequency to `2` times the fundamental frequency, and why?
+
+### Experiment 122: Beating Energy Transfer Between Two Halves
+- **Simulation / Preset**: `coupled_pendulums` — Energy Beat (`beat`)
+- **Parameters to Change**: `coupling` (Coupling κ), `count`, `amplitude`, `damping`
+- **Procedure**:
+  1. Load `beat` (left half displaced by `amplitude`, right half at rest).
+  2. Watch energy slosh from the left half to the right half and back: a classic two-mode beat.
+  3. Raise `coupling` from `0.05` to `0.5` and measure how the beat period shortens.
+  4. Change `count` to `12` vs `48` and compare how sharply the wave packet separates the two halves.
+- **What to Measure / Observe**: `Total Energy`, `Max Angle`, beat period, and spatial envelope of the energy distribution.
+- **Physics / Math**: Displacing one half of the chain excites a superposition of the fundamental and higher odd modes whose frequency difference `Delta omega` drives beating at `T_beat = 2 pi / Delta omega`. Increasing `kappa` widens `Delta omega` and accelerates energy transfer.
+- **Follow-up Question**: How does the beat period scale with `coupling`, and does changing `gravity` alone alter the beat period?
+
+### Experiment 123: Dispersive Wavepackets, Damping, and Pointer Impulse
+- **Simulation / Preset**: `coupled_pendulums` — Localized Wavepacket (`localized`), Random Phases (`random`)
+- **Parameters to Change**: `damping`, `coupling`, `time_scale`, pointer left-click
+- **Procedure**:
+  1. Load `localized` (Gaussian packet near `i = n/4`) with `damping = 0.0` and observe the packet spreading and reflecting at the chain ends.
+  2. Check `Total Energy` over time: with `damping = 0.0` symplectic Euler should keep energy bounded.
+  3. Raise `damping` from `0.0` to `0.3` and watch `Total Energy` decay and `Max Angle` collapse.
+  4. Left-click any pendulum (`omega[i] += 2.0`) to inject a localized angular-velocity kick and watch a new wave split left and right.
+- **What to Measure / Observe**: `Total Energy`, `Max Angle`, wavepacket spread and speed, and decay rate vs `damping`.
+- **Physics / Math**: With nonlinear coupling `kappa (theta_{i-1} - 2 theta_i + theta_{i+1})` and `-(g/L) sin(theta_i)`, a localized packet decomposes into dispersive lattice waves with group velocity proportional to `sqrt(kappa)`. Damping subtracts `-gamma omega_i`, decaying energy exponentially, while a pointer click injects kinetic energy at a single site.
+- **Follow-up Question**: How does doubling `coupling` change wavepacket propagation speed, and why does a localized kick split into two counter-propagating pulses?
+
+---
+
+## 62. Izhikevich Spiking Network (`izhikevich_network`)
+
+### Experiment 124: Coupling Threshold for Synchronized Bursting
+- **Simulation / Preset**: `izhikevich_network` — Tonic Spiking (`tonic_spiking`), Synchronized Burst (`synchronized_burst`), Asynchronous (`asynchronous`)
+- **Parameters to Change**: `coupling` (Synaptic Coupling), `input_current` (Input Current), `excitatory_ratio`
+- **Procedure**:
+  1. Load `tonic_spiking` (`coupling = 0.5, input_current = 5.0`) and observe dispersed firing flashes across the 10×10 neuron grid.
+  2. Raise `coupling` through `0.5`, `1.0`, and `2.0`: watch whether firing locks into population-wide bursts.
+  3. Switch to `synchronized_burst` and lower `coupling` to `0.0`: verify that neurons fire independently once synaptic feedback is removed.
+  4. Lower `excitatory_ratio` toward `0.5` and observe how stronger inhibition suppresses runaway synchronization.
+- **What to Measure / Observe**: `Firing Rate` (primary metric), `Sync Index`, `Mean Voltage`, and spatial coherence of flashes across the grid.
+- **Physics / Math**: When neuron `i` reaches `30 mV`, it resets `v <- c`, updates `u <- u + d`, and adds `±2 * coupling` to every other neuron's voltage (`+` for excitatory, `-` for inhibitory). High coupling creates positive feedback that recruits the population on a fast timescale, raising `Sync Index`; inhibition (`excitatory_ratio < 1`) counteracts excitation.
+- **Follow-up Question**: Why does lowering `excitatory_ratio` from `0.8` to `0.5` dampen synchronous bursts even at high `coupling`?
+
+### Experiment 125: Drive, Noise, and Desynchronization
+- **Simulation / Preset**: `izhikevich_network` — Asynchronous (`asynchronous`), Synchronized Burst (`synchronized_burst`)
+- **Parameters to Change**: `noise` (Noise), `input_current` (Input Current), `coupling`
+- **Procedure**:
+  1. Load `asynchronous` and record `Firing Rate`, `Sync Index`, and `Mean Voltage`.
+  2. Raise `input_current` from `0.0` to `15.0`: observe the increase in average `Firing Rate` and `Mean Voltage`.
+  3. Load `synchronized_burst` and increase `noise` from `1.0` to `5.0`: watch how noise spreads spike timing and lowers `Sync Index`.
+  4. Compare `noise = 0.0` vs `noise = 5.0` at fixed `input_current` and `coupling`.
+- **What to Measure / Observe**: `Firing Rate`, `Sync Index`, `Mean Voltage`, and regularity of flash patterns.
+- **Physics / Math**: Each step adds uniform noise `noise_i in [-noise, +noise]` to `input_current`. Below the spiking threshold, tonic firing requires sufficient DC drive to push `0.04 v^2 + 5 v + 140 - u + I > 0`; strong independent noise jitters spike timing across neurons, decorrelating population activity.
+- **Follow-up Question**: At `coupling = 1.5`, what noise level is needed to reduce `Sync Index` by half?
+
+### Experiment 126: Cell Heterogeneity, Preset Regimes, and Single-Neuron Perturbation
+- **Simulation / Preset**: `izhikevich_network` — Chattering (`chattering`), Fast Spiking (`fast_spiking`), Tonic Spiking (`tonic_spiking`)
+- **Parameters to Change**: `excitatory_ratio`, `input_current`, `coupling`, `seed`, pointer left-click
+- **Procedure**:
+  1. Cycle through `tonic_spiking`, `chattering`, and `fast_spiking` presets and compare `Firing Rate` and `Mean Voltage`.
+  2. Change `seed` to see how random assignment of excitatory (`a = 0.02, b = 0.2`) and inhibitory (`a = 0.02 + 0.08 r, b = 0.25 - 0.05 r`) parameters affects network rhythm.
+  3. Left-click a single neuron on the grid (`v[i] = 30.0`) and observe the ripple effect on neighboring flashes.
+  4. Repeat the click at `coupling = 0.0` vs `coupling = 2.0` to isolate synaptic recruitment.
+- **What to Measure / Observe**: `Firing Rate`, `Sync Index`, `Mean Voltage`, and spatial spread of a single evoked spike.
+- **Physics / Math**: In the Izhikevich model, recovery parameters `(a, b, c, d)` determine intrinsic excitability: excitatory cells use regular-spiking values, while inhibitory cells use faster recovery (`a` up to `0.10`, smaller `d = 2.0`) to provide rapid negative feedback. A single forced spike `v = 30 mV` adds `2 * coupling` to all other neurons, triggering a cascade when coupling exceeds threshold.
+- **Follow-up Question**: Why does an inhibitory neuron's spike lower `v` of excitatory neighbors, and how does the excitatory/inhibitory balance stabilize network firing rate?
+
+---
+
+## 63. Three-Body Problem (`three_body`)
+
+### Experiment 127: Figure-Eight Choreography Stability Under Softening and Perturbation
+- **Simulation / Preset**: `three_body` — Figure-Eight Choreography (`figure_eight`)
+- **Parameters to Change**: `softening` (Softening), `g` (Gravity G), `time_scale`, `trail_length`
+- **Procedure**:
+  1. Load `figure_eight` (`m1 = m2 = m3 = 1.0`, `g = 1.0`, `softening = 0.05`) and observe all three bodies trace the closed Chenciner–Montgomery figure-eight.
+  2. Record `Energy` over several orbital periods at `trail_length = 600`.
+  3. Reset and lower `softening` to `0.01`, then raise it to `0.3`: note how softening alters the effective potential and closes or opens the choreography.
+  4. Vary `g` slightly (e.g., `0.9` and `1.1`) to see how changing gravitational strength breaks the finely tuned periodicity.
+- **What to Measure / Observe**: `Energy` (`E / |E_0|`), closure of the figure-eight trails, and `Steps`.
+- **Physics / Math**: The figure-eight solution is a special zero-angular-momentum periodic orbit of the equal-mass 3-body problem. Even small changes to `G`, `softening ε`, or numerical drift shift the orbit off the periodic manifold; because the choreography is unstable to perturbations, nearby trajectories diverge exponentially on a Lyapunov timescale.
+- **Follow-up Question**: Does lowering `softening` improve or worsen `Energy` conservation near close passes, and why does `softening` change the qualitative orbit even when `Energy` stays bounded?
+
+### Experiment 128: Lagrange Triangle Destabilization via Unequal Masses
+- **Simulation / Preset**: `three_body` — Lagrange Triangle (`lagrange`), Chaotic Scattering (`chaotic`)
+- **Parameters to Change**: `m1`, `m2`, `m3` (Mass 1–3), `g`
+- **Procedure**:
+  1. Load `lagrange` (`m1 = m2 = m3 = 1.0`) and confirm the three bodies rotate rigidly as an equilateral triangle.
+  2. Raise `m1` to `2.0` and lower `m2` to `0.5`: watch the triangle distort as the initial velocities are no longer matched to the new center of mass.
+  3. Try `m1 = 4.0, m2 = 0.2, m3 = 0.2` and observe ejection or tight binary formation.
+  4. Switch to `chaotic` and compare the irregular close-encounter trails.
+- **What to Measure / Observe**: `Energy`, symmetry of trails, and whether one body escapes while the remaining pair binds.
+- **Physics / Math**: The equilateral Lagrange solution exists for arbitrary masses when the angular velocity `omega = sqrt(G (m1 + m2 + m3) / r^3)` is tuned to the total mass and center of mass. Changing individual masses while keeping the preset's initial velocities injects momentum and breaks the equilibrium, driving chaotic scattering and energy exchange through close encounters.
+- **Follow-up Question**: Why can the total momentum be non-zero or zero while individual masses change the stability of the equilateral orbit?
+
+### Experiment 129: Burrau's Pythagorean Problem and Binary–Ejection Energy Exchange
+- **Simulation / Preset**: `three_body` — Pythagorean Problem (`burrau`), Hierarchical Binary (`hierarchical`)
+- **Parameters to Change**: `g`, `softening`, pointer left-click, `time_scale`
+- **Procedure**:
+  1. Load `burrau` (`m1 = 3, m2 = 4, m3 = 5` at rest at `(1, 3)`, `(-2, -1)`, `(1, -1)`).
+  2. Watch the three bodies fall together, execute a complex sequence of close encounters, and eject the lightest mass while the other two form a binary.
+  3. Check `Energy` before and after ejection to verify conservation.
+  4. Load `hierarchical` and left-click to kick body 1: observe whether the outer orbit becomes bound or escapes.
+- **What to Measure / Observe**: `Energy`, number of close encounters before ejection, and which body escapes.
+- **Physics / Math**: Starting from rest, potential energy converts into kinetic energy during collapse. Three-body encounters violate pairwise symmetry and transfer orbital energy so that one body carries positive energy (escape) while the remaining binary has negative binding energy, conserving total `E`. In the `hierarchical` preset, the wide third body's orbit is weakly bound and sensitive to small velocity kicks.
+- **Follow-up Question**: How does increasing `softening` alter the number of close encounters and the escape velocity of the ejected body in `burrau`?
+
+---
+
+## 64. FitzHugh–Nagumo Excitable Medium (`fitzhugh_nagumo`)
+
+### Experiment 130: Action-Potential Propagation Speed vs Diffusion and Recovery
+- **Simulation / Preset**: `fitzhugh_nagumo` — Traveling Action Potential (`traveling_pulse`)
+- **Parameters to Change**: `diffusion` (Diffusion D), `epsilon` (Recovery ε), `beta` (Threshold β), `gamma` (Recovery γ)
+- **Procedure**:
+  1. Load `traveling_pulse` (`D = 0.3, ε = 0.08, β = 0.7, γ = 0.8`) and observe the planar wave propagating from `x = 0` across the periodic tissue.
+  2. Measure wave speed across the grid as `diffusion` is varied from `0.05` to `1.0`.
+  3. Set `diffusion = 0.3` and vary `epsilon` between `0.02` and `0.2`: observe wave duration and refractory tail width.
+  4. Switch `view_mode` to `w` and `both` to inspect the recovery variable trailing behind the front.
+- **What to Measure / Observe**: `Excited Fraction` (primary metric), `Mean Recovery`, and time for the wavefront to traverse the `96 x 96` grid.
+- **Physics / Math**: The FitzHugh–Nagumo equation `∂v/∂t = v - v³/3 - w + D∇²v + I` and `∂w/∂t = ε(v + β - γw)` is a simplified excitable membrane model. Wave speed scales as `c ~ sqrt(D)` in the sharp-front limit, while `ε` sets the separation between fast excitation (`v`) and slow recovery (`w`), determining action-potential duration and refractory period.
+- **Follow-up Question**: How does doubling `diffusion` affect travel time across the periodic grid, and how does `epsilon` control the maximum sustainable pacing frequency?
+
+### Experiment 131: Spiral Wave Rotation and Broken-Wave Reentry
+- **Simulation / Preset**: `fitzhugh_nagumo` — Spiral Wave (`spiral_wave`)
+- **Parameters to Change**: `epsilon`, `diffusion`, `stimulus`, `time_scale`, `view_mode`
+- **Procedure**:
+  1. Load `spiral_wave` (`v = 1.5` upper half, `-1.0` lower half along `x = N/2`, `w = 0.4`) and watch the broken wavefront curl into a rotating spiral.
+  2. Lower `epsilon` from `0.08` to `0.02`: observe longer wavelength, slower rotation, and possible spiral core meander.
+  3. Raise `diffusion` from `0.3` to `1.0` and note the spiral pitch and rotation period.
+  4. Switch `view_mode` to `both` and watch the spiral arm and refractory wake chase each other around the core.
+- **What to Measure / Observe**: `Excited Fraction`, `Mean Recovery`, spiral tip trajectory, and rotation period.
+- **Physics / Math**: A spiral wave is a self-sustained reentrant excitation around a phase singularity where the wavefront meets its own refractory tail. Near the core, curvature reduces propagation speed; `epsilon` and `D` set the dispersion relation and core radius, making spiral waves the 2D mechanism behind cardiac arrhythmias (tachycardia/fibrillation).
+- **Follow-up Question**: Why can a spiral wave persist indefinitely on a periodic grid without external stimulation, whereas a planar wave eventually homogenizes the tissue?
+
+### Experiment 132: Refractory Block, Pacing, and Pointer Perturbation
+- **Simulation / Preset**: `fitzhugh_nagumo` — Quiescent (`quiescent`), Depressed / Refractory (`depressed`), Periodic Oscillation (`periodic`)
+- **Parameters to Change**: `stimulus` (Stimulus Current I), `epsilon`, `beta`, pointer left/right-click
+- **Procedure**:
+  1. Load `quiescent` and left-click a `4 x 4` patch (`v = 1.5`): watch a circular wave expand until it wraps around the periodic boundary.
+  2. While the wave is passing, right-click ahead of it (`w = 1.5`): verify the refractory patch blocks or bends the wavefront.
+  3. Load `depressed` and try left-clicking several sites: observe whether the hyperpolarized tissue can support a traveling wave.
+  4. Load `periodic` (`stimulus = 0.45`, sinusoidal pacing) and vary `beta` and `gamma` to see whether the tissue enters sustained periodic firing or settles to rest.
+- **What to Measure / Observe**: `Excited Fraction`, `Mean Recovery`, and propagation vs annihilation of locally excited patches.
+- **Physics / Math**: Excitation requires crossing the cubic nullcline threshold `v - v³/3 - w + I > 0`. Elevated recovery `w` raises the threshold (refractoriness); strong stimulus or pacing lowers the barrier and can maintain periodic oscillation, while refractory or depressed tissue absorbs perturbations.
+- **Follow-up Question**: Why does a second stimulus applied too soon after a first wave fail to propagate even if it locally excites `v`, and how does `epsilon` set the minimum recovery time?
+
+---
+
+## 65. Mandelbulb Fractal (`mandelbulb`)
+
+### Experiment 133: Power Exponent and 3D Lobe Morphology
+- **Simulation / Preset**: `mandelbulb` — Classic Mandelbulb (`classic`), Cubic Bulb (`power3`)
+- **Parameters to Change**: `power` (Mandelbulb Power), `iterations` (Iterations), `zoom`
+- **Procedure**:
+  1. Load `classic` (`power = 8.0, iterations = 8, zoom = 1.6`) and observe the symmetric bulbous 3D fractal.
+  2. Lower `power` through `6.0`, `4.0`, to `3.0`: watch the fine fractal ridges merge into smoother rounded lobes.
+  3. Raise `power` through `9.0` to `12.0`: observe sharpening ridges and higher detail.
+  4. Compare `Mean Iterations` across powers at fixed `iterations = 8`.
+- **What to Measure / Observe**: `Power`, `Mean Iterations`, and changes in surface symmetry and lobe structure.
+- **Physics / Math**: The Mandelbulb iterates `z -> z^p + c` in spherical coordinates `(r, θ, φ) -> (r^p, pθ, pφ)`. Changing `p` alters both the folding angle `pθ` and radial growth rate, changing the number of rotational symmetries and the distance estimator `DE = ½ |z| ln|z| / |dz|`.
+- **Follow-up Question**: Why does `p = 8` yield strong 8-fold symmetries while `p = 3` produces a more compact, rounded bulb?
+
+### Experiment 134: Iteration Depth, Zoom, and Distance-Estimator Detail
+- **Simulation / Preset**: `mandelbulb` — High Detail (`detail`), Close-Up Zoom (`zoom`)
+- **Parameters to Change**: `iterations` (Iterations), `zoom`, `rotation_speed`, `time_scale`
+- **Procedure**:
+  1. Load `detail` (`power = 8.0, iterations = 12, zoom = 1.7`) and compare against `iterations = 3` and `iterations = 6`.
+  2. Switch to `zoom` (`zoom = 3.0, iterations = 10`) and inspect fine surface features.
+  3. Adjust `rotation_speed` from `0.0` to `1.0` and `time_scale` to `3.0` to spin the view smoothly; drag with left-click to rotate yaw manually.
+  4. Track `Mean Iterations` as `iterations` and `zoom` change.
+- **What to Measure / Observe**: `Mean Iterations` (primary metric), `Steps`, and visual sharpness of ridges and self-similar detail.
+- **Physics / Math**: Sphere tracing advances rays by the distance estimator derived from `|dz|` (the derivative of the iteration). Too few `iterations` truncates escape-time estimates, producing false surfaces or blobby artifacts; higher `iterations` and `zoom` resolve finer recursive structure at greater computational cost.
+- **Follow-up Question**: Why does raising `iterations` change the visible shape even though the mathematical Mandelbulb is fixed?
+
+### Experiment 135: View Modes, Lighting Angle, and Orbit-Trap Coloring
+- **Simulation / Preset**: `mandelbulb` — Satellite Bulb (`satellite`), Classic Mandelbulb (`classic`)
+- **Parameters to Change**: `view_mode` (shaded, orbit, depth), `light_angle` (Light Angle), `power`, `seed`
+- **Procedure**:
+  1. Load `satellite` (`power = 9.0, iterations = 10, zoom = 2.2`) in `shaded` view and vary `light_angle` from `0°` to `360°`: observe shadows and highlights shifting across the surface.
+  2. Switch `view_mode` to `orbit` (orbit-trap colouring) and `depth` (iteration depth) to compare what each view exposes.
+  3. Compare `classic` vs `satellite` in `depth` view: identify which regions require the most iterations to escape.
+  4. Adjust `power` and `zoom` in `orbit` view to see how trap colours shift with the iteration map.
+- **What to Measure / Observe**: `Power`, `Mean Iterations`, `Steps`, and visual contrast across `shaded`, `orbit`, and `depth` modes.
+- **Physics / Math**: The `shaded` mode combines the distance-estimator normal with directional lighting from `light_angle`; `orbit` colours pixels by the minimum distance to an orbit trap during iteration; `depth` maps iteration count directly to brightness. Together they expose geometry, internal dynamics, and escape-time complexity of the same 3D map.
+- **Follow-up Question**: Which view mode best distinguishes surface geometry from escape-time complexity, and why does `light_angle` have no effect on the `depth` view?
+
+

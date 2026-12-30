@@ -1,10 +1,10 @@
 # Aether User Guide
 
-Aether is a browser-based computational physics studio with 69 registered simulations. This guide covers the studio interface, language settings, keyboard shortcuts, canvas interaction, export and Lab Notebook tools, and a guide to the Physarum polycephalum slime mold simulation (`slime_mold`).
+Aether is a browser-based computational physics studio with 80 registered simulations across disciplines. This guide covers the studio interface, language settings, keyboard shortcuts, canvas interaction, export and Lab Notebook tools, server endpoints, and a guide to the Physarum polycephalum slime mold simulation (`slime_mold`).
 
 ## Interface layout
 
-- **Top bar**: Aether brand; simulation dropdown (`#sim-select`) with the active category label and a star button to favorite the current simulation; on narrow screens "Simulations" and "Controls" buttons toggle the left and right rails; FPS badge; credit monitor badge (`/credit.json`, refreshed every 15 s); language toggle button; theme toggle button (dark oxidized-copper / Archive Paper light, persisted in `localStorage` as `aether-theme`); and transport buttons: Step (`.`), Play/Pause (`Space`), Reset (`R`), Fullscreen (`F`).
+- **Top bar**: Aether brand; simulation dropdown (`#sim-select`) with the active category label and a star button to favorite the current simulation; on narrow screens "Simulations" and "Controls" buttons toggle the left and right rails; FPS badge; credit monitor badge (`/credit.json`, refreshed every 15 s); language toggle button (`L`); theme toggle button (dark oxidized-copper / Archive Paper light, persisted in `localStorage` as `aether-theme`); and transport buttons: Step (`.`), Play/Pause (`Space`), Reset (`R`), Fullscreen (`F`).
 - **Left rail**: search box (`/` focuses it; matches name, category, ID, and Vietnamese text), a "Favorites only" filter button, and the simulation list grouped into Recent (up to 6), Favorites (up to 64), and discipline/category groups. A footer lists the Space, R, `.` and F hints.
 - **Stage (center)**: the simulation canvas (`#sim-canvas`) with a loading overlay; beneath it a strip showing the governing equation and live metric pills.
 - **Right rail** (top to bottom):
@@ -12,13 +12,13 @@ Aether is a browser-based computational physics studio with 69 registered simula
   - **Parameters**: sliders, toggles, and dropdowns that update the simulation live.
   - **Palette**: field colormap selector with 12 choices (viridis, inferno, plasma, magma, turbo, coolwarm, ocean, fire, neon, copper, cyanotype, grayscale); `P` cycles them.
   - **Telemetry**: primary metric header with current value, a history plot of the last 90 samples, a "Copy metrics" CSV button, and the current metrics table.
-  - **Export**: Export PNG, Export CSV, Export/Import state JSON, Record, Copy URL, Randomize seed, Randomize params, Next preset.
-  - **Lab Notebook**: Save snapshot, Export/Import notebook, Clear, and the saved snapshot list.
-  - **Description** and **Phenomenon & Explanation** ("Hiện tượng & Giải thích"): per-simulation description and physics explanation.
+  - **Export**: Export PNG, Export CSV, Export State, Import State (JSON), Record, Copy URL, Randomize seed, Randomize params, Next preset.
+  - **Lab Notebook**: Save snapshot, Export Notebook, Import Notebook, Clear, and the saved snapshot list (each entry has Restore and Delete).
+  - **Description** and **Phenomenon & Explanation** ("Hiện tượng & Giải thích"): per-simulation description and physics explanation, split into paragraphs and updated when switching simulations or language.
 
 ## Language toggle (VI/EN)
 
-The interface defaults to Vietnamese (`vi`). The top bar button shows the target language (`EN` when in Vietnamese, `VI` when in English) and saves the choice in `localStorage` under `aether-lang`. On load, `?lang=en` or `?lang=vi` in the URL overrides the saved preference. The setting updates `<html lang>` and translates UI labels, simulation names, categories, descriptions, explanations, controls, options, presets, and metric names.
+The interface defaults to Vietnamese (`vi`). Toggle with the top bar button or the `L` shortcut; the button shows the target language (`EN` when in Vietnamese, `VI` when in English) and saves the choice in `localStorage` under `aether-lang`. On load, `?lang=en` or `?lang=vi` in the URL overrides the saved preference. The setting updates `<html lang>` and translates UI labels, simulation names, categories, descriptions, explanations, controls, options, presets, and metric names.
 
 ## Keyboard shortcuts
 
@@ -30,6 +30,7 @@ The interface defaults to Vietnamese (`vi`). The top bar button shows the target
 | `F` | Toggle fullscreen on the stage |
 | `T` | Toggle dark / paper theme |
 | `S` | Toggle favorite for the current simulation |
+| `L` | Toggle language (VI / EN) |
 | `1`–`9` | Select simulation by list index |
 | `[` / `]` | Previous / next preset |
 | `/` | Focus the simulation search box |
@@ -50,14 +51,21 @@ Pointer down, move, and up events, plus mouse wheel, are forwarded to the WASM e
 - **Export CSV**: downloads `aether-<sim>-telemetry.csv` with columns `timestamp_ms,iso_timestamp,<plotKey>` for the telemetry plot history (up to 90 points).
 - **Record**: samples every 200 ms into `aether-recording-<sim>-<timestamp>.csv` with columns `time_s,metric_key,value` (the plot series plus all current metrics); click again to stop and download.
 - **Copy metrics**: copies the current metrics table as `key,value` CSV rows to the clipboard.
-- **Export state**: downloads `aether-state-<sim>-<timestamp>.json` containing `{ sim, preset, colormap, seed, params, notebook }`.
-- **Import state**: restores a state JSON file, validates the simulation ID and options, clamps range parameters, and merges its notebook (up to 40 entries).
-- **Lab Notebook** (`localStorage` key `aether-notebook-v1`, max 40 entries): Save snapshot stores simulation, preset, colormap, params, current metrics, and the last 12 plot samples; Restore reapplies the snapshot and resets the simulation; Delete and Clear manage entries. Export downloads `aether-notebook.json`; Import accepts an array or `{ snapshots }` / `{ items }` and merges by ID.
+- **Export State**: downloads `aether-state-<sim>-<timestamp>.json` containing `{ sim, preset, colormap, seed, params, notebook }`.
+- **Import State**: restores a state JSON file, validates the simulation ID and select options, clamps range parameters, reports invalid values via toast, and merges its notebook (up to 40 entries).
+- **Lab Notebook** (`localStorage` key `aether-notebook-v1`, max 40 entries): Save snapshot stores simulation, preset, colormap, params, current metrics, and the last 12 plot samples (plus tail min/max/latest); Restore reapplies the snapshot and resets the simulation; Delete removes one entry; Clear empties the notebook. Export Notebook downloads `aether-notebook.json`; Import Notebook accepts an array or `{ snapshots }` / `{ items }`, merges by ID, sorts newest first, and keeps up to 40 entries.
 - **Helpers**: Randomize seed picks a new seed (1–9999, clamped to the control range) and resets; Randomize params randomizes all non-seed range sliders and resets; Next preset cycles presets forward.
+
+## Server endpoints
+
+`aether-server [port] [web_root]` binds `127.0.0.1:<port>` (default `4173`) and serves `web/` statically (`GET`/`HEAD` only; other methods return `405`), exposing `.audit/credit_latest.json` as `/credit.json`. In addition to static files:
+
+- `GET /api/sims` — JSON array of all registered simulation metadata (`Cache-Control: no-cache`).
+- `GET /health` — JSON health check `{"status":"ok","sims":<count>}` (`Cache-Control: no-store`).
 
 ## Physarum polycephalum slime mold (`slime_mold`)
 
-Found under **Biology** (a separate single-mode `physarum` PTS demo lives under Emergence). It simulates a 160×120 toroidal grid in field mode with the `copper` colormap by default.
+Found under **Biology** (a separate single-mode `physarum` PTS demo lives under Emergence). It simulates a 160×120 toroidal grid in field mode with the `copper` colormap by default. The **Description** and **Phenomenon & Explanation** panel summarize the active mode and physics; all four behavior modes share the same parameter panel, presets, metrics, and notebook/export tools.
 
 ### Four behavior modes
 
@@ -86,7 +94,7 @@ Found under **Biology** (a separate single-mode `physarum` PTS demo lives under 
 
 - **Controls**: `agents` (500–8000, default 3500), `sensor_angle_deg` (5–90°, default 22.5), `sensor_offset` (2–30 cells, default 9), `turn_angle_deg` (5–90°, default 45), `decay` (0.005–0.15, default 0.04), `diffusion` (0–1, default 0.35), `flow_gamma` (1.0–2.5, default 1.8), `mortality` (0.05–1.0, default 0.35), `stimulus_period` (10–120, default 30), `time_scale` (0.1–4.0, default 1.0), `seed` (1–9999, default 1337). Changing `behavior_mode`, `agents`, or `seed` resets the simulation.
 - **Metrics**: `Mode`, `Trail Mass` (mean trail in foraging/memory, mean conductance in maze, mean radius in streaming), `Food Reached` (fraction of food cells with trail > 0.2), `Active Veins`, `Path Length`, `Mean Flow`, `Sync Order` (Kuramoto order parameter r), `Habituation`, `Anticipation`, `Steps`. The primary plot series is `Trail Mass` (foraging), `Active Veins` (maze), `Mean Flow` (streaming), or `Habituation` (memory).
-- **What to observe**: bright copper veins trace reinforced trails or high-conductance tubes while unused branches fade; `Trail Mass` rises and then plateaus as the network settles; `Food Reached` climbs as agents locate food; in `maze`, `Path Length` drops toward the shortest route; in `shuttle`, `Sync Order` rises toward 1 as phases lock; in `memory`, `Habituation` climbs while agents cross the strip and decays during the 2 strip-off cycles in each 8-cycle block, while `Anticipation` pulses to 1.0 during the withheld window (third cycle, last 4 steps of the period) and then decays.
+- **What to observe**: bright copper veins trace reinforced trails or high-conductance tubes while unused branches fade; `Trail Mass` rises and then plateaus as the network settles; `Food Reached` climbs as agents locate food; in `maze`, `Path Length` drops toward the shortest route; in `shuttle`, `Sync Order` rises toward 1 as phases lock; in `memory`, `Habituation` climbs while agents cross the strip and decays during the 2 strip-off cycles in each 8-cycle block, while `Anticipation` pulses to 1.0 during the withheld window (third cycle, last 4 steps of the period) and then decays. Check the **Phenomenon & Explanation** panel for the active mode's interpretation.
 
 ### Five guided experiments
 

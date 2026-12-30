@@ -8,8 +8,10 @@ pub mod bz_reaction;
 pub mod cahn_hilliard;
 pub mod celauto;
 pub mod chaos_map;
+pub mod chua_circuit;
 pub mod chladni;
 pub mod cloth;
+pub mod coupled_pendulums;
 pub mod crystal_growth;
 pub mod dla;
 pub mod double_pendulum;
@@ -21,6 +23,7 @@ pub mod erosion;
 pub mod falling_sand;
 pub mod fluid;
 pub mod fourier_optics;
+pub mod fitzhugh_nagumo;
 pub mod fractal;
 pub mod galton;
 pub mod gpe;
@@ -31,12 +34,15 @@ pub mod heat_flow;
 pub mod hopfield;
 pub mod hydrogen;
 pub mod ising;
+pub mod izhikevich_network;
 pub mod ising_3d;
 pub mod kelvin_helmholtz;
 pub mod kuramoto;
 pub mod lenia;
 pub mod lorenz;
+pub mod lotka_volterra;
 pub mod magnetic_pendulum;
+pub mod mandelbulb;
 pub mod mhd;
 pub mod molecular_dynamics;
 pub mod nbody;
@@ -70,6 +76,7 @@ pub mod spin_wave;
 pub mod spiral_galaxy;
 pub mod stochastic_resonance;
 pub mod traffic;
+pub mod three_body;
 pub mod turing;
 pub mod vortex;
 pub mod wave;
@@ -155,6 +162,13 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "hopfield" => Some(Box::new(hopfield::HopfieldSim::new(width, height, seed))),
         "rayleigh_benard" => Some(Box::new(rayleigh_benard::RayleighBenardSim::new(width, height, seed))),
         "ising_3d" => Some(Box::new(ising_3d::Ising3dSim::new(width, height, seed))),
+        "lotka_volterra" => Some(Box::new(lotka_volterra::LotkaVolterraSim::new(width, height, seed))),
+        "chua_circuit" => Some(Box::new(chua_circuit::ChuaCircuitSim::new(width, height, seed))),
+        "coupled_pendulums" => Some(Box::new(coupled_pendulums::CoupledPendulumsSim::new(width, height, seed))),
+        "izhikevich_network" => Some(Box::new(izhikevich_network::IzhikevichNetworkSim::new(width, height, seed))),
+        "three_body" => Some(Box::new(three_body::ThreeBodySim::new(width, height, seed))),
+        "fitzhugh_nagumo" => Some(Box::new(fitzhugh_nagumo::FitzhughNagumoSim::new(width, height, seed))),
+        "mandelbulb" => Some(Box::new(mandelbulb::MandelbulbSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -237,5 +251,12 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &hopfield::HopfieldSim::META,
         &rayleigh_benard::RayleighBenardSim::META,
         &ising_3d::Ising3dSim::META,
+        &lotka_volterra::LotkaVolterraSim::META,
+        &chua_circuit::ChuaCircuitSim::META,
+        &coupled_pendulums::CoupledPendulumsSim::META,
+        &izhikevich_network::IzhikevichNetworkSim::META,
+        &three_body::ThreeBodySim::META,
+        &fitzhugh_nagumo::FitzhughNagumoSim::META,
+        &mandelbulb::MandelbulbSim::META,
     ]
 }

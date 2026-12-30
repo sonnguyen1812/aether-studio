@@ -2507,3 +2507,273 @@ fn ising_3d_low_temperature_orders_and_high_temperature_disorders() {
     assert!(metric_f64(&sim, "Energy per Spin").is_finite());
     assert!(m_low.abs() > m_high.abs() + 0.5);
 }
+
+fn param_f64(sim: &dyn Simulation, key: &str) -> f64 {
+    match sim.param(key) {
+        Some(ParamValue::Float(v)) => v,
+        Some(ParamValue::Int(v)) => v as f64,
+        _ => panic!("missing or non-numeric param `{key}`"),
+    }
+}
+
+#[test]
+fn lotka_volterra_classic_conserves_hamiltonian_and_stays_positive() {
+    use aether_core::sims::lotka_volterra::LotkaVolterraSim;
+
+    let mut sim = LotkaVolterraSim::new(800, 600, 1337);
+    sim.apply_preset("classic");
+    let alpha = param_f64(&sim, "alpha");
+    let beta = param_f64(&sim, "beta");
+    let gamma = param_f64(&sim, "gamma");
+    let delta = param_f64(&sim, "delta");
+    let hamiltonian = |x: f64, y: f64| delta * x - gamma * x.ln() + beta * y - alpha * y.ln();
+
+    let (prey_name, prey0) = sim.primary_metric().expect("lotka_volterra primary metric");
+    assert_eq!(prey_name, "Prey", "primary metric should expose the prey population");
+    let pred0 = metric_f64(&sim, "Predators");
+    let h0 = hamiltonian(prey0, pred0);
+    assert!(h0.is_finite(), "non-finite initial Hamiltonian: {h0}");
+
+    for step in 1..=200 {
+        sim.step(1.0 / 60.0);
+        let (_, prey) = sim.primary_metric().expect("lotka_volterra primary metric");
+        let pred = metric_f64(&sim, "Predators");
+        assert!(prey.is_finite() && prey > 0.0, "prey non-positive at step {step}: {prey}");
+        assert!(pred.is_finite() && pred > 0.0, "predators non-positive at step {step}: {pred}");
+        let h = hamiltonian(prey, pred);
+        assert!(
+            h.is_finite() && (h - h0).abs() < 1e-2,
+            "Hamiltonian drifted at step {step}: H0={h0}, H={h}, prey={prey}, pred={pred}"
+        );
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+}
+
+#[test]
+fn chua_circuit_double_scroll_stays_bounded_and_visits_both_scrolls() {
+    use aether_core::sims::chua_circuit::ChuaCircuitSim;
+
+    let mut sim = ChuaCircuitSim::new(800, 600, 1337);
+    sim.apply_preset("double_scroll");
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    for step in 1..=600 {
+        sim.step(1.0 / 60.0);
+        let x = metric_f64(&sim, "x");
+        let y = metric_f64(&sim, "y");
+        let z = metric_f64(&sim, "z");
+        assert!(
+            x.is_finite() && y.is_finite() && z.is_finite(),
+            "non-finite Chua state at step {step}: ({x}, {y}, {z})"
+        );
+        assert!(
+            x.abs() < 50.0 && y.abs() < 50.0 && z.abs() < 50.0,
+            "Chua state escaped at step {step}: ({x}, {y}, {z})"
+        );
+        min_x = min_x.min(x);
+        max_x = max_x.max(x);
+    }
+    assert!(min_x < -1.0, "double_scroll never reached the negative scroll: min x = {min_x}");
+    assert!(max_x > 1.0, "double_scroll never reached the positive scroll: max x = {max_x}");
+    assert_eq!(metric_f64(&sim, "Steps"), 600.0);
+}
+
+#[test]
+fn coupled_pendulums_fundamental_frequency_and_undamped_energy() {
+    use aether_core::sims::coupled_pendulums::CoupledPendulumsSim;
+
+    let mut sim = CoupledPendulumsSim::new(800, 600, 1337);
+    sim.apply_preset("fundamental");
+    sim.set_param("amplitude", ParamValue::Float(10.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    let n = param_f64(&sim, "count");
+    let coupling = param_f64(&sim, "coupling");
+    let gravity = param_f64(&sim, "gravity");
+    let k = std::f64::consts::PI / (n - 1.0);
+    let expected_omega = (gravity + 4.0 * coupling * (0.5 * k).sin().powi(2)).sqrt();
+
+    let energy0 = metric_f64(&sim, "Total Energy");
+    assert!(energy0.is_finite() && energy0 > 0.0, "bad initial energy: {energy0}");
+
+    let mut max_angles = Vec::with_capacity(150);
+    for step in 1..=150 {
+        sim.step(1.0 / 60.0);
+        let energy = metric_f64(&sim, "Total Energy");
+        let max_angle = metric_f64(&sim, "Max Angle");
+        assert!(energy.is_finite(), "non-finite energy at step {step}: {energy}");
+        assert!(max_angle.is_finite(), "non-finite max angle at step {step}: {max_angle}");
+        max_angles.push(max_angle);
+    }
+    let energy1 = metric_f64(&sim, "Total Energy");
+    let drift = (energy1 - energy0).abs() / energy0.abs();
+    assert!(drift < 1e-2, "undamped energy drifted: {energy0} -> {energy1} (rel {drift})");
+
+    // The standing fundamental mode passes through zero every half period; the envelope
+    // (`Max Angle`) dips to local minima there, refined by parabolic interpolation.
+    let mut minima = Vec::new();
+    for idx in 1..max_angles.len() - 1 {
+        let (prev, cur, next) = (max_angles[idx - 1], max_angles[idx], max_angles[idx + 1]);
+        if cur < prev && cur <= next && cur < 0.05 {
+            let denom = prev - 2.0 * cur + next;
+            let offset = if denom != 0.0 { 0.5 * (prev - next) / denom } else { 0.0 };
+            minima.push((idx as f64 + 1.0 + offset) / 60.0);
+        }
+    }
+    assert!(minima.len() >= 2, "expected at least two mode zero-crossings, got {minima:?}");
+    let half_period = minima[1] - minima[0];
+    let omega = std::f64::consts::PI / half_period;
+    let rel_err = (omega - expected_omega).abs() / expected_omega;
+    assert!(
+        rel_err < 0.02,
+        "fundamental frequency off: omega={omega}, expected={expected_omega} (rel {rel_err})"
+    );
+    assert_eq!(metric_f64(&sim, "Steps"), 150.0);
+}
+
+#[test]
+fn izhikevich_tonic_spiking_fires_and_all_presets_stay_finite() {
+    use aether_core::sims::izhikevich_network::IzhikevichNetworkSim;
+
+    let mut sim = IzhikevichNetworkSim::new(800, 600, 1337);
+    sim.apply_preset("tonic_spiking");
+    let mut max_rate = 0.0f64;
+    let mut rate_sum = 0.0f64;
+    for step in 1..=200 {
+        sim.step(1.0 / 60.0);
+        let rate = metric_f64(&sim, "Firing Rate");
+        let mean_v = metric_f64(&sim, "Mean Voltage");
+        assert!(rate.is_finite() && (0.0..=1.0).contains(&rate), "bad firing rate at step {step}: {rate}");
+        assert!(mean_v.is_finite(), "non-finite mean voltage at step {step}: {mean_v}");
+        max_rate = max_rate.max(rate);
+        rate_sum += rate;
+    }
+    let mean_rate = rate_sum / 200.0;
+    assert!(max_rate > 0.01, "tonic_spiking never fired: peak firing rate {max_rate}");
+    assert!(mean_rate > 0.01, "tonic_spiking firing rate too low: mean {mean_rate}");
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+
+    for preset in ["tonic_spiking", "synchronized_burst", "asynchronous", "chattering", "fast_spiking"] {
+        sim.apply_preset(preset);
+        for _ in 0..30 {
+            sim.step(1.0 / 60.0);
+        }
+        for key in ["Firing Rate", "Sync Index", "Mean Voltage"] {
+            let value = metric_f64(&sim, key);
+            assert!(value.is_finite(), "{preset}: non-finite `{key}`: {value}");
+        }
+        assert!(
+            sim.metrics().iter().all(|(_, v)| !v.contains("NaN") && !v.contains("inf")),
+            "{preset}: non-finite metrics: {:?}",
+            sim.metrics()
+        );
+    }
+}
+
+#[test]
+fn three_body_figure_eight_conserves_energy_and_momentum() {
+    use aether_core::sims::three_body::ThreeBodySim;
+
+    let mut sim = ThreeBodySim::new(800, 600, 1337);
+    sim.apply_preset("figure_eight");
+    let e0 = metric_f64(&sim, "Energy");
+    assert!(e0.is_finite() && e0.abs() > 1e-6, "bad initial energy: {e0}");
+    for _ in 0..150 {
+        sim.step(1.0 / 60.0);
+    }
+    let e1 = metric_f64(&sim, "Energy");
+    let drift = (e1 - e0).abs();
+    assert!(e1.is_finite() && drift < 1e-2, "figure-eight energy drift too high: {e0} -> {e1} (drift {drift})");
+    assert_eq!(metric_f64(&sim, "Steps"), 150.0);
+    assert!(sim.primary_metric().expect("three-body primary metric").1.is_finite());
+
+    let mut dl = DrawList::default();
+    assert!(sim.render_drawlist(&mut dl, 800, 600));
+    assert_drawlist_finite(&dl, 0.0, 800.0, 0.0, 600.0);
+    let circles: Vec<_> = dl.circles.chunks_exact(7).collect();
+    assert_eq!(circles.len(), 3, "expected three bodies");
+    let (mut com_x, mut com_y) = (0.0f64, 0.0f64);
+    for c in &circles {
+        let (x, y) = (c[0] as f64, c[1] as f64);
+        assert!(x.is_finite() && y.is_finite(), "non-finite body position: ({x}, {y})");
+        com_x += x;
+        com_y += y;
+    }
+    com_x /= 3.0;
+    com_y /= 3.0;
+    assert!(
+        (com_x - 400.0).abs() < 2.0 && (com_y - 300.0).abs() < 2.0,
+        "center of mass drifted (momentum not conserved): ({com_x}, {com_y})"
+    );
+}
+
+#[test]
+fn fitzhugh_nagumo_traveling_pulse_spreads_excitation() {
+    use aether_core::sims::fitzhugh_nagumo::FitzhughNagumoSim;
+
+    let mut sim = FitzhughNagumoSim::new(96, 96, 1337);
+    sim.apply_preset("traveling_pulse");
+    let (w, h) = (96usize, 96usize);
+    let mut before = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut before, w as u32, h as u32, "fire"));
+    for _ in 0..40 {
+        sim.step(1.0 / 60.0);
+    }
+    let excited = metric_f64(&sim, "Excited Fraction");
+    let mean_w = metric_f64(&sim, "Mean Recovery");
+    assert!(excited.is_finite() && excited > 0.005 && excited <= 1.0, "excitation did not spread: {excited}");
+    assert!(mean_w.is_finite() && (-2.0..=3.0).contains(&mean_w), "recovery field out of bounds: {mean_w}");
+    assert_eq!(metric_f64(&sim, "Steps"), 40.0);
+    assert!(sim.primary_metric().expect("fhn primary metric").1.is_finite());
+
+    let mut after = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut after, w as u32, h as u32, "fire"));
+    assert!(after.chunks_exact(4).all(|px| px[3] == 255));
+    assert_ne!(before, after, "field should evolve over 40 steps");
+    let colors: HashSet<[u8; 3]> = after.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(colors.len() > 1, "fitzhugh-nagumo render should be non-uniform");
+}
+
+#[test]
+fn mandelbulb_renders_non_uniform_finite_rgba_and_presets() {
+    use aether_core::sims::mandelbulb::MandelbulbSim;
+
+    let mut sim = MandelbulbSim::new(160, 120, 1337);
+    let (w, h) = (128usize, 96usize);
+    let mut out = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut out, w as u32, h as u32, "copper"));
+    assert!(out.chunks_exact(4).all(|px| px[3] == 255), "mandelbulb alpha must be opaque");
+    let colors: HashSet<[u8; 3]> = out.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(colors.len() > 8, "mandelbulb render should be non-uniform, got {} colors", colors.len());
+    for key in ["Power", "Mean Iterations", "Steps"] {
+        let v = metric_f64(&sim, key);
+        assert!(v.is_finite(), "non-finite `{key}`: {v}");
+    }
+    assert!(metric_f64(&sim, "Power") > 0.0);
+    assert!(metric_f64(&sim, "Mean Iterations") >= 0.0);
+    assert!(sim.primary_metric().expect("mandelbulb primary metric").1.is_finite());
+
+    let before = out.clone();
+    for _ in 0..20 {
+        sim.step(1.0 / 60.0);
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 20.0);
+    assert!(sim.render_field(&mut out, w as u32, h as u32, "copper"));
+    assert_ne!(before, out, "rotation should change the rendered frame");
+
+    for preset in ["classic", "power3", "detail", "zoom", "satellite"] {
+        sim.apply_preset(preset);
+        assert_eq!(metric_f64(&sim, "Steps"), 0.0, "{preset}: reset should clear steps");
+        assert!(metric_f64(&sim, "Power") > 0.0, "{preset}: bad power");
+        sim.step(1.0 / 60.0);
+        let (pw, ph) = (64usize, 48usize);
+        let mut buf = vec![0u8; pw * ph * 4];
+        assert!(sim.render_field(&mut buf, pw as u32, ph as u32, "copper"), "{preset}: render failed");
+        assert!(buf.chunks_exact(4).all(|px| px[3] == 255), "{preset}: non-opaque pixel");
+        let pcolors: HashSet<[u8; 3]> = buf.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+        assert!(pcolors.len() > 8, "{preset}: render should be non-uniform, got {} colors", pcolors.len());
+        for key in ["Power", "Mean Iterations", "Steps"] {
+            assert!(metric_f64(&sim, key).is_finite(), "{preset}: non-finite `{key}`");
+        }
+        assert!(sim.primary_metric().expect("mandelbulb primary metric").1.is_finite());
+    }
+}

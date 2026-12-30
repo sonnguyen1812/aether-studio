@@ -1,7 +1,8 @@
-const CACHE = "aether-v19";
+const CACHE = "aether-v23";
 const ASSETS = [
   "./",
   "./index.html",
+  "./manifest.webmanifest",
   "./styles.css",
   "./app.js",
   "./i18n.js",
@@ -15,9 +16,15 @@ const ASSETS = [
   "./aether_core.wasm",
   "./favicon.svg",
   "./fonts/newsreader-latin.woff2",
+  "./fonts/newsreader-latin-ext.woff2",
   "./fonts/newsreader-italic-latin.woff2",
+  "./fonts/newsreader-italic-latin-ext.woff2",
   "./fonts/ibm-plex-sans-latin.woff2",
+  "./fonts/ibm-plex-sans-latin-ext.woff2",
   "./fonts/ibm-plex-mono-400-latin.woff2",
+  "./fonts/ibm-plex-mono-400-latin-ext.woff2",
+  "./fonts/ibm-plex-mono-500-latin.woff2",
+  "./fonts/ibm-plex-mono-500-latin-ext.woff2",
 ];
 
 const NETWORK_FIRST = /\.(?:html?|js|css|wasm)$/i;

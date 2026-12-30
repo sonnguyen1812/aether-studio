@@ -413,5 +413,197 @@ export const SIM_TRANSLATIONS_6 = {
       domain_wall: "Vách đô-men",
       quench: "Quench nhiệt"
     }
+  },
+  lotka_volterra: {
+    name_vi: "Mô Hình Săn Mồi–Con Mồi Lotka–Volterra",
+    category_vi: "Hệ phức hợp",
+    desc_vi: "Động lực học quần thể săn mồi–con mồi với quỹ đạo khép kín trên mặt phẳng pha và dao động lệch pha theo thời gian.",
+    explain_vi: "Chương trình mô phỏng hệ hai quần thể với phương trình dx/dt = αx − βxy và dy/dt = δxy − γy, được tích phân bằng RK4 tám bước con mỗi khung hình nên quỹ đạo trong mặt phẳng pha (con mồi theo trục ngang, thú săn mồi theo trục dọc) gần như khép kín. Con mồi tăng theo cấp số mũ khi ít kẻ săn mồi, đến lượt thú săn mồi bùng nổ nhờ nguồn thức ăn dồi dào rồi lại làm con mồi suy giảm, khiến hai đường cong dao động tuần hoàn lệch pha nhau và xoay quanh điểm cân bằng (γ/δ, α/β). Thay đổi các hệ số α, β, γ, δ làm biên độ và chu kỳ dao động thay đổi rõ rệt, còn tăng hoặc giảm quần thể ban đầu sẽ đẩy quỹ đạo sang các vòng khác nhau trong mặt phẳng pha. Anh hãy nhấn chuột vào mặt phẳng pha để đặt thẳng trạng thái quần thể ban đầu, hoặc thử các preset Chu trình cổ điển, Bùng phát con mồi và Khai thác để so sánh biên độ và độ ổn định.",
+    explain_en: "Two coupled populations evolve via dx/dt = alpha*x - beta*x*y and dy/dt = delta*x*y - gamma*y, integrated with eight RK4 substeps per frame so the phase-space trajectory traces closed copper loops around the fixed point (gamma/delta, alpha/beta). Predator peaks lag prey peaks, and changing alpha, beta, gamma, or delta reshapes amplitude and period while the initial populations pick the orbit. Click on the phase plane to set new initial populations, and compare the Classic Cycles, Stable Equilibrium, Damped Spiral, Prey Outbreak, and Harvesting presets.",
+    controls_vi: {
+      alpha: "Tốc độ tăng con mồi α",
+      beta: "Tốc độ săn mồi β",
+      gamma: "Tốc độ chết thú săn mồi γ",
+      delta: "Tốc độ tăng thú săn mồi δ",
+      prey0: "Số con mồi ban đầu",
+      pred0: "Số thú săn mồi ban đầu",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      classic: "Chu trình cổ điển",
+      stable: "Cân bằng ổn định",
+      damped: "Xoắn ốc tắt dần",
+      outbreak: "Bùng phát con mồi",
+      harvest: "Khai thác"
+    }
+  },
+  chua_circuit: {
+    name_vi: "Mạch Chua",
+    category_vi: "Hỗn loạn",
+    desc_vi: "Mạch hỗn loạn tự trị với điốt Chua phi tuyến từng đoạn tạo hấp dẫn hai cuộn xoáy (double scroll) trong không gian pha 3D.",
+    explain_vi: "Hệ ba phương trình vi phân x' = α(y − x − f(x)), y' = x − y + z, z' = −βy được tích phân bằng RK4 mười hai bước con mỗi khung hình, trong đó f(x) = m1·x + ½(m0 − m1)(|x + 1| − |x − 1|) mô tả điốt Chua phi tuyến từng đoạn. Chuyển động trong không gian pha xoắn quanh hai điểm cân bằng bất ổn định ở hai phía trái và phải, thỉnh thoảng nhảy qua lại giữa hai cuộn xoáy tạo nên hấp dẫn kỳ dị có vệt màu đồng tự quay chậm trên màn hình. Các tham số α, β và hai độ dốc m0, m1 quyết định hình dạng hấp dẫn: tăng mức khuếch đại hoặc đổi độ dốc có thể chuyển từ hai cuộn xoáy sang một cuộn, quỹ đạo tuần hoàn hoặc phễu hỗn loạn. Anh hãy nhấn chuột vào màn hình để cộng thêm nhiễu nhỏ vào tọa độ (x, z), tăng độ dài vệt để thấy rõ cấu trúc hấp dẫn hơn, hoặc thử lần lượt các preset Hai cuộn xoáy, Một cuộn xoáy, Quỹ đạo tuần hoàn, Phễu và Hỗn loạn thay thế.",
+    explain_en: "Three coupled ODEs x' = alpha(y - x - f(x)), y' = x - y + z, z' = -beta*y with the piecewise-linear Chua diode f(x) = m1*x + 0.5*(m0 - m1)*(|x + 1| - |x - 1|) are integrated by 12 RK4 substeps per frame and projected in slowly rotating 3D. The trajectory orbits two unstable lobes and jumps unpredictably between them to form the copper double-scroll attractor, controlled by alpha, beta, m0, and m1. Click to perturb (x, z), adjust trail length, and compare the Double Scroll, Single Scroll, Periodic Orbit, Funnel, and Alternate Chaos presets.",
+    controls_vi: {
+      alpha: "Tham số α",
+      beta: "Tham số β",
+      m0: "Độ dốc m0 của điốt Chua",
+      m1: "Độ dốc m1 của điốt Chua",
+      time_scale: "Tốc độ thời gian",
+      trail_length: "Độ dài vệt quỹ đạo",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      double_scroll: "Hai cuộn xoáy",
+      single_scroll: "Một cuộn xoáy",
+      periodic: "Quỹ đạo tuần hoàn",
+      funnel: "Phễu hấp dẫn",
+      chaos_2: "Hỗn loạn thay thế"
+    }
+  },
+  coupled_pendulums: {
+    name_vi: "Chuỗi Con Lắc Liên Kết",
+    category_vi: "Cơ học",
+    desc_vi: "Dãy con lắc nối với nhau bằng lò xo yếu: mode chuẩn, truyền năng lượng dạng phách và gói sóng tán sắc dọc theo mạng.",
+    explain_vi: "Chuỗi gồm từ 8 đến 48 con lắc treo trên cùng một thanh ngang và liên kết với nhau bằng lò xo yếu theo phương trình θ_i'' = −g·sin θ_i + κ(θ_{i+1} − 2θ_i + θ_{i−1}) − γ·θ_i', tích phân bốn bước con mỗi khung hình. Các quả cầu màu đồng nối với nhau bằng đường màu xanh lam, bán kính quả cầu phình to theo tốc độ góc tức thời để anh thấy rõ chỗ đang dao động mạnh nhất. Ở mode cơ bản cả chuỗi dao động cùng pha với biên độ hình sin, mode bậc hai xen kẽ hai bụng sóng ngược pha, còn mode phách bắt đầu với nửa trái lệch góc còn nửa phải đứng yên rồi năng lượng chuyển qua lại tuần hoàn giữa hai nửa chuỗi. Anh hãy bấm chuột vào từng vị trí trên chuỗi để truyền thêm xung vận tốc cho con lắc đó, thay đổi độ liên kết κ hoặc tắt dần γ, và thử các preset Mode cơ bản, Mode bậc hai, Phách năng lượng, Gói sóng khu trú cùng Pha ngẫu nhiên.",
+    explain_en: "A chain of 8 to 48 pendulums coupled by weak springs follows theta_i'' = -g sin(theta_i) + kappa(theta_{i-1} - 2 theta_i + theta_{i+1}) - gamma theta_i' with four substeps per frame, drawn as copper bobs linked by a cyan line whose size scales with angular speed. Sinusoidal fundamental and second normal modes stay standing, while the beat mode starts with the left half deflected and sloshes energy periodically across the chain, and the localized mode sends a dispersive wavepacket outward. Click any pendulum to add a velocity kick, adjust coupling or damping, and compare the Fundamental, Second, Beat, Localized, and Random presets.",
+    controls_vi: {
+      count: "Số con lắc",
+      coupling: "Độ liên kết κ",
+      gravity: "Trọng lực g",
+      damping: "Độ tắt dần γ",
+      amplitude: "Biên độ ban đầu",
+      initial_mode: "Mode ban đầu",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      initial_mode: {
+        fundamental: "Mode cơ bản",
+        second: "Mode bậc hai",
+        beat: "Phách",
+        localized: "Gói sóng khu trú",
+        random: "Ngẫu nhiên"
+      }
+    },
+    presets_vi: {
+      fundamental: "Mode cơ bản",
+      second: "Mode bậc hai",
+      beat: "Phách năng lượng",
+      localized: "Gói sóng khu trú",
+      random: "Pha ngẫu nhiên"
+    }
+  },
+  izhikevich_network: {
+    name_vi: "Mạng Nơ-ron Tăng Vọt Izhikevich",
+    category_vi: "Thần kinh học",
+    desc_vi: "Mạng 100 nơ-ron Izhikevich với synapse hưng phấn/ức chế: điện thế màng, pháo hiệu tăng vọt và nhịp đồng bộ tập thể.",
+    explain_vi: "Mạng lưới 100 nơ-ron xếp thành lưới 10×10 tiến hóa theo mô hình Izhikevich hai biến v' = 0,04v² + 5v + 140 − u + I(t) và u' = a(bv − u); mỗi khi v chạm 30 mV, nơ-ron phát xung rồi đặt lại v = c và tăng u thêm d. Nơ-ron hưng phấn tô màu cam đồng và nơ-ron ức chế tô màu xanh lam, còn lúc phát xung sẽ lóe sáng vàng nhạt; mỗi xung gửi tín hiệu cộng hoặc trừ tỉ lệ với độ liên kết synapse tới toàn bộ nơ-ron còn lại. Dòng kích thích ngoài và nhiễu quyết định mức phát xung nền, còn tỉ lệ hưng phấn/ức chế và độ liên kết điều khiển sự chuyển đổi giữa nhịp đồng bộ từng đợt và hoạt động bất đồng bộ, thể hiện qua Tốc độ phát xung và Chỉ số đồng bộ. Anh hãy nhấn chuột vào một ô nơ-ron để kích thích trực tiếp làm nó phát xung ngay lập tức, thử tăng độ liên kết và giảm nhiễu để thấy cả mạng đồng bộ hơn, hoặc so sánh các preset Phát xung đều, Bùng nổ đồng bộ, Bất đồng bộ, Ríu rít và Phát xung nhanh.",
+    explain_en: "A 10x10 network of 100 Izhikevich neurons evolves under v' = 0.04 v^2 + 5v + 140 - u + I(t) and u' = a(bv - u), resetting to v = c and u += d whenever v reaches 30 mV. Excitatory neurons appear warm copper and inhibitory neurons cool blue, flashing pale yellow on a spike while broadcasting excitatory or inhibitory coupling kicks to all other cells. Click any cell to force an immediate spike, vary input current, noise, coupling, or excitatory ratio, and compare the Tonic Spiking, Synchronized Burst, Asynchronous, Chattering, and Fast Spiking presets.",
+    controls_vi: {
+      excitatory_ratio: "Tỉ lệ nơ-ron hưng phấn",
+      input_current: "Dòng kích thích đầu vào",
+      noise: "Nhiễu",
+      coupling: "Độ liên kết synapse",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      tonic_spiking: "Phát xung đều",
+      synchronized_burst: "Bùng nổ đồng bộ",
+      asynchronous: "Bất đồng bộ",
+      chattering: "Ríu rít",
+      fast_spiking: "Phát xung nhanh"
+    }
+  },
+  three_body: {
+    name_vi: "Bài Toán Ba Vật Thể",
+    category_vi: "Hấp dẫn",
+    desc_vi: "Ba khối điểm hút nhau theo định luật vạn vật hấp dẫn: quỹ đạo hình số tám tuần hoàn, cấu hình tam giác Lagrange và tán xạ hỗn loạn khi gặp nhau gần.",
+    explain_vi: "Ba vật điểm khối lượng m1, m2, m3 tương tác đôi một bằng lực hấp dẫn Newton với gia tốc r_i'' = G·Σ m_j(r_j − r_i)/(|r_j − r_i|² + ε²)^{3/2}, được tích phân tám bước con mỗi khung hình để vẽ vệt quỹ đạo ba màu. Vì hệ ba vật thể không có nghiệm giải tích tổng quát, chỉ một số điều kiện đầu đặc biệt mới cho quỹ đạo tuần hoàn khép kín như vũ đạo hình số tám hay tam giác đều Lagrange quay đều, trong khi hầu hết điều kiện khác dẫn tới chuyển động hỗn loạn, va chạm gần hoặc phóng văng một vật ra xa. Tham số làm mềm ε ngăn lực phân kỳ khi hai vật tiến sát nhau, còn chỉ số Năng lượng chuẩn hóa theo năng lượng ban đầu giúp theo dõi độ bảo toàn năng lượng và độ dài vệt điều khiển độ rõ của quỹ đạo. Anh hãy nhấn chuột lên màn hình để truyền xung vận tốc cho vật thứ nhất, rồi so sánh preset Hình số tám, Tam giác Lagrange với bài toán Pythagoras 3–4–5 để thấy trật tự tuần hoàn chuyển thành tán xạ hỗn loạn.",
+    explain_en: "Three point masses interact pairwise through softened Newtonian gravity, integrated with eight substeps per frame while color-coded trails trace their 2D orbits. The Figure-Eight Choreography and Lagrange Triangle are special periodic solutions, whereas generic configurations like Chaotic Scattering, Hierarchical Binary, and the Pythagorean 3-4-5 problem exhibit sensitive dependence and close encounters. Click to kick body 1, adjust softening or trail length, and watch the normalized Energy metric track numerical conservation.",
+    controls_vi: {
+      g: "Hằng số hấp dẫn G",
+      m1: "Khối lượng 1",
+      m2: "Khối lượng 2",
+      m3: "Khối lượng 3",
+      softening: "Tham số làm mềm ε",
+      time_scale: "Tốc độ thời gian",
+      trail_length: "Độ dài vệt quỹ đạo",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      figure_eight: "Vũ đạo hình số tám",
+      lagrange: "Tam giác Lagrange",
+      chaotic: "Tán xạ hỗn loạn",
+      hierarchical: "Hệ đôi phân cấp",
+      burrau: "Bài toán Pythagoras"
+    }
+  },
+  fitzhugh_nagumo: {
+    name_vi: "Môi Trường Kích Thích FitzHugh–Nagumo",
+    category_vi: "Thần kinh học",
+    desc_vi: "Mô hình nơ-ron hai biến FitzHugh–Nagumo trên mô mô 2D: xung điện thế hoạt động lan truyền, vệt trơ và sóng xoắn ốc tự quay.",
+    explain_vi: "Trên lưới mô 2D tuần hoàn 96×96, điện thế màng v tiến hóa theo ∂v/∂t = v − v³/3 − w + D∇²v + I còn biến hồi phục chậm w tuân theo ∂w/∂t = ε(v + β − γw). Khi vượt ngưỡng kích thích, màng bùng lên thành ngọn xung điện thế hoạt động lan truyền với tốc độ phụ thuộc hệ số khuếch tán D, trong khi w tăng theo sau để lại vệt trơ khiến vùng vừa kích thích tạm thời không thể phát lại và làm đầu sóng bị đứt gãy cuộn thành sóng xoắn ốc quay đều. Dòng kích thích I quyết định môi trường đứng yên hay tự dao động tuần hoàn (preset Dao động tuần hoàn thêm kích thích hình sin), còn ε điều khiển tốc độ hồi phục và β, γ điều chỉnh ngưỡng kích hoạt cùng cân bằng nghỉ. Anh hãy nhấn hoặc kéo chuột trái để gieo xung kích thích v = 1,5 và chuột phải để phủ trạng thái hồi phục w = 1,5 chặn sóng, đồng thời đổi chế độ hiển thị giữa Màng v, Hồi phục w và Cả hai để quan sát chuyển động sóng trong các preset Xung lan truyền, Sóng xoắn ốc và Suy giảm.",
+    explain_en: "The 96x96 periodic excitable tissue integrates the two-variable FitzHugh-Nagumo equations dv/dt = v - v^3/3 - w + D grad^2 v + I and dw/dt = epsilon (v + beta - gamma w). Suprathreshold excitation launches traveling action potentials whose slow recovery tail w creates a refractory wake and allows broken fronts to curl into rotating spiral waves. Left-click or drag to inject excitation (v = 1.5), right-click to deposit recovery (w = 1.5), switch View Mode between Membrane v, Recovery w, and Both, and compare the Traveling Action Potential, Spiral Wave, Periodic Oscillation, Quiescent, and Depressed presets.",
+    controls_vi: {
+      stimulus: "Dòng kích thích I",
+      epsilon: "Tốc độ hồi phục ε",
+      beta: "Ngưỡng kích thích β",
+      gamma: "Hệ số hồi phục γ",
+      diffusion: "Hệ số khuếch tán D",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        v: "Điện thế màng v",
+        w: "Biến hồi phục w",
+        both: "Cả hai trường"
+      }
+    },
+    presets_vi: {
+      traveling_pulse: "Xung điện thế lan truyền",
+      spiral_wave: "Sóng xoắn ốc",
+      periodic: "Dao động tuần hoàn",
+      quiescent: "Trạng thái nghỉ",
+      depressed: "Suy giảm / Vệt trơ"
+    }
+  },
+  mandelbulb: {
+    name_vi: "Phân Dạng Mandelbulb 3D",
+    category_vi: "Phân dạng",
+    desc_vi: "Mandelbulb 3D dò tia bằng ước lượng khoảng cách: lặp tọa độ cầu z ← z^p + c với ánh sáng bóng và tô màu bẫy quỹ đạo.",
+    explain_vi: "Mandelbulb là phiên bản ba chiều của tập Mandelbrot, thu được bằng cách lặp z ← z^p + c trong tọa độ cầu (bán kính r, góc θ và φ) với bậc lũy thừa p thường đặt bằng 8 để sinh ra bề mặt gồ ghề tự đồng dạng giàu chi tiết. Thuật toán dò tia dùng ước lượng khoảng cách DE = ½·|z|·ln|z| / |dz| để bước an toàn dọc theo tia nhìn mà không xuyên qua bề mặt fractal, đồng thời tính pháp tuyến từ gradient của hàm khoảng cách để chiếu sáng theo góc nguồn sáng. Tham số lũy thừa p thay đổi đối xứng và hình dạng khối cầu (như p = 3 cho Cubic Bulb), số vòng lặp điều khiển lượng chi tiết nhỏ, còn chế độ hiển thị cho phép xem bề mặt tô bóng, màu bẫy quỹ đạo hoặc độ sâu vòng lặp. Anh hãy kéo chuột ngang trên màn hình để xoay góc nhìn thủ công hoặc tăng tốc độ quay, điều chỉnh góc sáng và mức thu phóng, rồi thử các preset Mandelbulb cổ điển, Cubic Bulb, Chi tiết cao, Thu phóng cận cảnh và Vệ tinh để khám phá các thang tự đồng dạng khác nhau.",
+    explain_en: "The Mandelbulb is a 3D analogue of the Mandelbrot set generated by iterating z <- z^p + c in spherical coordinates (radius, polar, and azimuthal angles) and raymarching the resulting surface with the distance estimator DE = 0.5 * |z| ln|z| / |dz|. Varying power, iterations, zoom, and light angle reshapes the lobes and surface relief, while View Mode switches between Shaded, Orbit Trap, and Iteration Depth rendering. Drag horizontally to turn the bulb, adjust rotation speed or zoom, and compare the Classic Mandelbulb, Cubic Bulb, High Detail, Close-Up Zoom, and Satellite Bulb presets.",
+    controls_vi: {
+      power: "Bậc lũy thừa p",
+      iterations: "Số vòng lặp",
+      zoom: "Mức thu phóng",
+      rotation_speed: "Tốc độ quay",
+      light_angle: "Góc nguồn sáng",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        shaded: "Tô bóng bề mặt",
+        orbit: "Bẫy quỹ đạo",
+        depth: "Độ sâu vòng lặp"
+      }
+    },
+    presets_vi: {
+      classic: "Mandelbulb cổ điển",
+      power3: "Khối cầu bậc ba",
+      detail: "Chi tiết cao",
+      zoom: "Thu phóng cận cảnh",
+      satellite: "Quả cầu vệ tinh"
+    }
   }
 };

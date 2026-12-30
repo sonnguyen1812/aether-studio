@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 76 registered simulations (all implemented), listed below.
+  - `sims/`: 83 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,9 +16,9 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (76 registered)
+## Simulations (83 registered)
 
-### Gravity (6)
+### Gravity (7)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `grav_wave` | Gravitational Waves Chirp | DrawList | Quadrupole binary inspiral: chirp mass, frequency/phase evolution, strain waveform, orbit trails, merger/ringdown; GW150914/BNS/SMBH/EMRI presets |
 | `spiral_galaxy` | Spiral Galaxy Density Waves | DrawList | Softened 2D galactic disk with rotating spiral density-wave potential (`m`-armed logarithmic spirals), epicyclic orbits, trails, corotation diagnostics; grand-design, barred, flocculent, two-arm, disk-shock presets |
 | `precession` | Relativistic Orbit Precession | DrawList | Post-Newtonian / Schwarzschild `1/r^3` relativistic central-force orbit integration (RK4) showing prograde perihelion advance rosette, periapsis markers, ISCO plunge; Mercury, strong-field, comet, Newtonian-limit presets |
+| `three_body` | Three-Body Problem | DrawList | Direct O(N^2) softened 3-body gravity (8 substeps, h <= 0.005), trails, normalized energy metric; figure-eight choreography, Lagrange triangle, chaotic scattering, hierarchical binary, Pythagorean problem presets |
 
 ### Fluid (10)
 
@@ -52,7 +53,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `soliton` | KdV Solitons | Field (RGBA) | Split-step Fourier + RK4 nonlinear KdV solver; elastic two-soliton collisions, soliton train, turbulence, wave breaking; scrolling kymograph |
 | `sine_gordon` | Sine-Gordon Solitons | Field (RGBA) | 1D/2D damped sine-Gordon equation `u_tt = c^2 u_xx - sin(u) - gamma u_t + drive`; kink/antikink collisions, breather, pendulum chain, fluxon lattice; kymograph and profile |
 
-### Chaos (5)
+### Chaos (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -61,6 +62,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `billiards` | Chaotic Billiards | DrawList | Elastic reflections across Sinai square, Bunimovich stadium, circular, mushroom, and triangular tables; Lyapunov pair and Poincaré section |
 | `chaos_map` | Chaos Maps & Bifurcation | DrawList | Logistic, tent, Hénon, and standard maps; bifurcation diagram, Lyapunov curve, and cobweb orbit views with period/chaos diagnostics |
 | `magnetic_pendulum` | Magnetic Pendulum Chaos | DrawList | RK4 magnetic pendulum over 3 magnets (inverse-cube attraction), fractal basin map, damping, trails, driven/swirl presets |
+| `chua_circuit` | Chua's Circuit | DrawList | RK4 Chua circuit with piecewise-linear Chua diode; double-scroll, single-scroll, periodic, funnel, alternate chaos presets |
 
 ### Patterns (6)
 
@@ -100,12 +102,13 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `mhd` | Magnetohydrodynamics | Field (RGBA) | 2D incompressible resistive MHD (vorticity-streamfunction + vector potential) on a 64x64 periodic grid with FFT Poisson solves; Orszag-Tang, reconnection, Kelvin-Helmholtz, magnetosonic, Taylor-Green presets |
 | `plasma_pic` | 1D Electrostatic Plasma PIC | DrawList | 1D periodic electrostatic PIC on 64-cell grid: CIC charge deposition, cumulative Poisson E, leapfrog push; phase-space scatter, E(x) strip; Landau damping, two-stream, plasma oscillation, bump-on-tail, ion sheath presets |
 
-### Fractals (2)
+### Fractals (3)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `fractal` | Fractal Explorer | Field (RGBA) | Mandelbrot, Julia, Burning Ship, Newton, Tricorn, Celtic, Phoenix, Multibrot; smooth escape-time coloring; pan and zoom |
 | `raymarch3d` | 3D Raymarched Fractals | Field (RGBA) | Sphere-traced 3D SDF studio: Mandelbulb, Mandelbox, Menger sponge, Gyroid, Torus Knot; soft shadows and AO |
+| `mandelbulb` | Mandelbulb Fractal | Field (RGBA) | Raymarched 3D Mandelbulb via spherical-coordinate `z <- z^p + c` iteration and distance-estimator shading; orbit-trap and depth views, rotation, light angle; classic, cubic, high-detail, close-up, satellite presets |
 
 ### Quantum (4)
 
@@ -131,7 +134,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `phonon_lattice` | 2D Phonon Lattice | DrawList | 2D coupled mass-spring lattice evolved with Velocity Verlet (square/triangular/honeycomb/diatomic); coherent wave packets, plane waves, local impulses, Langevin thermal bath, dispersion and equipartition metrics |
 | `ising_3d` | 3D Ising Model | DrawList | 10x10x10 cubic-lattice Metropolis Monte Carlo with spontaneous magnetization, domain walls, and ferromagnetic transition near `Tc ≈ 4.51 J`; ferromagnetic, critical, paramagnetic, domain wall, quench presets |
 
-### Mechanics (4)
+### Mechanics (5)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -139,6 +142,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `rigid_body` | Rigid Body Dynamics | DrawList | RK4 Euler equations with quaternion orientation, Dzhanibekov flip, principal-axis wireframe, rotational energy and angular momentum diagnostics |
 | `elastic_beam` | Elastic Beam Buckling | DrawList | Discrete elastica (bending stiffness + inextensible constraints), Verlet stepping, cantilever sag, Euler buckling, bridge sag, driven oscillator, snap arch |
 | `double_pendulum` | Double Pendulum Chaos | DrawList | Exact coupled Lagrangian double pendulum (explicit midpoint substeps), fading tip trail, energy/max-angle diagnostics; chaotic, small oscillation, flip, high energy, near separatrix presets |
+| `coupled_pendulums` | Coupled Pendulum Chain | DrawList | Chain of up to 48 pendulums linked by weak springs (symplectic Euler substeps): normal modes, beating energy transfer, dispersive wavepackets; fundamental, second, beat, localized, random presets |
 
 ### Emergence (3)
 
@@ -168,7 +172,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | --- | --- | --- | --- |
 | `dla` | Diffusion-Limited Aggregation | Field (RGBA) | Random-walk walkers stick to a cluster; radial DLA, tree DLA, Eden growth, percolation, directed DLA |
 
-### Complex Systems (6)
+### Complex Systems (7)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -178,6 +182,14 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `celauto` | Cellular Automata Zoo | Field (RGBA) | Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld, Langton's Ant with paint brushes |
 | `wildfire` | Wildfire Spread CA | Field (RGBA) | 140x100 terrain-heightmap forest-fire CA: fuel, burning, wind-blown embers, ash, water firebreaks; wind/slope/moisture; left ignites, right paints firebreak |
 | `hopfield` | Hopfield Network Memory | DrawList | Hebbian outer-product associative memory on a k×k spin grid with asynchronous stochastic spin updates descending the energy landscape; letter recall, noisy recall, crosstalk, energy descent presets |
+| `lotka_volterra` | Lotka–Volterra Predator–Prey | DrawList | RK4 coupled predator–prey ODEs with phase-space trajectory and delayed out-of-phase population cycles; classic, stable, damped, outbreak, harvest presets |
+
+### Neuroscience (2)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `izhikevich_network` | Izhikevich Spiking Network | DrawList | 100-neuron Izhikevich spiking network with excitatory/inhibitory synapses, noise, and all-to-all coupling; tonic spiking, synchronized burst, asynchronous, chattering, fast spiking presets |
+| `fitzhugh_nagumo` | FitzHugh–Nagumo Excitable Medium | Field (RGBA) | 96x96 periodic two-variable FitzHugh–Nagumo nerve tissue (`∂v/∂t = v - v³/3 - w + D∇²v + I`, `∂w/∂t = ε(v + β - γw)`); traveling action potential, spiral wave, periodic oscillation, quiescent, refractory presets; membrane/recovery/both views |
 
 ### Geophysics (2)
 
@@ -339,7 +351,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 76 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 83 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json
