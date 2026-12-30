@@ -680,6 +680,45 @@ function renderFrame() {
   }
 }
 
+let metricKeys = null, metricCache = [], plotHeaderState = null;
+function rebuildMetricsDom(metrics) {
+  const pills = [], rows = [];
+  metricKeys = []; metricCache = [];
+  for (const [k, v] of metrics) {
+    const ks = String(k), vs = String(v);
+    const valNode = el("span", { className: "v", text: vs });
+    const rowVal = el("span", { className: "mv", text: vs });
+    pills.push(el("span", { className: "metric-pill" }, el("span", { className: "k", text: ks }), valNode));
+    rows.push(el("div", { className: "metric-row" }, el("span", { className: "mk", text: ks }), rowVal));
+    metricKeys.push(k);
+    metricCache.push({ valNode, rowVal, text: vs });
+  }
+  els.metricStrip.replaceChildren(...pills);
+  els.metricsTable.replaceChildren(...rows);
+}
+function updatePlotHeader(plotName, plotValueText) {
+  if (plotName === null) {
+    if (plotHeaderState?.mode === "none") return;
+    els.plotHeader.replaceChildren(el("span", { className: "plot-name", text: "No plot series" }));
+    plotHeaderState = { mode: "none" };
+    return;
+  }
+  if (plotHeaderState?.mode !== "series") {
+    const nameNode = el("span", { className: "plot-name", text: plotName });
+    const valNode = el("span", { className: "plot-val", text: plotValueText });
+    els.plotHeader.replaceChildren(nameNode, valNode);
+    plotHeaderState = { mode: "series", name: plotName, val: plotValueText, nameNode, valNode };
+    return;
+  }
+  if (plotHeaderState.name !== plotName) {
+    plotHeaderState.name = plotName;
+    plotHeaderState.nameNode.textContent = plotName;
+  }
+  if (plotHeaderState.val !== plotValueText) {
+    plotHeaderState.val = plotValueText;
+    plotHeaderState.valNode.textContent = plotValueText;
+  }
+}
 function updateMetrics(force = false) {
   const now = performance.now();
   if (!force && now - lastMetricsAt < 160) return;
@@ -687,22 +726,36 @@ function updateMetrics(force = false) {
   const text = new TextDecoder().decode(memoryU8(wasm.aether_metrics_ptr(), wasm.aether_metrics_len()));
   let data;
   try { data = JSON.parse(text); } catch { return; }
-  lastMetrics = data.metrics || [];
-  els.metricStrip.innerHTML = "";
-  els.metricsTable.innerHTML = "";
-  (data.metrics || []).forEach(([k, v]) => {
-    els.metricStrip.appendChild(el("span", { className: "metric-pill", html: `<span class="k">${k}</span><span class="v">${v}</span>` }));
-    els.metricsTable.appendChild(el("div", { className: "metric-row", html: `<span class="mk">${k}</span><span class="mv">${v}</span>` }));
-  });
+  const metrics = data.metrics || [];
+  lastMetrics = metrics;
+  let labelsChanged = metricKeys === null || metrics.length !== metricKeys.length;
+  if (!labelsChanged) {
+    for (let i = 0; i < metrics.length; i++) {
+      if (metrics[i][0] !== metricKeys[i]) { labelsChanged = true; break; }
+    }
+  }
+  if (labelsChanged) {
+    rebuildMetricsDom(metrics);
+  } else {
+    for (let i = 0; i < metrics.length; i++) {
+      const vs = String(metrics[i][1]);
+      const cached = metricCache[i];
+      if (cached.text !== vs) {
+        cached.text = vs;
+        cached.valNode.textContent = vs;
+        cached.rowVal.textContent = vs;
+      }
+    }
+  }
   if (data.plotKey && typeof data.plotValue === "number") {
     plotKey = data.plotKey;
     plotHistory.push(data.plotValue);
     plotTimes.push(Date.now());
     if (plotHistory.length > 90) { plotHistory.shift(); plotTimes.shift(); }
-    els.plotHeader.innerHTML = `<span class="plot-name">${plotKey}</span><span class="plot-val">${fmtNum(data.plotValue)}</span>`;
+    updatePlotHeader(plotKey, fmtNum(data.plotValue));
     drawPlot();
   } else {
-    els.plotHeader.innerHTML = `<span class="plot-name">No plot series</span>`;
+    updatePlotHeader(null, "");
   }
 }
 

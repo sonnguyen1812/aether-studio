@@ -78,7 +78,9 @@ fn deriv(i: [f64; 3], damping: f64, grav: f64, w: Vec3, q: Quat) -> (Vec3, Quat)
 }
 
 pub struct RigidBodySim {
+    #[allow(dead_code)]
     width: u32,
+    #[allow(dead_code)]
     height: u32,
     i: [f64; 3],
     w: Vec3,

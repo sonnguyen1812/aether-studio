@@ -118,7 +118,7 @@ fn html_escape(s: &str) -> String {
 }
 
 fn print_help() {
-    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps] | bench-suite [steps] | convergence\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]");
+    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps] | bench-suite [steps] | convergence\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]\n  aether-cli metrics <sim_id> [--steps N] [--dt D] [--format csv|json] [--width W] [--height H] [--preset ID]");
 }
 
 fn main() {
@@ -415,6 +415,39 @@ fn main() {
                 if ok { "PASS" } else { "FAIL" }, failures.len(), failures.join(",")
             );
             if !ok { std::process::exit(1); }
+        }
+        "metrics" => {
+            let sim_id = args.get(2).map(|s| s.as_str()).unwrap_or("nbody");
+            let (mut steps, mut dt, mut format, mut width, mut height) = (120u32, 1.0f64 / 60.0, "csv".to_string(), 800u32, 600u32);
+            let mut preset: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--steps" => { if let Some(v) = args.get(i + 1).and_then(|s| s.parse().ok()) { steps = v; } i += 2; }
+                    "--dt" => { if let Some(v) = args.get(i + 1).and_then(|s| s.parse().ok()) { dt = v; } i += 2; }
+                    "--format" => { if let Some(v) = args.get(i + 1) { format = v.to_ascii_lowercase(); } i += 2; }
+                    "--width" => { if let Some(v) = args.get(i + 1).and_then(|s| s.parse().ok()) { width = v; } i += 2; }
+                    "--height" => { if let Some(v) = args.get(i + 1).and_then(|s| s.parse().ok()) { height = v; } i += 2; }
+                    "--preset" => { preset = args.get(i + 1).cloned(); i += 2; }
+                    _ => { i += 1; }
+                }
+            }
+            let mut engine = AetherEngine::new();
+            if !engine.create(sim_id, width, height, 1337) { eprintln!("Unknown simulation: {sim_id}"); std::process::exit(1); }
+            if let Some(p) = preset.as_deref() { engine.apply_preset(p); }
+            for _ in 0..steps { engine.step(dt as f32); }
+            let metrics_json = String::from_utf8_lossy(engine.metrics_json()).to_string();
+            let parsed = match parse_metrics(&metrics_json) {
+                Ok(p) => p,
+                Err(e) => { eprintln!("Failed to parse metrics: {e}"); std::process::exit(1); }
+            };
+            if format == "json" {
+                let pairs: Vec<String> = parsed.pairs.iter().map(|(k, v)| format!("[\"{}\",\"{}\"]", json_escape(k), json_escape(v))).collect();
+                let plot_value = parsed.plot_value.map(|v| format!("{v}")).unwrap_or_else(|| "null".to_string());
+                println!("{{\"sim\":\"{}\",\"steps\":{steps},\"metrics\":[{}],\"plotValue\":{plot_value}}}", json_escape(sim_id), pairs.join(","));
+            } else {
+                for (k, v) in &parsed.pairs { println!("{k},{v}"); }
+            }
         }
         "pointer" => {
             let mut engine = AetherEngine::new();

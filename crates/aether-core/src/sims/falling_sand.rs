@@ -94,8 +94,6 @@ impl FallingSandSim {
 
     fn rand_f64(&mut self) -> f64 { (self.rand_u64() >> 11) as f64 / (1u64 << 53) as f64 }
 
-    fn idx(&self, x: usize, y: usize) -> usize { y * self.gw + x }
-
     fn set_cell(&mut self, x: isize, y: isize, e: Element, life: u8) {
         if x < 0 || y < 0 || x >= self.gw as isize || y >= self.gh as isize { return; }
         let i = y as usize * self.gw + x as usize;

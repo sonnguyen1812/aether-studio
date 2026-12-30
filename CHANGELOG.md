@@ -17,8 +17,10 @@ All notable changes to Aether are recorded here by version and development phase
 
 - Initial 13 simulations: `nbody`, `fluid`, `wave`, `pendulum`, `lorenz`, `reaction`, `plasma`, `fractal`, `quantum`, `ising`, `sandpile`, `cloth`, `boids`.
 - Extended implemented set: `kuramoto`, `rayoptics`, `dla`, `orbital3d`, `electrostatic`, `sph`, `physarum`, `lenia`, `blackhole`, `traffic`, `epidemic`, `galton`, `hard_disks`, `erosion`, `billiards`, `chladni`, `raymarch3d`, `falling_sand`, `celauto` (32 implemented simulations total).
-- Registered 5 additional placeholder simulations (`chaos_map`, `em_wave`, `soliton`, `vortex`, `wildfire`) with metadata stubs for 37 registered simulation IDs.
-- Wave 10 extended physics set: implemented `soliton` (KdV Solitons), `em_wave` (1D Maxwell EM Waves), and added `hydrogen` (Hydrogen Atom Orbitals), `brownian` (Brownian Motion & Langevin), `crystal_growth` (Dendritic Crystal Growth), and `seismic` (2D Seismic Elastic Waves), bringing the catalog to 41 registered simulations (38 implemented, 3 pending metadata stubs: `chaos_map`, `vortex`, `wildfire`).
+- Registered 5 additional placeholder simulations (`chaos_map`, `em_wave`, `soliton`, `vortex`, `wildfire`) with metadata stubs for 37 registered simulation IDs (all later implemented in Waves 10–12).
+- Wave 10 extended physics set: implemented `soliton` (KdV Solitons), `em_wave` (1D Maxwell EM Waves), and added `hydrogen` (Hydrogen Atom Orbitals), `brownian` (Brownian Motion & Langevin), `crystal_growth` (Dendritic Crystal Growth), and `seismic` (2D Seismic Elastic Waves), bringing the catalog to 41 registered simulations.
+- Wave 11: implemented the remaining registered placeholders `chaos_map` (Chaos Maps & Bifurcation), `vortex` (Point Vortex Dynamics), and `wildfire` (Wildfire Spread CA); added `rigid_body` (Rigid Body Dynamics), `percolation` (Percolation & Clusters), `gpe` (Bose-Einstein Condensate), and `elastic_beam` (Elastic Beam Buckling), bringing the catalog to 45 registered simulations (all implemented).
+- Wave 12: added `magnetic_pendulum` (Magnetic Pendulum Chaos), `spin_wave` (Spin Waves & Magnons), `mhd` (Magnetohydrodynamics), and `fourier_optics` (Fourier Optics & Diffraction), bringing the catalog to 49 registered simulations (all implemented).
 - Added physics-specific methods and optimizations: Barnes-Hut quadtree and leapfrog for `nbody`, D2Q9 LBM for `fluid`, split-step Fourier `quantum` on a fixed 128x128 grid, spatial hash grid for `sph`, fixed/capped internal grids for `physarum`, `lenia`, `reaction`, `electrostatic`, `celauto`, `blackhole`, and `raymarch3d`, and CFL substepping for `wave`.
 
 ### Phase 3: WebAssembly and native CLI
@@ -47,4 +49,5 @@ All notable changes to Aether are recorded here by version and development phase
 - Added `tests/ui_e2e.mjs` (Node 22+ ESM) as a browser UI smoke test against `aether-server` at `http://127.0.0.1:4173/`.
 - Documented the engine in `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/design.md`, and `docs/experiments.md`.
 - Added `docs/performance.md` for runtime architecture, resolution caps, spatial acceleration, profiling commands, and known limits.
-- Updated `README.md` with the full 41-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.
+- Updated `README.md` with the full 49-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.
+- Documented the Wave 11–12 simulations in `docs/simulations-extended.md`.

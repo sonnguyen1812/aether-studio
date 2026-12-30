@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 41 registered simulations (38 implemented, 3 pending metadata stubs), listed below.
+  - `sims/`: 49 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,7 +16,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (41 registered)
+## Simulations (49 registered)
 
 ### Gravity (3)
 
@@ -32,7 +32,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | --- | --- | --- | --- |
 | `fluid` | Lattice Boltzmann Fluid | Field (RGBA) | D2Q9 LBM, BGK collision, streaming, bounce-back obstacles, dye advection, thermal buoyancy, drag forcing |
 | `sph` | SPH Fluid Particles | DrawList | 2D SPH with Poly6 density, Spiky pressure, viscosity, and spatial hash grid |
-| `vortex` | Point Vortex Dynamics | DrawList | Pending implementation (metadata stub) |
+| `vortex` | Point Vortex Dynamics | DrawList | Hamiltonian 2D point vortices with softened cores, midpoint integration, circulation-coloured trails, dipole/Kármán/ring/merger/turbulence presets |
 
 ### Waves (2)
 
@@ -41,14 +41,15 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `wave` | Wave Interference | Field (RGBA) | 2D damped wave equation finite differences, CFL substepping, harmonic sources, double-slit barrier, reflections, Mach cones |
 | `soliton` | KdV Solitons | Field (RGBA) | Split-step Fourier + RK4 nonlinear KdV solver; elastic two-soliton collisions, soliton train, turbulence, wave breaking; scrolling kymograph |
 
-### Chaos (4)
+### Chaos (5)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `pendulum` | Double Pendulum Chaos | DrawList | RK4 coupled Lagrangian double pendulum, trails, sensitivity ghost ensemble |
 | `lorenz` | Strange Attractors | DrawList | RK4 on Lorenz, Rössler, Aizawa, and Thomas systems; 3D perspective projection, yaw/pitch/zoom |
 | `billiards` | Chaotic Billiards | DrawList | Elastic reflections across Sinai square, Bunimovich stadium, circular, mushroom, and triangular tables; Lyapunov pair and Poincaré section |
-| `chaos_map` | Chaos Maps & Bifurcation | DrawList | Pending implementation (metadata stub) |
+| `chaos_map` | Chaos Maps & Bifurcation | DrawList | Logistic, tent, Hénon, and standard maps; bifurcation diagram, Lyapunov curve, and cobweb orbit views with period/chaos diagnostics |
+| `magnetic_pendulum` | Magnetic Pendulum Chaos | DrawList | RK4 magnetic pendulum over 3 magnets (inverse-cube attraction), fractal basin map, damping, trails, driven/swirl presets |
 
 ### Patterns (3)
 
@@ -66,6 +67,18 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `electrostatic` | 2D Electrostatics | Field (RGBA) | 2D Poisson/Laplace solver with SOR relaxation; draggable charges and grounded conductor cells |
 | `em_wave` | 1D Maxwell EM Waves | Field (RGBA) | 1D Yee-grid FDTD solver with Mur absorbing boundaries, dielectric slab reflection/transmission, Fabry-Perot cavity, standing waves; kymograph + waveform |
 
+### Magnetism (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `spin_wave` | Spin Waves & Magnons | DrawList | 1D Heisenberg spin chain evolved with Landau-Lifshitz-Gilbert dynamics; exchange, field, anisotropy, damping, drive; projected 3D spin arrows and magnetization bar |
+
+### Plasma (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `mhd` | Magnetohydrodynamics | Field (RGBA) | 2D incompressible resistive MHD (vorticity-streamfunction + vector potential) on a 64x64 periodic grid with FFT Poisson solves; Orszag-Tang, reconnection, Kelvin-Helmholtz, magnetosonic, Taylor-Green presets |
+
 ### Fractals (2)
 
 | ID | Name | Render Mode | Method / Notes |
@@ -73,14 +86,15 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `fractal` | Fractal Explorer | Field (RGBA) | Mandelbrot, Julia, Burning Ship, Newton, Tricorn, Celtic, Phoenix, Multibrot; smooth escape-time coloring; pan and zoom |
 | `raymarch3d` | 3D Raymarched Fractals | Field (RGBA) | Sphere-traced 3D SDF studio: Mandelbulb, Mandelbox, Menger sponge, Gyroid, Torus Knot; soft shadows and AO |
 
-### Quantum (2)
+### Quantum (3)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `quantum` | Quantum Wave Packet | Field (RGBA) | 2D split-step Fourier Schrödinger solver using radix-2 `fft2d` on a 128x128 complex grid |
 | `hydrogen` | Hydrogen Atom Orbitals | Field (RGBA) | Analytic hydrogenic ψ_nlm cross-sections (n ≤ 4) with Laguerre radial functions, real spherical harmonics, phase hue, nodal contours, hybrid superposition |
+| `gpe` | Bose-Einstein Condensate | Field (RGBA) | 2D Gross-Pitaevskii equation via Strang split-step Fourier on a 64x64 grid; vortex lattices, dark solitons, breathing/dipole modes, quantum turbulence |
 
-### Statistical (5)
+### Statistical (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -89,12 +103,15 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `galton` | Galton Board & Monte Carlo | DrawList | Peg-board binomial histogram with theoretical normal curve; Monte Carlo Pi and 2D random walk modes |
 | `hard_disks` | Hard-Disk Molecular Dynamics | DrawList | Elastic disk-disk and wall collisions, velocity rescaling thermostat, Maxwell-Boltzmann comparison |
 | `brownian` | Brownian Motion & Langevin | DrawList | Overdamped 2D Langevin particles with drag, thermal noise, drift, optical trap, active self-propulsion; trails and MSD(t) vs 4Dt inset |
+| `percolation` | Percolation & Clusters | DrawList | 96x96 site/bond/invasion/sweep percolation with union-find cluster labeling, spanning detection, and p vs p_c ≈ 0.5927 threshold bar |
 
-### Mechanics (1)
+### Mechanics (3)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `cloth` | Mass-Spring Cloth | DrawList | Verlet integration with structural, shear, and bend constraints; gravity, wind, pressure, tearing, collisions |
+| `rigid_body` | Rigid Body Dynamics | DrawList | RK4 Euler equations with quaternion orientation, Dzhanibekov flip, principal-axis wireframe, rotational energy and angular momentum diagnostics |
+| `elastic_beam` | Elastic Beam Buckling | DrawList | Discrete elastica (bending stiffness + inextensible constraints), Verlet stepping, cantilever sag, Euler buckling, bridge sag, driven oscillator, snap arch |
 
 ### Emergence (3)
 
@@ -104,11 +121,12 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `kuramoto` | Kuramoto Synchronization | DrawList | Coupled phase oscillators on a circle; spontaneous synchronization and order parameter |
 | `physarum` | Physarum Slime Mold | Field (RGBA) | Slime-mold agents sense trails at three angles, steer, deposit pheromone, and diffuse on a toroidal grid |
 
-### Optics (1)
+### Optics (2)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `rayoptics` | Ray Optics Lab | DrawList | 2D geometric ray tracing: mirrors, thin lenses, Snell refraction, prism dispersion, total internal reflection |
+| `fourier_optics` | Fourier Optics & Diffraction | Field (RGBA) | FFT scalar diffraction on a 64x64 grid: single/double slit, Airy disk, hexagonal aperture, grating; Fraunhofer/Fresnel propagation, log intensity |
 
 ### Growth (1)
 
@@ -124,7 +142,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `epidemic` | Spatial Epidemic SIR | Field (RGBA) | Spatial SIR/SEIR cellular epidemic (S/I/R/V); left-drag infects, right-drag isolates |
 | `falling_sand` | Falling Sand Automaton | Field (RGBA) | Powder and fluid sandbox: sand piles, water flow, fire combustion, evaporation, steam, plant growth |
 | `celauto` | Cellular Automata Zoo | Field (RGBA) | Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld, Langton's Ant with paint brushes |
-| `wildfire` | Wildfire Spread CA | DrawList | Pending implementation (metadata stub) |
+| `wildfire` | Wildfire Spread CA | Field (RGBA) | 140x100 terrain-heightmap forest-fire CA: fuel, burning, wind-blown embers, ash, water firebreaks; wind/slope/moisture; left ignites, right paints firebreak |
 
 ### Geophysics (2)
 
@@ -272,7 +290,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 41 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 49 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

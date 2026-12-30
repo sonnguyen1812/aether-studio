@@ -115,10 +115,6 @@ impl PhysarumSim {
         gy * GW + gx
     }
 
-    fn sample_trail(&self, x: f32, y: f32) -> f32 {
-        self.trail[Self::cell_idx(x, y)]
-    }
-
     fn stamp_blob(trail: &mut [f32], cx: f32, cy: f32, radius: f32, amount: f32) {
         let r = radius.max(1.0);
         let r2 = r * r;

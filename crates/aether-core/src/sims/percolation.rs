@@ -136,7 +136,11 @@ impl PercolationSim {
     fn cell_at(&self, x: f32, y: f32, w: u32, h: u32) -> Option<usize> {
         let cs = self.cell_size as f32;
         let (c, r) = (((x - (w as f32 - G as f32 * cs) * 0.5) / cs).floor() as i32, ((y - (h as f32 - G as f32 * cs) * 0.5) / cs).floor() as i32);
-        (c >= 0 && c < G as i32 && r >= 0 && r < G as i32).then_some(r as usize * G + c as usize)
+        if c >= 0 && c < G as i32 && r >= 0 && r < G as i32 {
+            Some(r as usize * G + c as usize)
+        } else {
+            None
+        }
     }
 }
 

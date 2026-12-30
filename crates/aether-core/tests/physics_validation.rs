@@ -911,3 +911,164 @@ fn seismic_p_wave_propagates_at_vp_and_energy_finite() {
     assert!(energy.is_finite() && energy >= 0.0 && energy < 1e3, "bad seismic energy: {energy}");
     assert!(max_amp.is_finite() && max_amp > 0.0 && max_amp < 100.0, "bad seismic peak: {max_amp}");
 }
+
+#[test]
+fn rigid_body_torque_free_conserves_energy_and_angular_momentum() {
+    use aether_core::sims::rigid_body::RigidBodySim;
+    let mut sim = RigidBodySim::new(800, 600, 1337);
+    sim.apply_preset("dzhanibekov");
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.set_param("gravity_torque", ParamValue::Float(0.0));
+    let energy0 = metric_f64(&sim, "Rotational energy");
+    let momentum0 = metric_f64(&sim, "Angular momentum L");
+    assert!(energy0.is_finite() && energy0 > 0.0, "bad initial energy: {energy0}");
+    assert!(momentum0.is_finite() && momentum0 > 0.0, "bad initial momentum: {momentum0}");
+    for _ in 0..240 {
+        sim.step(1.0 / 60.0);
+    }
+    let energy1 = metric_f64(&sim, "Rotational energy");
+    let momentum1 = metric_f64(&sim, "Angular momentum L");
+    let quat_err = metric_f64(&sim, "Quat norm error");
+    let energy_drift = ((energy1 - energy0) / energy0).abs();
+    let momentum_drift = ((momentum1 - momentum0) / momentum0).abs();
+    assert!(energy_drift < 1e-3, "torque-free energy drifted: {energy0} -> {energy1}");
+    assert!(momentum_drift < 1e-3, "torque-free angular momentum drifted: {momentum0} -> {momentum1}");
+    assert!(quat_err.is_finite() && quat_err < 1e-6, "quaternion norm drifted: {quat_err}");
+    assert_eq!(metric_f64(&sim, "Steps"), 240.0);
+}
+
+#[test]
+fn percolation_threshold_connectivity_and_spanning_cluster() {
+    use aether_core::sims::percolation::PercolationSim;
+    let mut sim = PercolationSim::new(800, 600, 1337);
+    sim.set_param("occupancy", ParamValue::Float(0.0));
+    assert_eq!(metric_f64(&sim, "Occupied Fraction"), 0.0);
+    assert_eq!(metric_f64(&sim, "Cluster Count"), 0.0);
+    assert_eq!(metric_f64(&sim, "Largest Cluster"), 0.0);
+    assert_eq!(metric_f64(&sim, "Spanning"), 0.0);
+
+    sim.set_param("occupancy", ParamValue::Float(1.0));
+    assert_eq!(metric_f64(&sim, "Occupied Fraction"), 1.0);
+    assert_eq!(metric_f64(&sim, "Cluster Count"), 1.0);
+    assert_eq!(metric_f64(&sim, "Largest Cluster"), 96.0 * 96.0);
+    assert_eq!(metric_f64(&sim, "Spanning"), 1.0);
+    assert!((metric_f64(&sim, "Order Parameter") - 1.0).abs() < 1e-3);
+
+    sim.set_param("occupancy", ParamValue::Float(0.25));
+    let low_clusters = metric_f64(&sim, "Cluster Count");
+    let low_largest = metric_f64(&sim, "Largest Cluster");
+    sim.set_param("occupancy", ParamValue::Float(0.60));
+    let threshold_clusters = metric_f64(&sim, "Cluster Count");
+    let threshold_largest = metric_f64(&sim, "Largest Cluster");
+    assert!(
+        threshold_clusters < low_clusters,
+        "cluster count should drop at threshold: p=0.25 -> {low_clusters}, p=0.60 -> {threshold_clusters}"
+    );
+    assert!(
+        threshold_largest > low_largest,
+        "largest cluster should grow at threshold: p=0.25 -> {low_largest}, p=0.60 -> {threshold_largest}"
+    );
+    let occ = metric_f64(&sim, "Occupied Fraction");
+    assert!(occ > 0.55 && occ < 0.65, "unexpected occupied fraction at p=0.60: {occ}");
+}
+
+#[test]
+fn gpe_conserves_norm_and_evolves_vortex_and_dipole_presets() {
+    use aether_core::sims::gpe::GpeSim;
+    let render = |sim: &mut GpeSim| -> Vec<u8> {
+        let mut buf = vec![0u8; 128 * 128 * 4];
+        assert!(sim.render_field(&mut buf, 128, 128, "copper"));
+        assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+        buf
+    };
+
+    let mut sim = GpeSim::new(128, 128, 7);
+    sim.apply_preset("vortex_lattice");
+    let norm0 = metric_f64(&sim, "Norm (particles)");
+    assert!(norm0.is_finite() && (norm0 - 1.0).abs() < 1e-3, "initial norm off: {norm0}");
+    assert!(metric_f64(&sim, "Vortices") >= 2.0, "vortex lattice preset should imprint vortices");
+    let before = render(&mut sim);
+    let colors: HashSet<[u8; 3]> = before.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(colors.len() > 8, "density render should be non-uniform, got {} colors", colors.len());
+
+    for _ in 0..40 {
+        sim.step(1.0 / 60.0);
+    }
+    let norm1 = metric_f64(&sim, "Norm (particles)");
+    let drift = ((norm1 - norm0) / norm0).abs();
+    assert!(norm1.is_finite() && drift < 0.02, "norm drifted by {drift}: {norm0} -> {norm1}");
+    assert_eq!(metric_f64(&sim, "Steps"), 40.0);
+    let peak = metric_f64(&sim, "Peak Density");
+    let energy = metric_f64(&sim, "Energy");
+    assert!(peak.is_finite() && peak > 0.0, "bad peak density: {peak}");
+    assert!(energy.is_finite(), "non-finite GPE energy: {energy}");
+    let after = render(&mut sim);
+    assert_ne!(before, after, "vortex lattice state should evolve");
+
+    sim.apply_preset("dipole_oscillation");
+    let dipole_norm0 = metric_f64(&sim, "Norm (particles)");
+    let dipole_before = render(&mut sim);
+    for _ in 0..40 {
+        sim.step(1.0 / 60.0);
+    }
+    let dipole_norm1 = metric_f64(&sim, "Norm (particles)");
+    let dipole_drift = ((dipole_norm1 - dipole_norm0) / dipole_norm0).abs();
+    assert!(dipole_drift < 0.02, "dipole norm drifted by {dipole_drift}");
+    let dipole_after = render(&mut sim);
+    assert_ne!(dipole_before, dipole_after, "dipole oscillation state should evolve");
+}
+
+#[test]
+fn elastic_beam_cantilever_sags_column_buckles_and_renders() {
+    use aether_core::sims::elastic_beam::ElasticBeamSim;
+    let mut cantilever = ElasticBeamSim::new(800, 600, 42);
+    cantilever.apply_preset("cantilever_sag");
+    cantilever.set_param("gravity", ParamValue::Float(800.0));
+    cantilever.set_param("stiffness", ParamValue::Float(2.5));
+    cantilever.set_param("damping", ParamValue::Float(0.05));
+    assert_eq!(metric_f64(&cantilever, "Max Deflection"), 0.0);
+    for _ in 0..180 {
+        cantilever.step(1.0 / 60.0);
+    }
+    let sag = metric_f64(&cantilever, "Max Deflection");
+    assert!(sag > 10.0, "cantilever should sag under gravity: {sag} px");
+    assert!(metric_f64(&cantilever, "Energy").is_finite());
+    assert_eq!(metric_f64(&cantilever, "Steps"), 180.0);
+    let mut dl = DrawList::default();
+    assert!(cantilever.render_drawlist(&mut dl, 800, 600));
+    assert!(!dl.segments.is_empty(), "elastic beam render should emit segments");
+    assert!(!dl.circles.is_empty(), "elastic beam render should emit circles");
+    assert_drawlist_finite(&dl, -100.0, 900.0, -100.0, 700.0);
+
+    let make_column = |compression: f64| -> ElasticBeamSim {
+        let mut s = ElasticBeamSim::new(800, 600, 7);
+        s.apply_preset("buckling_column");
+        s.set_param("gravity", ParamValue::Float(0.0));
+        s.set_param("stiffness", ParamValue::Float(2.0));
+        s.set_param("compression", ParamValue::Float(compression));
+        s.set_param("damping", ParamValue::Float(0.05));
+        s
+    };
+    let mut straight = make_column(0.0);
+    let mut buckled = make_column(0.35);
+    for _ in 0..240 {
+        straight.step(1.0 / 60.0);
+        buckled.step(1.0 / 60.0);
+    }
+    let lateral = |sim: &mut ElasticBeamSim| -> f64 {
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600));
+        let ys: Vec<f64> = dl.circles.chunks_exact(7).map(|c| c[1] as f64).collect();
+        assert_eq!(ys.len(), 36, "expected one circle per beam node");
+        let y0 = ys[0];
+        ys.iter().map(|y| (y - y0).abs()).fold(0.0f64, f64::max)
+    };
+    let straight_lateral = lateral(&mut straight);
+    let buckled_lateral = lateral(&mut buckled);
+    assert!(buckled_lateral > 10.0, "compressed column should buckle laterally: {buckled_lateral} px");
+    assert!(
+        buckled_lateral > straight_lateral * 5.0 + 2.0,
+        "compression must increase lateral deflection: straight={straight_lateral}, buckled={buckled_lateral}"
+    );
+    assert!(metric_f64(&buckled, "Mode") >= 2.0, "buckled column should have mode >= 2");
+}

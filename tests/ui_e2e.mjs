@@ -40,11 +40,20 @@ const result = await page.evaluate(async () => {
     return { ok: false, fails: ["app did not boot: window.__aether unavailable"], sims: 0 };
   }
   const A = window.__aether;
+  // Pause the continuous rAF loop so heavy drawlist sims don't stall headless software rendering.
+  if (A.running) {
+    const playBtn = document.getElementById("btn-play");
+    if (playBtn) playBtn.click(); else if (A.togglePlay) A.togglePlay();
+  }
   const ids = Array.from(document.querySelectorAll("#sim-select option")).map((o) => o.value).filter(Boolean);
   if (!ids.length) fail("no simulations in #sim-select");
 
   for (const btnId of ["btn-play", "btn-step", "btn-reset", "btn-fullscreen", "export-png-btn", "export-csv-btn", "copy-url-btn", "random-seed-btn", "random-params-btn", "next-preset-btn"]) {
     if (!document.getElementById(btnId)) fail("missing #" + btnId);
+  }
+  for (const btnId of ["export-png-btn", "export-csv-btn", "copy-url-btn"]) {
+    const btn = document.getElementById(btnId);
+    if (btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true")) fail("#" + btnId + " is disabled");
   }
 
   let simsOk = 0;
@@ -70,6 +79,7 @@ const result = await page.evaluate(async () => {
         if (A.running === before) fail("play/pause did not toggle running");
         document.getElementById("btn-play").click();
         if (A.running !== before) fail("play/pause did not restore running");
+        if (A.running) document.getElementById("btn-play").click();
         document.getElementById("btn-step").click();
         document.getElementById("btn-reset").click();
         const pb = document.querySelector("#preset-list .preset-btn");
