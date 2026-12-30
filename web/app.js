@@ -882,6 +882,8 @@ function wireEvents() {
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
+    else if (e.key === "t" || e.key === "T") toggleTheme();
+    else if (e.key === "s" || e.key === "S") toggleFavorite();
     else if (e.key === "[" || e.key === "]") { e.preventDefault(); cyclePreset(e.key === "]" ? 1 : -1); }
     else if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -890,7 +892,7 @@ function wireEvents() {
   });
 }
 
-const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
+const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
 function toggleHelp(force) {
   if (!helpOverlay) {
     const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });

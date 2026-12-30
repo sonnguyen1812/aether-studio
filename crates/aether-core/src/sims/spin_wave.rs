@@ -43,7 +43,7 @@ impl V3 {
 }
 
 pub struct SpinWaveSim {
-    width: u32, height: u32, seed: u64, rng: u64,
+    width: u32, seed: u64, rng: u64,
     spins: Vec<V3>, bonds: Vec<f64>,
     exchange_j: f64, field_b: f64, anisotropy: f64, damping: f64,
     twist_angle: f64, drive_freq: f64, drive_amp: f64, time_scale: f64,
@@ -63,9 +63,9 @@ impl SpinWaveSim {
         default_colormap: "copper",
     };
 
-    pub fn new(width: u32, height: u32, seed: u64) -> Self {
+    pub fn new(width: u32, _height: u32, seed: u64) -> Self {
         let mut sim = Self {
-            width: width.max(64), height: height.max(64), seed: seed.max(1), rng: seed.max(1),
+            width: width.max(64), seed: seed.max(1), rng: seed.max(1),
             spins: vec![V3::new(0.0, 0.0, 1.0); N], bonds: vec![1.0; N],
             exchange_j: 1.0, field_b: 0.5, anisotropy: 0.2, damping: 0.02,
             twist_angle: 0.0, drive_freq: 0.8, drive_amp: 0.0, time_scale: 1.0,
@@ -173,9 +173,8 @@ impl SpinWaveSim {
 
 impl Simulation for SpinWaveSim {
     fn meta(&self) -> &'static SimMeta { &Self::META }
-    fn resize(&mut self, width: u32, height: u32) {
+    fn resize(&mut self, width: u32, _height: u32) {
         self.width = width.max(64);
-        self.height = height.max(64);
     }
 
     fn reset(&mut self) {

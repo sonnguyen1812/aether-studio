@@ -1,5 +1,5 @@
 use aether_core::engine::colormaps::colormap_name;
-use aether_core::engine::{json_escape, AetherEngine};
+use aether_core::engine::{json_escape, AetherEngine, ParamValue};
 use aether_core::math::fft::fft1d;
 use aether_core::math::ode::{rk4_step, velocity_verlet_step};
 use aether_core::sims::all_meta;
@@ -155,6 +155,367 @@ fn figure8_study(total_steps: u32) -> (Vec<(u32, f64)>, f64) {
     (samples, max_drift)
 }
 
+fn parse_metric_number(raw: &str) -> Option<f64> {
+    let s = raw.trim().trim_end_matches('%');
+    if let Ok(v) = s.parse::<f64>() { return Some(v); }
+    let tok: String = s.chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E')).collect();
+    tok.parse::<f64>().ok()
+}
+
+fn metric_value(json: &str, key: &str) -> Option<f64> {
+    let needle = format!("[\"{key}\",\"");
+    let start = json.find(needle.as_str())? + needle.len();
+    let rest = &json[start..];
+    let end = rest.find('"')?;
+    parse_metric_number(&rest[..end])
+}
+
+fn plot_value(json: &str) -> Option<f64> {
+    let needle = "\"plotValue\":";
+    let start = json.rfind(needle)? + needle.len();
+    let rest = &json[start..];
+    if rest.starts_with("null") { return None; }
+    let end = rest.find(|c| c == ',' || c == '}').unwrap_or(rest.len());
+    rest[..end].trim().parse::<f64>().ok()
+}
+
+fn engine_metrics(engine: &mut AetherEngine) -> String {
+    String::from_utf8_lossy(engine.metrics_json()).to_string()
+}
+
+fn soliton_study() -> String {
+    let dts = [0.02, 0.01, 0.005];
+    let t_end = 0.8;
+    let mut rows = Vec::new();
+    let mut errs = Vec::new();
+    let mut max_l2 = 0.0f64;
+    let mut finite = true;
+    for &dt in &dts {
+        let mut engine = AetherEngine::new();
+        if !engine.create("soliton", 256, 192, 1337) { finite = false; continue; }
+        engine.apply_preset("single_soliton");
+        engine.set_param("damping", ParamValue::Float(0.0));
+        engine.set_param("time_scale", ParamValue::Float(1.0));
+        engine.set_param("dt", ParamValue::Float(dt));
+        engine.reset();
+        let j0 = engine_metrics(&mut engine);
+        let amp0 = plot_value(&j0).unwrap_or(f64::NAN);
+        let l2_0 = metric_value(&j0, "L2 Norm").unwrap_or(f64::NAN);
+        let steps = ((t_end / dt).round() as u32).max(1);
+        for _ in 0..steps {
+            engine.step(1.0 / 60.0);
+            let j = engine_metrics(&mut engine);
+            if let Some(l2) = metric_value(&j, "L2 Norm") {
+                if l2_0.is_finite() && l2_0 > 0.0 { max_l2 = max_l2.max((l2 - l2_0).abs() / l2_0); }
+            }
+        }
+        let j1 = engine_metrics(&mut engine);
+        let amp1 = plot_value(&j1).unwrap_or(f64::NAN);
+        let err = if amp0.is_finite() && amp0 > 0.0 && amp1.is_finite() { ((amp1 - amp0) / amp0).abs() } else { f64::NAN };
+        if !err.is_finite() { finite = false; }
+        errs.push(err);
+        rows.push((dt, err, max_l2));
+    }
+    let orders = observed_order(&dts, &errs);
+    let mean = mean_order(&orders);
+    let rows_json: Vec<String> = rows.iter().enumerate().map(|(i, &(dt, err, _))| format!("{{\"dt\":{},\"ampError\":{},\"observedOrder\":{}}}", jf(dt), jf(err), jopt(orders[i]))).collect();
+    format!("{{\"preset\":\"single_soliton\",\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"maxL2Drift\":{},\"finite\":{finite}}}", jf(t_end), rows_json.join(","), jopt(mean), jf(max_l2))
+}
+
+fn em_wave_study() -> String {
+    let cfls = [0.8, 0.4, 0.2];
+    let t_end = 120.0;
+    let mut rows = Vec::new();
+    let mut drifts = Vec::new();
+    let mut finite = true;
+    for &cfl in &cfls {
+        let mut engine = AetherEngine::new();
+        if !engine.create("em_wave", 320, 240, 1337) { finite = false; continue; }
+        engine.apply_preset("vacuum_pulse");
+        engine.set_param("damping", ParamValue::Float(0.0));
+        engine.set_param("dt", ParamValue::Float(cfl));
+        engine.reset();
+        let e0 = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+        let steps = ((t_end / cfl).round() as u32).max(1);
+        let mut max_drift = 0.0f64;
+        for _ in 0..steps {
+            engine.step(1.0 / 60.0);
+            let e = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+            if e0.is_finite() && e0 > 0.0 && e.is_finite() { max_drift = max_drift.max((e - e0).abs() / e0); }
+        }
+        let e1 = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+        let final_drift = if e0.is_finite() && e0 > 0.0 && e1.is_finite() { ((e1 - e0) / e0).abs() } else { f64::NAN };
+        if !max_drift.is_finite() { finite = false; }
+        drifts.push(max_drift);
+        rows.push((cfl, final_drift, max_drift));
+    }
+    let orders = observed_order(&cfls, &drifts);
+    let mean = mean_order(&orders);
+    let rows_json: Vec<String> = rows.iter().enumerate().map(|(i, &(cfl, fd, md))| format!("{{\"cfl\":{},\"finalEnergyDrift\":{},\"maxEnergyDrift\":{},\"observedOrder\":{}}}", jf(cfl), jf(fd), jf(md), jopt(orders[i]))).collect();
+    format!("{{\"preset\":\"vacuum_pulse\",\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"finite\":{finite}}}", jf(t_end), rows_json.join(","), jopt(mean))
+}
+
+fn hydrogen_study() -> String {
+    let presets = ["1s", "2s", "2p", "3d", "4f", "hybrid"];
+    let mut engine = AetherEngine::new();
+    let mut rows = Vec::new();
+    let (mut max_e_err, mut max_r_err, mut finite) = (0.0f64, 0.0f64, true);
+    if engine.create("hydrogen", 320, 240, 1337) {
+        for &preset in &presets {
+            engine.apply_preset(preset);
+            let j = engine_metrics(&mut engine);
+            let n = metric_value(&j, "n").unwrap_or(f64::NAN);
+            let l = metric_value(&j, "l").unwrap_or(f64::NAN);
+            let e = plot_value(&j).unwrap_or(f64::NAN);
+            let r = metric_value(&j, "Mean Radius ⟨r⟩").unwrap_or(f64::NAN);
+            let dens = metric_value(&j, "Max Density |ψ|²").unwrap_or(f64::NAN);
+            let exp_e = -13.6 / (n * n);
+            let exp_r = 0.5 * (3.0 * n * n - l * (l + 1.0));
+            let e_err = (e - exp_e).abs();
+            let r_err = (r - exp_r).abs();
+            if !(n.is_finite() && l.is_finite() && e.is_finite() && r.is_finite() && dens.is_finite()) { finite = false; }
+            if e_err.is_finite() { max_e_err = max_e_err.max(e_err); } else { finite = false; }
+            if r_err.is_finite() { max_r_err = max_r_err.max(r_err); } else { finite = false; }
+            rows.push(format!("{{\"preset\":\"{preset}\",\"n\":{},\"l\":{},\"energyEv\":{},\"expectedEnergyEv\":{},\"energyError\":{},\"meanRadius\":{},\"expectedRadius\":{},\"radiusError\":{},\"maxDensity\":{}}}", jf(n), jf(l), jf(e), jf(exp_e), jf(e_err), jf(r), jf(exp_r), jf(r_err), jf(dens)));
+        }
+    } else { finite = false; }
+    format!("{{\"rows\":[{}],\"maxEnergyError\":{},\"maxRadiusError\":{},\"finite\":{finite}}}", rows.join(","), jf(max_e_err), jf(max_r_err))
+}
+
+fn brownian_study() -> String {
+    let counts = [60u32, 120, 300];
+    let t_end = 2.0;
+    let expected_msd = 4.0 * (6.0 / 0.6) * t_end;
+    let mut rows = Vec::new();
+    let (mut max_err, mut finite) = (0.0f64, true);
+    for &pc in &counts {
+        let mut engine = AetherEngine::new();
+        if !engine.create("brownian", 640, 480, 1337) { finite = false; continue; }
+        engine.apply_preset("free_diffusion");
+        for (k, v) in [("particle_count", pc as f64), ("temperature", 6.0), ("drag", 0.6), ("trap_strength", 0.0), ("drift_x", 0.0), ("drift_y", 0.0), ("active_speed", 0.0), ("dt", 0.01)] {
+            engine.set_param(k, ParamValue::Float(v));
+        }
+        engine.reset();
+        for _ in 0..200 { engine.step(1.0 / 60.0); }
+        let j = engine_metrics(&mut engine);
+        let msd = plot_value(&j).unwrap_or(f64::NAN);
+        let speed = metric_value(&j, "Mean speed").unwrap_or(f64::NAN);
+        let err = if msd.is_finite() { ((msd - expected_msd) / expected_msd).abs() } else { f64::NAN };
+        if !err.is_finite() { finite = false; } else { max_err = max_err.max(err); }
+        rows.push(format!("{{\"particles\":{pc},\"msd\":{},\"expectedMsd\":{},\"relativeError\":{},\"meanSpeed\":{}}}", jf(msd), jf(expected_msd), jf(err), jf(speed)));
+    }
+    format!("{{\"preset\":\"free_diffusion\",\"tEnd\":{},\"expectedMsd\":{},\"rows\":[{}],\"maxRelativeError\":{},\"finite\":{finite}}}", jf(t_end), jf(expected_msd), rows.join(","), jf(max_err))
+}
+
+fn crystal_growth_study() -> String {
+    let mut engine = AetherEngine::new();
+    let (mut rows, mut finite) = (Vec::new(), true);
+    let mut prev_frac = -1.0f64;
+    let mut monotonic = true;
+    if engine.create("crystal_growth", 280, 280, 1337) {
+        engine.apply_preset("snowflake");
+        engine.set_param("time_scale", ParamValue::Float(1.0));
+        engine.reset();
+        for &target in &[10u32, 20, 40] {
+            while metric_value(&engine_metrics(&mut engine), "Steps").unwrap_or(0.0) < target as f64 {
+                engine.step(1.0 / 60.0);
+            }
+            let j = engine_metrics(&mut engine);
+            let frac = metric_value(&j, "Crystal Fraction").unwrap_or(f64::NAN);
+            let rad = metric_value(&j, "Radius").unwrap_or(f64::NAN);
+            let tips = metric_value(&j, "Branches / Tips").unwrap_or(f64::NAN);
+            let sym = metric_value(&j, "Mean Symmetry").unwrap_or(f64::NAN);
+            if !(frac.is_finite() && rad.is_finite() && tips.is_finite() && sym.is_finite()) { finite = false; }
+            if frac < prev_frac { monotonic = false; }
+            prev_frac = frac;
+            rows.push(format!("{{\"steps\":{target},\"crystalFraction\":{},\"radius\":{},\"tips\":{},\"meanSymmetry\":{}}}", jf(frac), jf(rad), jf(tips), jf(sym)));
+        }
+    } else { finite = false; }
+    format!("{{\"preset\":\"snowflake\",\"samples\":[{}],\"monotonic\":{monotonic},\"finite\":{finite}}}", rows.join(","))
+}
+
+fn seismic_study() -> String {
+    let presets = ["earthquake", "layered", "basin", "fault", "lamb"];
+    let mut engine = AetherEngine::new();
+    let (mut rows, mut finite) = (Vec::new(), true);
+    let mut p_faster = true;
+    if engine.create("seismic", 160, 120, 1337) {
+        for &preset in &presets {
+            engine.apply_preset(preset);
+            engine.set_param("damping", ParamValue::Float(0.9));
+            engine.reset();
+            let mut max_e = 0.0f64;
+            let mut max_a = 0.0f64;
+            for _ in 0..20 {
+                engine.step(1.0 / 60.0);
+                let j = engine_metrics(&mut engine);
+                let e = plot_value(&j).unwrap_or(f64::NAN);
+                let a = metric_value(&j, "Max Amplitude").unwrap_or(f64::NAN);
+                if e.is_finite() { max_e = max_e.max(e); } else { finite = false; }
+                if a.is_finite() { max_a = max_a.max(a); } else { finite = false; }
+            }
+            let j = engine_metrics(&mut engine);
+            let e = plot_value(&j).unwrap_or(f64::NAN);
+            let p_front = metric_value(&j, "P Front Radius").unwrap_or(f64::NAN);
+            let s_front = metric_value(&j, "S Front Radius").unwrap_or(f64::NAN);
+            if !(e.is_finite() && p_front.is_finite() && s_front.is_finite()) { finite = false; }
+            if !(p_front >= s_front) { p_faster = false; }
+            rows.push(format!("{{\"preset\":\"{preset}\",\"finalEnergy\":{},\"maxEnergy\":{},\"maxAmplitude\":{},\"pFront\":{},\"sFront\":{}}}", jf(e), jf(max_e), jf(max_a), jf(p_front), jf(s_front)));
+        }
+    } else { finite = false; }
+    format!("{{\"steps\":20,\"rows\":[{}],\"pFasterThanS\":{p_faster},\"finite\":{finite}}}", rows.join(","))
+}
+
+fn rigid_body_study() -> String {
+    let tss = [0.5, 1.0, 2.0];
+    let t_end = 4.0;
+    let mut rows = Vec::new();
+    let mut errs = Vec::new();
+    let mut finite = true;
+    for &ts in &tss {
+        let mut engine = AetherEngine::new();
+        if !engine.create("rigid_body", 320, 240, 1337) { finite = false; continue; }
+        engine.apply_preset("dzhanibekov");
+        engine.set_param("time_scale", ParamValue::Float(ts));
+        engine.reset();
+        let e0 = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+        let steps = ((t_end / ((1.0 / 60.0) * ts)).round() as u32).max(1);
+        let mut max_drift = 0.0f64;
+        for _ in 0..steps {
+            engine.step(1.0 / 60.0);
+            let e = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+            if e0.is_finite() && e0 > 0.0 && e.is_finite() { max_drift = max_drift.max((e - e0).abs() / e0); }
+        }
+        let j = engine_metrics(&mut engine);
+        let e1 = plot_value(&j).unwrap_or(f64::NAN);
+        let final_drift = if e0.is_finite() && e0 > 0.0 && e1.is_finite() { ((e1 - e0) / e0).abs() } else { f64::NAN };
+        let qerr = metric_value(&j, "Quat norm error").unwrap_or(f64::NAN);
+        if !max_drift.is_finite() || !qerr.is_finite() { finite = false; }
+        errs.push(max_drift);
+        rows.push((ts, final_drift, max_drift, qerr));
+    }
+    let orders = observed_order(&tss, &errs);
+    let mean = mean_order(&orders);
+    let rows_json: Vec<String> = rows.iter().enumerate().map(|(i, &(ts, fd, md, qe))| format!("{{\"timeScale\":{},\"finalEnergyDrift\":{},\"maxEnergyDrift\":{},\"quatNormError\":{},\"observedOrder\":{}}}", jf(ts), jf(fd), jf(md), jf(qe), jopt(orders[i]))).collect();
+    format!("{{\"preset\":\"dzhanibekov\",\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"finite\":{finite}}}", jf(t_end), rows_json.join(","), jopt(mean))
+}
+
+fn percolation_study() -> String {
+    let ps = [0.0, 0.25, 0.60, 0.5927, 0.68, 1.0];
+    let mut engine = AetherEngine::new();
+    let (mut rows, mut finite) = (Vec::new(), true);
+    let mut empty_ok = false;
+    let mut full_ok = false;
+    let mut span_above = false;
+    if engine.create("percolation", 640, 480, 1337) {
+        for &p in &ps {
+            engine.set_param("occupancy", ParamValue::Float(p));
+            let j = engine_metrics(&mut engine);
+            let occ = metric_value(&j, "Occupied Fraction").unwrap_or(f64::NAN);
+            let cc = metric_value(&j, "Cluster Count").unwrap_or(f64::NAN);
+            let lc = metric_value(&j, "Largest Cluster").unwrap_or(f64::NAN);
+            let op = metric_value(&j, "Order Parameter").unwrap_or(f64::NAN);
+            let sp = metric_value(&j, "Spanning").unwrap_or(0.0) > 0.5;
+            if !(occ.is_finite() && cc.is_finite() && lc.is_finite() && op.is_finite()) { finite = false; }
+            if p == 0.0 && cc == 0.0 && !sp { empty_ok = true; }
+            if p == 1.0 && cc == 1.0 && (lc - 9216.0).abs() < 1e-6 && sp { full_ok = true; }
+            if p >= 0.68 && sp { span_above = true; }
+            rows.push(format!("{{\"occupancy\":{},\"occupiedFraction\":{},\"clusterCount\":{},\"largestCluster\":{},\"orderParameter\":{},\"spanning\":{sp}}}", jf(p), jf(occ), jf(cc), jf(lc), jf(op)));
+        }
+    } else { finite = false; }
+    format!("{{\"pc\":0.592746,\"rows\":[{}],\"emptyOk\":{empty_ok},\"fullOk\":{full_ok},\"spanningAbovePc\":{span_above},\"finite\":{finite}}}", rows.join(","))
+}
+
+fn gpe_study() -> String {
+    let dts = [0.04, 0.02, 0.01];
+    let t_end = 1.6;
+    let mut rows = Vec::new();
+    let (mut max_norm_drift, mut finite) = (0.0f64, true);
+    for &dt in &dts {
+        let mut engine = AetherEngine::new();
+        if !engine.create("gpe", 192, 192, 1337) { finite = false; continue; }
+        engine.apply_preset("vortex_lattice");
+        engine.set_param("dt", ParamValue::Float(dt));
+        engine.set_param("time_scale", ParamValue::Float(1.0));
+        engine.reset();
+        let norm0 = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+        let steps = ((t_end / dt).round() as u32).max(1);
+        let mut drift = 0.0f64;
+        for _ in 0..steps {
+            engine.step(1.0 / 60.0);
+            let n = plot_value(&engine_metrics(&mut engine)).unwrap_or(f64::NAN);
+            if norm0.is_finite() && norm0 > 0.0 && n.is_finite() { drift = drift.max((n - norm0).abs() / norm0); }
+        }
+        let j = engine_metrics(&mut engine);
+        let n1 = plot_value(&j).unwrap_or(f64::NAN);
+        let energy = metric_value(&j, "Energy").unwrap_or(f64::NAN);
+        let vortices = metric_value(&j, "Vortices").unwrap_or(f64::NAN);
+        if !drift.is_finite() || !energy.is_finite() || !vortices.is_finite() { finite = false; } else { max_norm_drift = max_norm_drift.max(drift); }
+        rows.push(format!("{{\"dt\":{},\"maxNormDrift\":{},\"finalNorm\":{},\"energy\":{},\"vortices\":{}}}", jf(dt), jf(drift), jf(n1), jf(energy), jf(vortices)));
+    }
+    format!("{{\"preset\":\"vortex_lattice\",\"tEnd\":{},\"rows\":[{}],\"maxNormDrift\":{},\"normConserved\":{},\"finite\":{finite}}}", jf(t_end), rows.join(","), jf(max_norm_drift), max_norm_drift < 1e-6)
+}
+
+fn elastic_beam_study() -> String {
+    let presets = ["cantilever_sag", "buckling_column", "bridge_span", "driven_oscillator", "snap_arch"];
+    let mut engine = AetherEngine::new();
+    let (mut rows, mut finite) = (Vec::new(), true);
+    if engine.create("elastic_beam", 320, 240, 1337) {
+        for &preset in &presets {
+            engine.apply_preset(preset);
+            for _ in 0..30 { engine.step(1.0 / 60.0); }
+            let j = engine_metrics(&mut engine);
+            let defl = plot_value(&j).unwrap_or(f64::NAN);
+            let energy = metric_value(&j, "Energy").unwrap_or(f64::NAN);
+            let curv = metric_value(&j, "Max Curvature").unwrap_or(f64::NAN);
+            let mode = metric_value(&j, "Mode").unwrap_or(f64::NAN);
+            if !(defl.is_finite() && energy.is_finite() && curv.is_finite() && mode.is_finite()) { finite = false; }
+            rows.push(format!("{{\"preset\":\"{preset}\",\"maxDeflection\":{},\"energy\":{},\"maxCurvature\":{},\"mode\":{}}}", jf(defl), jf(energy), jf(curv), jf(mode)));
+        }
+    } else { finite = false; }
+    let mut buckled = false;
+    let mut straight_defl = f64::NAN;
+    let mut buckled_defl = f64::NAN;
+    let mut e2 = AetherEngine::new();
+    if e2.create("elastic_beam", 320, 240, 1337) {
+        e2.apply_preset("buckling_column");
+        e2.set_param("gravity", ParamValue::Float(0.0));
+        e2.set_param("compression", ParamValue::Float(0.0));
+        e2.set_param("damping", ParamValue::Float(0.05));
+        for _ in 0..120 { e2.step(1.0 / 60.0); }
+        straight_defl = plot_value(&engine_metrics(&mut e2)).unwrap_or(f64::NAN);
+        e2.apply_preset("buckling_column");
+        e2.set_param("gravity", ParamValue::Float(0.0));
+        e2.set_param("compression", ParamValue::Float(0.35));
+        e2.set_param("damping", ParamValue::Float(0.05));
+        for _ in 0..120 { e2.step(1.0 / 60.0); }
+        buckled_defl = plot_value(&engine_metrics(&mut e2)).unwrap_or(f64::NAN);
+        buckled = straight_defl.is_finite() && buckled_defl.is_finite() && buckled_defl > straight_defl;
+    }
+    format!("{{\"rows\":[{}],\"straightDeflection\":{},\"buckledDeflection\":{},\"compressionBuckled\":{buckled},\"finite\":{finite}}}", rows.join(","), jf(straight_defl), jf(buckled_defl))
+}
+
+fn spin_wave_study() -> String {
+    let presets = ["packet", "domain_wall", "ferromagnetic_resonance", "antiferromagnetic", "spin_glass"];
+    let mut engine = AetherEngine::new();
+    let (mut rows, mut finite) = (Vec::new(), true);
+    let mut max_norm_err = 0.0f64;
+    if engine.create("spin_wave", 320, 240, 1337) {
+        for &preset in &presets {
+            engine.apply_preset(preset);
+            for _ in 0..30 { engine.step(1.0 / 60.0); }
+            let j = engine_metrics(&mut engine);
+            let mz = plot_value(&j).unwrap_or(f64::NAN);
+            let energy = metric_value(&j, "Total energy").unwrap_or(f64::NAN);
+            let precess = metric_value(&j, "Precession amplitude").unwrap_or(f64::NAN);
+            let nerr = metric_value(&j, "|s| norm error").unwrap_or(f64::NAN);
+            if !(mz.is_finite() && energy.is_finite() && precess.is_finite() && nerr.is_finite()) { finite = false; } else { max_norm_err = max_norm_err.max(nerr); }
+            rows.push(format!("{{\"preset\":\"{preset}\",\"mz\":{},\"energy\":{},\"precession\":{},\"normError\":{}}}", jf(mz), jf(energy), jf(precess), jf(nerr)));
+        }
+    } else { finite = false; }
+    format!("{{\"steps\":30,\"rows\":[{}],\"maxNormError\":{},\"normPreserved\":{},\"finite\":{finite}}}", rows.join(","), jf(max_norm_err), max_norm_err < 1e-6)
+}
+
 pub fn run_convergence() {
     let dts = [0.2, 0.1, 0.05, 0.025];
     let (omega, t_end) = (1.0, 10.0);
@@ -175,6 +536,18 @@ pub fn run_convergence() {
     let nbody_steps = 600u32;
     let (f8_samples, f8_max_drift) = figure8_study(nbody_steps);
     let f8_final = f8_samples.last().map(|&(_, d)| d).unwrap_or(f64::NAN);
+
+    let soliton_json = soliton_study();
+    let em_wave_json = em_wave_study();
+    let hydrogen_json = hydrogen_study();
+    let brownian_json = brownian_study();
+    let crystal_json = crystal_growth_study();
+    let seismic_json = seismic_study();
+    let rigid_json = rigid_body_study();
+    let percolation_json = percolation_study();
+    let gpe_json = gpe_study();
+    let elastic_json = elastic_beam_study();
+    let spin_wave_json = spin_wave_study();
 
     let rk_rows_json: Vec<String> = dts
         .iter()
@@ -208,7 +581,7 @@ pub fn run_convergence() {
         .collect();
 
     let json = format!(
-        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}}}}",
+        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json}}}",
         jf(omega), jf(t_end), rk_rows_json.join(","), jopt(rk_mean),
         jf(omega), jf(t_end), verlet_rows_json.join(","), jopt(verlet_mean), verlet_bounded,
         fft_rows_json.join(","), jf(fft_max_err),
@@ -245,6 +618,16 @@ pub fn run_convergence() {
         println!("{:>8} {:>14.6}", step, drift);
     }
     println!("  max drift: {:.6}%  final drift: {:.6}%", f8_max_drift, f8_final);
+
+    println!("\nRecent simulation convergence/invariants (JSON):");
+    for (name, js) in [
+        ("soliton", &soliton_json), ("em_wave", &em_wave_json), ("hydrogen", &hydrogen_json),
+        ("brownian", &brownian_json), ("crystal_growth", &crystal_json), ("seismic", &seismic_json),
+        ("rigid_body", &rigid_json), ("percolation", &percolation_json), ("gpe", &gpe_json),
+        ("elastic_beam", &elastic_json), ("spin_wave", &spin_wave_json),
+    ] {
+        println!("  {name}: {js}");
+    }
 }
 
 pub fn run_bench_suite(steps: u32) {

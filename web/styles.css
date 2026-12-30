@@ -177,7 +177,7 @@ button:disabled, .icon-btn:disabled, .preset-btn:disabled,
 .sim-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-item:hover { background: rgba(236, 231, 220, 0.05); color: var(--text); }
 .sim-item.active { background: var(--copper-wash); border-color: rgba(209, 138, 69, 0.38); color: #f7efe2; }
-.sim-item-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: #505a57; transition: background 0.14s ease, box-shadow 0.14s ease; }
+.sim-item-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: #6f7b77; transition: background 0.14s ease, box-shadow 0.14s ease; }
 .sim-item.active .sim-item-dot { background: var(--copper); box-shadow: 0 0 0 2px rgba(209, 138, 69, 0.22); }
 .rail-foot {
   padding: 10px 12px; border-top: 1px solid var(--line);
@@ -424,7 +424,8 @@ kbd {
   text-align: left;
   transition: background 0.14s ease;
 }
-.notebook-item:hover { background: rgba(236, 231, 220, 0.04); }
+.notebook-item:hover { background: rgba(236, 231, 220, 0.06); }
+.notebook-item [style*="color:var(--muted)"] { color: var(--muted) !important; }
 .notebook-item:last-child { border-bottom: none; padding-bottom: 2px; }
 .notebook-item.active,
 .notebook-item.selected,
@@ -508,6 +509,7 @@ input[type="range"]:hover::-moz-range-thumb {
   background: #e3a15f; box-shadow: 0 0 0 1px var(--copper), 0 0 0 3px var(--copper-wash);
 }
 input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--stage), 0 0 0 4px var(--copper); }
+input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .select-row {
   display: flex; align-items: center; justify-content: space-between;
@@ -523,6 +525,7 @@ select {
   transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 select:hover { border-color: var(--copper-dim); background-color: var(--surface-hover); }
+select option { background-color: var(--surface); color: var(--text); }
 select:focus-visible { outline: none; border-color: var(--copper); box-shadow: 0 0 0 2px var(--copper-glow); }
 input[type="checkbox"] {
   -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
@@ -614,7 +617,7 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
   position: relative; width: min(520px, 100%); max-height: min(80vh, 640px);
   overflow-y: auto; padding: 18px 20px;
   background: var(--surface); color: var(--text);
-  border: 1px solid var(--line-strong); border-top: 2px solid var(--copper);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
@@ -702,6 +705,8 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
   border-color: var(--copper);
   color: var(--copper);
 }
+.fav-toggle[aria-pressed="false"] { color: var(--muted); }
+.fav-toggle[aria-pressed="false"]:hover:not(:disabled) { color: var(--copper); }
 .fav-toggle[aria-pressed="true"]:hover:not(:disabled),
 #theme-toggle-btn[aria-pressed="true"]:hover:not(:disabled) {
   background: rgba(209, 138, 69, 0.24);
@@ -840,8 +845,10 @@ html[data-theme="paper"] .fav-toggle[aria-pressed="true"],
 html[data-theme="paper"] #theme-toggle-btn[aria-pressed="true"] {
   background: var(--copper-wash);
   border-color: var(--copper);
-  color: var(--copper-dim);
+  color: var(--copper-dim) !important;
 }
+html[data-theme="paper"] .fav-toggle[aria-pressed="false"] { color: var(--muted); }
+html[data-theme="paper"] .fav-toggle[aria-pressed="false"]:hover:not(:disabled) { color: var(--copper-dim); }
 html[data-theme="paper"] .fav-toggle[aria-pressed="true"]:hover:not(:disabled),
 html[data-theme="paper"] #theme-toggle-btn[aria-pressed="true"]:hover:not(:disabled) {
   background: rgba(154, 86, 28, 0.20);
@@ -885,7 +892,7 @@ html[data-theme="paper"] #record-telemetry-btn[aria-pressed="true"]:hover:not(:d
   min-height: 32px;
   min-width: 44px;
   padding: 6px 12px;
-  font-size: 11px;
+  font-size: 11.5px;
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
@@ -937,7 +944,16 @@ html[data-theme="paper"] #record-telemetry-btn[aria-pressed="true"]:hover:not(:d
   outline-offset: 2px;
   box-shadow: 0 0 0 3px var(--copper-wash);
 }
-html[data-theme="paper"] .fps-badge { color: var(--text); background: var(--stage); border-color: var(--line); }
+html[data-theme="paper"] .fps-badge { color: var(--text); background: var(--stage); border-color: var(--line-strong); }
+html[data-theme="paper"] .recording-indicator { color: var(--terracotta); }
+html[data-theme="paper"] .notebook-item { border-bottom-color: var(--line); color: var(--text); }
+html[data-theme="paper"] .notebook-item.active,
+html[data-theme="paper"] .notebook-item.selected,
+html[data-theme="paper"] .notebook-item[aria-current="true"] { background: var(--copper-wash); }
+html[data-theme="paper"] .help-dialog { border-color: var(--line-strong); }
+html[data-theme="paper"] .help-dialog p,
+html[data-theme="paper"] .help-dialog li { color: var(--text); }
+html[data-theme="paper"] .help-dialog h3 { color: var(--muted); }
 html[data-theme="paper"] .rail-toggle[aria-expanded="true"] {
   background: var(--copper-wash);
   border-color: var(--copper);

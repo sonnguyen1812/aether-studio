@@ -40,6 +40,7 @@ const result = await page.evaluate(async () => {
     return { ok: false, fails: ["app did not boot: window.__aether unavailable"], sims: 0 };
   }
   const A = window.__aether;
+  const wasRunning = A.running;
   // Pause the continuous rAF loop so heavy drawlist sims don't stall headless software rendering.
   if (A.running) {
     const playBtn = document.getElementById("btn-play");
@@ -53,7 +54,7 @@ const result = await page.evaluate(async () => {
   }
   for (const btnId of ["export-png-btn", "export-csv-btn", "copy-url-btn"]) {
     const btn = document.getElementById(btnId);
-    if (btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true")) fail("#" + btnId + " is disabled");
+    if (btn && (btn.disabled || btn.hidden || btn.getAttribute("aria-disabled") === "true")) fail("#" + btnId + " is disabled");
   }
 
   let simsOk = 0;
@@ -94,6 +95,13 @@ const result = await page.evaluate(async () => {
     }
   }
 
+  // Restore play state after all simulations have been exercised.
+  if (A.running !== wasRunning) {
+    const playBtn = document.getElementById("btn-play");
+    if (playBtn) playBtn.click(); else if (A.togglePlay) A.togglePlay();
+  }
+  if (A.running !== wasRunning) fail("play state was not restored after sims loop (expected " + wasRunning + ", got " + A.running + ")");
+
   const key = (k, code) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: code || "", bubbles: true, cancelable: true }));
   key("?");
   await sleep(60);
@@ -101,9 +109,37 @@ const result = await page.evaluate(async () => {
   if (!help) fail("help overlay not created after pressing ?");
   else {
     if (help.style.display === "none") fail("help overlay did not open on ?");
+    const helpText = (help.textContent || "").toLowerCase();
+    if (!helpText.includes("shortcut") || !helpText.includes("play") || !helpText.includes("reset") || !helpText.includes("step") || !helpText.includes("fullscreen") || !helpText.includes("controls")) {
+      fail("help overlay content missing shortcuts/features: " + JSON.stringify((help.textContent || "").slice(0, 120)));
+    }
     key("Escape");
     await sleep(60);
     if (help.style.display !== "none") fail("help overlay did not close on Escape");
+  }
+
+  const plotCanvas = document.getElementById("plot-canvas");
+  if (!plotCanvas || plotCanvas.tagName !== "CANVAS" || plotCanvas.width < 1 || plotCanvas.height < 1) {
+    fail("missing or invalid #plot-canvas telemetry plot canvas");
+  }
+
+  const snapBtn = document.getElementById("notebook-save-btn");
+  const notebookList = document.getElementById("notebook-list");
+  if (!snapBtn) fail("missing #notebook-save-btn");
+  else if (!notebookList) fail("missing #notebook-list");
+  else {
+    const beforeItems = notebookList.querySelectorAll(".notebook-item").length;
+    snapBtn.click();
+    await sleep(30);
+    const afterItems = notebookList.querySelectorAll(".notebook-item").length;
+    if (beforeItems < 40 && afterItems <= beforeItems) {
+      fail("notebook snapshot button did not create an item in #notebook-list (before=" + beforeItems + ", after=" + afterItems + ")");
+    } else if (afterItems < 1) {
+      fail("notebook list empty after snapshot click");
+    } else {
+      const delBtn = notebookList.querySelector('.notebook-item button[aria-label="Delete snapshot"]');
+      if (delBtn) delBtn.click();
+    }
   }
 
   // Wave 9/10 UI smoke checks: favorites, theme, recording, mobile rail toggles, FPS badge.
@@ -256,7 +292,7 @@ async function main() {
     process.exit(1);
   }
   const fontNote = result.minFont != null ? `${result.minFont}px (${result.minTag})` : "n/a";
-  console.log(`PASS ui_e2e: ${result.simsOk}/${result.sims} sims, controls/play/step/reset/help OK, min font ${fontNote}, 0 errors`);
+  console.log(`PASS ui_e2e: ${result.simsOk}/${result.sims} sims, controls/play/step/reset/help/notebook/plot/export/fps OK, min font ${fontNote}, 0 errors`);
 }
 
 main().catch((err) => {
