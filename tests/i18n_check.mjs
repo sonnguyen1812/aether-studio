@@ -46,7 +46,6 @@ const REQUIRED_UI_KEYS = [
   "searchPlaceholder",
   "export",
   "labNotebook",
-  "creditRemaining",
   "shortcuts",
   "metrics",
 ];
@@ -204,16 +203,6 @@ function checkUiStrings(i18n) {
     `UI_STRINGS.shortcuts: action keys missing in vi: ${missingShortcutKeys.join(", ")}`
   );
 
-  for (const lang of ["en", "vi"]) {
-    setLang(lang, false);
-    const rendered = t("creditRemaining", { usd: "1.00", hours: "2.0" });
-    assert(isNonEmptyString(rendered), `t("creditRemaining") returned empty for ${lang}`);
-    assert(!/[{}]/.test(rendered), `t("creditRemaining") left braces for ${lang}: ${rendered}`);
-    assert(
-      rendered.includes("1.00") && rendered.includes("2.0"),
-      `t("creditRemaining") missing interpolated values for ${lang}: ${rendered}`
-    );
-  }
 }
 
 function checkViExplanations(metaList, getSimText) {

@@ -1,4 +1,4 @@
-const CACHE = "aether-v27";
+const CACHE = "aether-v28";
 const ASSETS = [
   "./",
   "./index.html",
@@ -49,8 +49,6 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.pathname.endsWith("/credit.json")) return;
-
   const sameOrigin = url.origin === self.location.origin;
   const isFont = req.destination === "font" || /fonts\.(googleapis|gstatic)\.com/.test(url.hostname);
   const cacheable = sameOrigin || isFont;

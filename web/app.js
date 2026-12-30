@@ -72,7 +72,7 @@ let loopStarted = false, eventsWired = false, helpOverlay = null, lastMetrics = 
 const els = {
   canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
   simSelect: $("sim-select"), simCategory: $("sim-category"), simList: $("sim-list"),
-  creditText: $("credit-text"), fpsVal: $("fps-val"), equation: $("equation"), metricStrip: $("metric-strip"),
+  fpsVal: $("fps-val"), equation: $("equation"), metricStrip: $("metric-strip"),
   metricsTable: $("metrics-table"), presetList: $("preset-list"), controlsList: $("controls-list"),
   colormapSelect: $("colormap-select"), plotHeader: $("plot-header"), plotCanvas: $("plot-canvas"),
   metricHistoryCanvas: $("metric-history-canvas"), metricHistoryCsvBtn: $("metric-history-csv-btn"), metricHistoryEmpty: $("metric-history-empty"),
@@ -1282,14 +1282,6 @@ function loop(ts) {
   }
   requestAnimationFrame(loop);
 }
-async function fetchCredit() {
-  try {
-    const res = await fetch("/credit.json", { cache: "no-store" });
-    if (!res.ok) return;
-    const d = await res.json();
-    els.creditText.textContent = t("creditRemaining", { usd: Number(d.balanceUsd ?? 0).toFixed(2), hours: Number(d.remainingHours ?? 0).toFixed(1) });
-  } catch {}
-}
 
 function wireEvents() {
   if (eventsWired) return;
@@ -1623,7 +1615,6 @@ function applyLanguage() {
     if (s2 && s2.value) filterSimList(s2.value);
   }
   renderExplanation();
-  fetchCredit();
   drawPlot();
   drawMetricHistory();
   scheduleUrlUpdate();
@@ -1668,8 +1659,6 @@ async function boot() {
   if (location.hash.length > 1 || !appliedQuery) applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
-  fetchCredit();
-  setInterval(fetchCredit, 15000);
 }
 window.addEventListener("load", () => {
   navigator.serviceWorker?.register("./sw.js")?.catch(() => {});
