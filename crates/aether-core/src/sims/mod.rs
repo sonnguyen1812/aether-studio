@@ -1,12 +1,18 @@
+pub mod billiards;
 pub mod blackhole;
 pub mod boids;
+pub mod celauto;
+pub mod chladni;
 pub mod cloth;
 pub mod dla;
 pub mod electrostatic;
 pub mod epidemic;
+pub mod erosion;
+pub mod falling_sand;
 pub mod fluid;
 pub mod fractal;
 pub mod galton;
+pub mod hard_disks;
 pub mod ising;
 pub mod kuramoto;
 pub mod lenia;
@@ -17,12 +23,14 @@ pub mod pendulum;
 pub mod physarum;
 pub mod plasma;
 pub mod quantum;
+pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
 pub mod sph;
 pub mod traffic;
 pub mod wave;
+pub mod wildfire;
 
 use crate::engine::{SimMeta, Simulation};
 
@@ -53,6 +61,14 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "traffic" => Some(Box::new(traffic::TrafficSim::new(width, height, seed))),
         "epidemic" => Some(Box::new(epidemic::EpidemicSim::new(width, height, seed))),
         "galton" => Some(Box::new(galton::GaltonSim::new(width, height, seed))),
+        "hard_disks" => Some(Box::new(hard_disks::HardDisksSim::new(width, height, seed))),
+        "erosion" => Some(Box::new(erosion::ErosionSim::new(width, height, seed))),
+        "billiards" => Some(Box::new(billiards::BilliardsSim::new(width, height, seed))),
+        "chladni" => Some(Box::new(chladni::ChladniSim::new(width, height, seed))),
+        "raymarch3d" => Some(Box::new(raymarch3d::Raymarch3dSim::new(width, height, seed))),
+        "falling_sand" => Some(Box::new(falling_sand::FallingSandSim::new(width, height, seed))),
+        "wildfire" => Some(Box::new(wildfire::WildfireSim::new(width, height, seed))),
+        "celauto" => Some(Box::new(celauto::CelautoSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -84,5 +100,13 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &traffic::TrafficSim::META,
         &epidemic::EpidemicSim::META,
         &galton::GaltonSim::META,
+        &hard_disks::HardDisksSim::META,
+        &erosion::ErosionSim::META,
+        &billiards::BilliardsSim::META,
+        &chladni::ChladniSim::META,
+        &raymarch3d::Raymarch3dSim::META,
+        &falling_sand::FallingSandSim::META,
+        &wildfire::WildfireSim::META,
+        &celauto::CelautoSim::META,
     ]
 }

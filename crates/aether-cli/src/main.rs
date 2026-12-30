@@ -3,6 +3,8 @@ use aether_core::engine::{json_escape, list_meta_json, AetherEngine, ParamKind, 
 use aether_core::sims::all_meta;
 use std::{env, fs, time::Instant};
 
+mod bench;
+
 struct Lcg(u64);
 impl Lcg {
     fn new(seed: u64) -> Self { Self(seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) | 1) }
@@ -116,7 +118,7 @@ fn html_escape(s: &str) -> String {
 }
 
 fn print_help() {
-    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps]\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]");
+    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps] | bench-suite [steps] | convergence\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]");
 }
 
 fn main() {
@@ -168,6 +170,11 @@ fn main() {
             for (id, sim_ms, per_step, render_ms, mode) in rows {
                 println!("{id:<12} {steps:>6} {sim_ms:>9.2} {per_step:>9.3} {render_ms:>10.2} {mode:>5}");
             }
+        }
+        "convergence" => bench::run_convergence(),
+        "bench-suite" => {
+            let steps: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(60);
+            bench::run_bench_suite(steps);
         }
         "report" => {
             let out_path = args.get(2).map(|s| s.as_str());

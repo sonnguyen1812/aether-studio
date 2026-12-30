@@ -1,0 +1,744 @@
+# Aether Simulations Reference — Extended Set
+
+Supplement to `docs/simulations.md`. Covers the 16 newer simulation IDs registered in `crates/aether-core/src/sims/mod.rs`: twelve implemented simulations and four pending stubs (`hard_disks`, `erosion`, `billiards`, `chladni`).
+
+Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
+
+---
+
+## 1. Ray Optics Lab (`rayoptics`)
+
+- **Category**: Optics
+- **Render mode**: DrawList (segments, lens/mirror geometry, focal markers, source ring)
+
+### Governing Equations
+
+```text
+Snell refraction:    n1 sin(theta1) = n2 sin(theta2)
+Reflection:          d' = d - 2 (d . n) n
+Thin lens mapping:   y_out = -y_rel / f   (paraxial ray at height y_rel from optical axis)
+Spherical mirror:    y = -x^2 / (4 f)     (parabolic approximation about vertex)
+Prism dispersion:    n_g(lambda) = 1.52 + dispersion * (lambda - 0.5) * 4
+```
+
+### Numerical Method
+
+- **Type**: Static geometric ray tracer (`step()` is a no-op; `trace()` runs on construction, reset, and any control or pointer update).
+- **Tracing**: Analytic ray–surface intersections. Lens scenes apply the thin-lens deflection once at the lens plane and propagate segments to the viewport boundary; mirror scenes solve the quadratic intersection against the curved surface and reflect iteratively up to `bounces`; prism refracts through two triangle edges; TIR applies Snell's law and reflects when `sin(theta_i) > 1 / n_g` (`n_g = 1.50`).
+- **Stability**: Deterministic double-precision geometry; `k = 1 - eta^2 (1 - cos^2 theta)` negative signals total internal reflection.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `scene` | Scene | convex_lens, concave_mirror, prism, tir, bench | convex_lens | — |
+| `ray_count` | Rays | 3..21 (step 2) | 9 | — |
+| `dispersion` | Dispersion | 0.0..0.12 (step 0.005) | 0.04 | — |
+| `lens_focal` | Lens Focal | 0.10..0.45 (step 0.01) | 0.22 | — |
+| `mirror_curvature` | Mirror Curvature | 0.15..0.80 (step 0.01) | 0.32 | — |
+| `bounces` | Max Bounces | 1..12 (step 1) | 6 | — |
+| `show_normals` | Show Normals | toggle | true | — |
+
+### Presets
+
+- **Convex Lens Focus** (`convex_lens`): Parallel fan converges at `x = lens_pos.x + f`.
+- **Concave Mirror** (`concave_mirror`): Reflective curve at `x = 0.18` with focal marker at `0.18 - f`.
+- **Prism Rainbow Dispersion** (`prism`): Triangular glass prism (`n_g ≈ 1.52`) separates rays by wavelength.
+- **Total Internal Reflection** (`tir`): Rays inside an `n = 1.5` block hit a tilted top face past the critical angle (`~41.8°`).
+- **Lens Bench** (`bench`): Lens scene with the lens offset at `x = -0.15`.
+
+### Metrics
+
+- **Rays Traced**: Number of rays traced in the active scene.
+- **Max Bounces**: Highest bounce count reached.
+- **Focal Estimate**: Active focal length `f` in normalized units.
+- **Dispersion Angle**: Angular spread in degrees between extreme prism rays (non-zero in `prism`).
+
+### Interaction Tips
+
+- **Left-click / drag on source**: Moves the ray source within `[-0.9, 0.6] x [-0.6, 0.6]`.
+- **Left-click / drag on lens or mirror**: Repositions the lens (`lens_pos`, also updates `lens_focal`) or adjusts `mirror_curvature`.
+
+---
+
+## 2. Kuramoto Synchronization (`kuramoto`)
+
+- **Category**: Emergence
+- **Render mode**: DrawList (unit ring, phase pointers, phase ribbon, order vector `r e^{i psi}`, frequency histogram)
+
+### Governing Equations
+
+```text
+d(theta_i)/dt = omega_i + (K / deg_i) sum_{j in N(i)} sin(theta_j - theta_i)
+Order parameter:  r e^{i psi} = (1/N) sum_j e^{i theta_j}
+Frequency spread: omega_i ~ Uniform(-freq_spread, +freq_spread)
+```
+
+### Numerical Method
+
+- **Integrator**: Explicit forward Euler with angular wrap to `[-pi, pi]`; timestep `dt` from UI (`0.001..0.1`, default `0.02`).
+- **Topologies**:
+  - `all`: complete graph, `deg = N - 1`.
+  - `ring`: nearest neighbors `(i ± 1) mod N`.
+  - `random`: up to 4 random neighbors per oscillator (degree clamped to `N - 1`).
+- **Metrics**: `r = |mean(e^{i theta})|`, `psi = arg(mean(e^{i theta}))`, phase spread = RMS wrapped angular deviation from `psi`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `count` | Oscillators | 4..200 (step 1) | 80 | — |
+| `coupling` | Coupling K | 0.0..12.0 (step 0.05) | 2.0 | — |
+| `freq_spread` | Freq Spread | 0.0..3.0 (step 0.01) | 1.0 | — |
+| `topology` | Topology | all, ring, random | all | — |
+| `dt` | Timestep | 0.001..0.1 (step 0.001) | 0.02 | — |
+| `trail` | Show Phase Ribbon | toggle | true | — |
+| `show_phase` | Show Phase Pointers | toggle | true | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `count`, `seed`, or `topology` (rebuilds neighbors) reinitializes or updates the graph; changing `freq_spread` rescales natural frequencies from the seed.
+
+### Presets
+
+- **Desynchronized** (`desync`): `N = 100, K = 0.2, spread = 1.5`, all-to-all. `r` stays near `0`.
+- **Critical Transition** (`critical`): `N = 120, K = 2.0, spread = 1.0`, all-to-all. Near the mean-field threshold `K_c = 2 / (pi g(0))`.
+- **Synchronized** (`sync`): `N = 80, K = 8.0, spread = 0.5`, all-to-all. High `r -> 1`.
+- **Traveling Wave** (`traveling`): `N = 100, K = 4.0, spread = 0.4`, ring, uniform phase ramp `2 pi i / N`.
+- **Chimera-like** (`chimera`): `N = 140, K = 3.5, spread = 1.0`, ring; first half phase-locked (`omega = 0`), second half desynchronized.
+
+### Metrics
+
+- **Order Parameter r**: Global coherence `0..1`.
+- **Mean Phase ψ**: Mean phase angle in radians.
+- **Phase Spread**: RMS angular spread around `ψ` in radians.
+- **Oscillators / Steps**: Count and total Euler steps.
+
+### Interaction Tips
+
+- **Left-click / drag**: Pushes oscillators near the cursor's angular sector on the ring toward the cursor angle (stronger on click, weaker during drag).
+- **Mouse wheel**: Unused.
+
+---
+
+## 3. Diffusion-Limited Aggregation (`dla`)
+
+- **Category**: Growth
+- **Render mode**: Field (`width x height` grid; copper colormap; cyan walker pixels; amber seed pixel)
+
+### Governing Equations
+
+```text
+Radial DLA:       N(R) ~ R^Df;  walkers perform 4-neighbor random walks,
+                  sticking with probability p on contact with an occupied cell
+Tree DLA:         same walkers, each newly stuck cell starts a new branch ID
+Directed DLA:     biased random walk (45% toward seed y, 35% toward seed x, 20% uniform)
+Eden Growth:      random occupied cell attempts to grow into a random empty 4-neighbor with prob p
+Site Percolation: random cells inside current cluster radius attempt occupancy on neighbor contact
+```
+
+### Numerical Method
+
+- **Grid**: One cell per viewport pixel (`width x height`, min `64 x 64`); `occupied: Vec<u8>` stores branch ID (`0` empty), `birth: Vec<u32>` stores frame grown.
+- **Walkers**: Up to `walkers_per_frame` active walkers; each takes up to 4 random-walk steps per frame. Walkers spawn just outside the current cluster radius (`0.75R + 2` for tree, `0.85R + 2` otherwise) or on top/bottom edges for directed DLA.
+- **Views**: `time` (growth age), `density` (5x5 occupancy sum), `id` (branch/cluster ID).
+- **Fractal dimension estimate**: `ln(N_stuck) / ln(R_max)`, clamped to `[0.5, 2.0]`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `mode` | Growth Mode | radial, tree, eden, percolation, directed | radial | — |
+| `walkers_per_frame` | Walkers / Frame | 1..64 (step 1) | 12 | — |
+| `stick_probability` | Stick Probability | 0.05..1.0 (step 0.01) | 0.6 | — |
+| `view` | View Mode | time, density, id | time | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `clear` | Clear Cluster | button | — | — |
+
+### Presets
+
+- **DLA Radial** (`dla_radial`): 12 walkers/frame, `p = 0.6`, view `time`.
+- **DLA Tree** (`dla_tree`): 10 walkers/frame, `p = 0.5`, view `id`, new branch IDs per stuck cell.
+- **Eden Growth** (`eden_growth`): 24 attempts/frame, `p = 0.85`, view `time`.
+- **Percolation** (`percolation`): 32 attempts/frame, `p = 0.7`, view `density`.
+- **Directed DLA** (`directed_dla`): 16 walkers/frame, `p = 0.6`, view `time`.
+
+### Metrics
+
+- **Mode**: Active growth mode label.
+- **Particles Stuck**: Occupied cell count.
+- **Cluster Radius**: Maximum Euclidean distance from seed in pixels.
+- **Fractal Dimension**: Running `ln(N) / ln(R)` estimate.
+- **Active Walkers**: Active walker count (0 in Eden/Percolation).
+
+### Interaction Tips
+
+- **Left-click**: Moves the seed to the clicked cell and clears the cluster.
+- **Left-drag**: Paints occupied cells manually along the cursor path.
+
+---
+
+## 4. 3D Orbital Mechanics (`orbital3d`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (projected 3D axes, reference rings, depth-sorted bodies with trails)
+
+### Governing Equations
+
+```text
+Softened 3D N-body gravity:
+  a_i = sum_{j != i} G m_j (r_j - r_i) / (|r_j - r_i|^2 + eps^2)^(3/2)
+Circular orbit initialization:
+  v = sqrt(G (M_central + m) / r)
+Energy diagnostics:
+  E = sum 0.5 m_i |v_i|^2 - sum_{i < j} G m_i m_j / sqrt(|r_i - r_j|^2 + eps^2)
+```
+
+### Numerical Method
+
+- **Integrator**: Symplectic kick-drift-kick leapfrog (`h = dt * time_scale`); one symmetric pairwise acceleration pass per step (`O(N^2)`).
+- **Projection**: Perspective 3D projection with interactive `yaw`, `pitch` (clamped `±1.4 rad`), and `zoom` (`0.25..5.0`). Bodies are depth-sorted back-to-front; trails fade from alpha `0.05` to `0.50`.
+- **Energy diagnostics**: Recomputed every 4 steps; `drift_pct = (E - E_0) / |E_0| * 100`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | solar_system_3d, binary_stars, figure_eight_3d, trojan_asteroids, inclined_planets | solar_system_3d | — |
+| `count` | Planets / Bodies | 3..120 (step 1) | 8 | — |
+| `gravity` | Gravity G | 0.1..5.0 (step 0.05) | 1.0 | — |
+| `softening` | Softening ε | 0.0..5.0 (step 0.05) | 0.5 | — |
+| `dt` | Time Step | 0.0005..0.02 (step 0.0005) | 0.003 | — |
+| `time_scale` | Speed | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `trail_length` | Trail Length | 0..300 (step 10) | 120 | steps |
+| `yaw` | Camera Yaw | -3.1416..3.1416 (step 0.02) | 0.6 | rad |
+| `pitch` | Camera Pitch | -1.4..1.4 (step 0.02) | 0.45 | rad |
+| `zoom` | Camera Zoom | 0.25..5.0 (step 0.05) | 1.0 | — |
+| `auto_rotate` | Auto Rotate | toggle | true | — |
+
+Changing `preset`, `count`, or `gravity` resets the system.
+
+### Presets
+
+- **Solar System 3D** (`solar_system_3d`): Sun (`m = 1000`) plus `count` coplanar/tilted planets on circular orbits (`r = 30 + 14 i`).
+- **Binary Stars** (`binary_stars`): `m1 = 420, m2 = 340`, separation 60, tilted orbital plane, plus up to 24 circumbinary bodies.
+- **Figure-8 3D** (`figure_eight_3d`): Chenciner-Montgomery three-body choreography scaled by 50 and tilted `0.35 rad` out of plane.
+- **L4/L5 Trojan Asteroids** (`trojan_asteroids`): Sun (`1000`), Jupiter (`20` at `r = 85`), and `count` test particles clustered around Lagrange points `L4` and `L5` (`±60°`).
+- **Inclined Planets** (`inclined_planets`): Sun plus `3..14` planets with sinusoidal inclinations `0.15..1.0 rad`.
+
+### Metrics
+
+- **Bodies**: Active body count.
+- **Total Energy**: Total mechanical energy (scientific notation).
+- **Energy Drift**: Percentage drift from reset baseline.
+- **Camera Yaw / Camera Pitch**: Current view angles in radians.
+- **Steps**: Leapfrog steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Orbits the camera (`dx` changes yaw, `dy` changes pitch).
+- **Mouse wheel**: Zooms `×1.1` up or `×0.9` down (`0.25..5.0`).
+
+---
+
+## 5. 2D Electrostatics (`electrostatic`)
+
+- **Category**: Electromagnetism
+- **Render mode**: Field (`128 x 96` grid resampled to viewport; coolwarm colormap; white/dark conductor cells; optional vector overlay)
+
+### Governing Equations
+
+```text
+2D Poisson / Laplace equation (discrete):
+  (phi_L + phi_R + phi_U + phi_D + rho) / 4 - phi = residual
+  nabla^2 phi = -rho / eps_0,   E = -nabla phi,   U = 0.5 * sum |E|^2
+Successive Over-Relaxation (SOR):
+  phi <- phi + omega * (avg_4(phi) + rho/4 - phi),   omega = 1.85
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `128 x 96` cells; 4-point finite-difference stencil on interior cells (`1..GW-1`, `1..GH-1`).
+- **Boundaries**: Outer frame held at `phi = 0`; fixed conductor cells (`fixed[i]` non-NaN) are skipped during relaxation and rendered as bright (`phi > 0`) or dark (`phi <= 0`).
+- **Charge deposition**: Bilinear splat of `q * charge_strength * 8` into `rho`; optional horizontal mirror symmetry (`x -> GW - 1 - x`).
+- **Iterations**: `solver_iterations` SOR sweeps per `step()` (30 warmup sweeps on reset).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Preset | dipole, capacitor, quadrupole, faraday_cage, point_pair | dipole | — |
+| `charge_strength` | Charge Strength | 0.2..5.0 (step 0.1) | 1.5 | — |
+| `potential_mode` | Display Mode | potential, field, equipotential | potential | — |
+| `solver_iterations` | SOR Iterations/Step | 1..120 (step 1) | 20 | sweeps |
+| `show_vectors` | Field Vectors | toggle | true | — |
+| `symmetry` | Mirror Symmetry | toggle | false | — |
+| `seed` | Seed | 0..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Dipole** (`dipole`): Opposite charges `±q` separated horizontally by 40 cells.
+- **Capacitor** (`capacitor`): Two parallel conductor plates at `x = GW/3` and `2 GW/3` held at `±0.6`.
+- **Quadrupole** (`quadrupole`): Four alternating charges at the corners of a square of half-width 14.
+- **Faraday Cage** (`faraday_cage`): Grounded rectangular conducting shell enclosing a central positive charge.
+- **Point Charge Pair** (`point_pair`): Two equal positive charges separated by 32 cells.
+
+### Metrics
+
+- **Total Field Energy**: `0.5 * sum |E|^2` over free cells.
+- **Max |Potential|**: Peak `|phi|` across grid.
+- **Charge Count**: Number of explicit point charges.
+- **Solver Residual**: Max cell update `|d phi|` in the last sweep.
+- **Steps**: Number of frame updates.
+
+### Interaction Tips
+
+- **Left-click / drag**: Drags an existing charge within 6 cells, or places a new positive charge (`+1`); middle button (`4`) places a negative charge (`-1`).
+- **Right-click**: Toggles a `2 x 2` block of grounded conductor cells (`phi = 0`) on/off.
+
+---
+
+## 6. SPH Fluid Particles (`sph`)
+
+- **Category**: Fluid
+- **Render mode**: DrawList (bounded box, density/speed-colored particle circles)
+
+### Governing Equations
+
+```text
+Poly6 density kernel:
+  W_poly6(r, h) = 4 / (pi h^8) * (h^2 - r^2)^3
+  rho_i = sum_j m W_poly6(|r_i - r_j|, h)
+Spiky pressure gradient:
+  W_spiky(r, h) = 30 / (pi h^5) * (h - r)^2
+  a_i = -sum_j m (P_i / rho_i^2 + P_j / rho_j^2) grad W_spiky
+EOS (clamped, non-negative):
+  rho0 = 0.6 * mean(rho),   P_i = max(0, 250 * k * (rho_i - rho0))
+Viscosity + gravity + damping:
+  dv_i/dt = a_pressure + visc(v_j - v_i) + (0, g)
+```
+
+### Numerical Method
+
+- **Neighbor search**: Uniform spatial hash grid with cell size `h`; 3x3 cell stencil per particle.
+- **Integrator**: Semi-implicit Euler with velocity damping `(1 - damping * 60 * dt)` and speed cap `900 px/s`; wall collisions at `pad = 5 px` reflect velocity at `0.35x`.
+- **Stability**: Fixed `dt` from UI (`0.0005..0.008`, scaled by `time_scale`, clamped to `0.02`); pressure is clamped non-negative to prevent tensile instability.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | dam_break, droplet_impact, fountain, wave_pool, two_cluster | dam_break | — |
+| `particle_count` | Particles | 80..1400 (step 20) | 500 | — |
+| `smoothing_radius` | Smoothing h | 8..40 (step 0.5) | 16 | px |
+| `stiffness` | Stiffness | 50..1200 (step 10) | 450 | — |
+| `viscosity` | Viscosity | 0..60 (step 0.5) | 8 | — |
+| `gravity` | Gravity | 0..900 (step 10) | 300 | px/s² |
+| `dt` | Time Step | 0.0005..0.008 (step 0.0005) | 0.003 | s |
+| `time_scale` | Speed | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `damping` | Damping | 0..0.1 (step 0.001) | 0.004 | — |
+
+Changing `preset` or `particle_count` resets the particle layout.
+
+### Presets
+
+- **Dam Break** (`dam_break`): Rectangular fluid block collapsed against the left wall; `count = 500, g = 300, k = 450`.
+- **Droplet Impact** (`droplet_impact`): Circular droplet at `y = 0.25 h` falling onto a shallow bottom pool; `count = 520, g = 420`.
+- **Fountain** (`fountain`): Bottom-center block launched upward (`vy = -220`); `count = 360, g = 480`.
+- **Wave Pool** (`wave_pool`): Horizontal layer with initial rightward velocity `80`; `count = 600, g = 280`.
+- **Two Cluster Collision** (`two_cluster`): Two opposing blocks (`vx = ±140`) colliding mid-domain; `count = 460, g = 120`.
+
+### Metrics
+
+- **Particles**: Active particle count.
+- **Kinetic E**: Sum `0.5 |v|^2`.
+- **Mean Speed**: Mean particle speed in px/s.
+- **Density Min / Density Max**: Range of SPH density `rho_i`.
+- **Steps**: Physics steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Applies a local velocity stir (`(dx, dy) * 18`) within `2.5 h` of the cursor and adds a sustained force field.
+- **Mouse wheel**: Scales gravity up (`×1.08`, wheel up) or down (`×0.92`, wheel down).
+
+---
+
+## 7. Physarum Slime Mold (`physarum`)
+
+- **Category**: Emergence
+- **Render mode**: Field (`160 x 120` toroidal grid, copper colormap)
+
+### Governing Equations
+
+```text
+Chemoattractant trail field (toroidal):
+  dPhi/dt = D * blur3x3(Phi) - delta * Phi + sum_i q * delta(x - x_i)
+Agent sensing & steering:
+  F = Phi(x + s cos theta, y + s sin theta)
+  L = Phi(x + s cos(theta - alpha), y + s sin(theta - alpha))
+  R = Phi(x + s cos(theta + alpha), y + s sin(theta + alpha))
+  if max(F, L, R) is L or R: theta <- theta ± turn_angle
+  x <- (x + v cos theta) mod W,   y <- (y + v sin theta) mod H
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `160 x 120` cells, periodic boundaries; 3x3 binomial blur `(4*c + 2*cardinals + diagonals) / 16` blended by `diffusion_rate`, multiplied by `(1 - decay_rate)` each step.
+- **Agents**: Up to 12,000 agents stored as `(x, y, angle)`; each step senses 3 points, steers, moves by `move_speed`, and deposits `deposit_amount` into the destination cell.
+- **Diagnostics**: `heading_entropy` is normalized Shannon entropy (12 angular bins, divided by `ln 12`).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `agent_count` | Agents | 200..12000 (step 200) | 4000 | — |
+| `sensor_angle_deg` | Sensor Angle | 5..90 (step 1) | 22.5 | ° |
+| `sensor_offset` | Sensor Offset | 2..30 (step 0.5) | 9 | cells |
+| `turn_angle_deg` | Turn Angle | 5..90 (step 1) | 30 | ° |
+| `move_speed` | Move Speed | 0.1..3.0 (step 0.1) | 1.0 | cells/step |
+| `deposit_amount` | Deposit | 0.05..5.0 (step 0.05) | 1.0 | — |
+| `decay_rate` | Decay Rate | 0.0..0.2 (step 0.005) | 0.04 | 1/step |
+| `diffusion_rate` | Diffusion | 0.0..1.0 (step 0.05) | 0.5 | — |
+
+Changing `agent_count` resets the simulation.
+
+### Presets
+
+- **Network** (`network`): 4,000 agents, 4 random food blobs (`r = 6`), forming vascular transport networks.
+- **Aggregation** (`aggregation`): 5,000 agents spawned around a central blob, coalescing into a single mass.
+- **Maze Solver** (`maze`): 4,500 agents starting from two separated blobs (`x = 0.2 W` and `0.8 W`), bridging between them.
+- **Swirl** (`swirl`): 4,000 agents on a ring (`r = 0.32 H`) with tangential velocity, producing spiral arms.
+- **Two Blobs** (`two_blobs`): 4,000 agents split between two opposite food blobs at `x = 0.25 W` and `0.75 W`.
+
+### Metrics
+
+- **Agents**: Active agent count.
+- **Total Trail Mass**: Sum of `Phi` over all cells.
+- **Mean Speed**: Current `move_speed` in cells/step.
+- **Heading Entropy**: Normalized directional entropy (`0..1`).
+- **Steps**: Total simulation steps.
+
+### Interaction Tips
+
+- **Left-click / drag**: Stamps chemoattractant food along the cursor; agents steer toward it.
+- **Right-click / drag**: Repels agents within the pointer radius.
+- **Mouse wheel**: Adjusts pointer strength (`×1.15` up, `×0.85` down, `0.25..4.0`).
+
+---
+
+## 8. Lenia Continuous Automata (`lenia`)
+
+- **Category**: Patterns
+- **Render mode**: Field (aspect-matched grid up to 150 cells on the long side; copper colormap)
+
+### Governing Equations
+
+```text
+Lenia update rule (toroidal convolution):
+  U(x) = (K * A)(x) = sum_dx K(|dx|) A(x + dx)
+  G(U) = 2 exp(-((U - mu) / sigma)^2) - 1
+  A(x, t + 1) = clamp(A(x, t) + dt * G(U(x)), 0, 1)
+
+Radial ring kernel K(r), r <= R:
+  K(r) ~ exp(-((r - 0.5 R) / max(0.15 R, 0.8))^2), normalized to sum 1
+```
+
+### Numerical Method
+
+- **Grid**: Auto-sized from viewport aspect, 150 cells on longest axis (`32..150`).
+- **Convolution**: Sparse kernel list of `(dx, dy, weight)` precomputed per `kernel_radius`; direct toroidal sum per cell.
+- **Stepping**: Fractional accumulator (`dt * 60 * time_scale`) runs `0..8` substeps per frame.
+- **Diagnostics**: Biomass `sum A`, peak value, active fraction (`A > 0.1`), Shannon entropy, normalized center of mass.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `mu` | Growth Center μ | 0.02..0.5 (step 0.005) | 0.10 | — |
+| `sigma` | Growth Width σ | 0.005..0.08 (step 0.001) | 0.035 | — |
+| `kernel_radius` | Kernel Radius R | 4..20 (step 1) | 13 | cells |
+| `dt` | Timestep dt | 0.02..0.25 (step 0.005) | 0.1 | — |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `init_mode` | Seed Pattern | orbium, glider, multi, rings, bubbles, maze, blobs | orbium | — |
+| `seed` | Seed | 0..9999 (step 1) | 1337 | — |
+| `brush_radius` | Brush Radius | 2..28 (step 1) | 8 | cells |
+
+Changing `init_mode` or `seed` reseeds the grid; changing `kernel_radius` rebuilds the kernel.
+
+### Presets
+
+- **Orbium** (`orbium`): `mu = 0.10, sigma = 0.035, R = 13, dt = 0.1`, single asymmetric ring.
+- **Glider** (`glider`): `mu = 0.11, sigma = 0.035, R = 13`, ring with offset disk; self-propelling glider.
+- **Multi-Orbium** (`multi_orbium`): 5 rings distributed across the grid.
+- **Rings** (`rings`): `mu = 0.10, sigma = 0.04, R = 12`, 4 concentric rings.
+- **Bubbles** (`bubbles`): `mu = 0.11, sigma = 0.04, R = 11, dt = 0.12`, 14 random disks.
+- **Maze** (`maze`): `mu = 0.12, sigma = 0.04, R = 9, dt = 0.12`, horizontal corridor stripes with gaps.
+
+### Metrics
+
+- **Biomass**: Total `sum A`.
+- **Max Value**: Peak cell value.
+- **Active**: Percentage of cells with `A > 0.1`.
+- **Entropy**: Shannon entropy of normalized `A`.
+- **Center of Mass**: Normalized `(x, y)` in `[0, 1]`.
+- **Kernel R / Steps**: Current kernel radius and total substeps.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints `A = 1` disks with `brush_radius` along interpolated segments.
+- **Mouse wheel**: Adjusts `brush_radius` by ±1 cell (`2..28`).
+
+---
+
+## 9. Gravitational Lensing (`blackhole`)
+
+- **Category**: Gravity
+- **Render mode**: Field (per-pixel Schwarzschild lensing, capped at 220 px wide; copper colormap)
+
+### Governing Equations
+
+```text
+Schwarzschild weak-field deflection:
+  alpha(b) = 4 G M / (c^2 b) = 4 Rs / b
+Shadow critical impact parameter:
+  b_crit = (3 sqrt(3) / 2) Rs ≈ 2.598 Rs
+Einstein ring radius:
+  theta_E = sqrt(4 Rs / D),   r_E = sqrt(2 Rs) in normalized units
+Doppler beaming asymmetry:
+  I(phi) ~ (1 + 0.36 phi)^2.6,  phi = cos(azimuth) in disk plane
+```
+
+### Numerical Method
+
+- **Type**: Static per-pixel analytic renderer (`step()` is a no-op); recomputed on every render.
+- **Lensing map**: Each screen pixel maps to source-plane coordinates via inverted radial displacement `r_src = |d - r_E^2 / d|` and angle shift `theta_src = atan2(y, x) + alpha`. Pixels inside `b_crit` are blocked (black shadow).
+- **Binary mode**: Second lens at `(0.62, 0.12)` with `Rs2 = 0.75 Rs`; whichever lens is closer dominates the image.
+- **Starfield**: Two-scale hash-grid procedural stars sampled in the source plane (`cell = 0.10` and `0.048`).
+- **Accretion disk**: Tilted elliptical annulus (`inner = 2.6 Rs`, `outer = inner + 0.85`) with radial profile and Doppler beaming; optional photon ring and Einstein ring Gaussians.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `mass` | Mass (Rs) | 0.3..2.5 (step 0.05) | 1.0 | Rs |
+| `disk_intensity` | Disk Intensity | 0.0..2.0 (step 0.05) | 0.9 | — |
+| `disk_tilt` | Disk Tilt | 0.0..1.0 (step 0.02) | 0.55 | — |
+| `starfield_density` | Starfield Density | 0.0..1.0 (step 0.02) | 0.6 | — |
+| `camera_zoom` | Camera Zoom | 0.5..2.5 (step 0.05) | 1.0 | — |
+| `color_shift` | Doppler Shift | 0.0..1.0 (step 0.02) | 0.35 | — |
+| `photon_ring` | Photon Ring | toggle | true | — |
+| `seed` | Seed | 1..999 (step 1) | 42 | — |
+
+### Presets
+
+- **Starfield Lens** (`starfield_lens`): `mass = 1.0`, moderate disk (`0.35`), dense starfield (`0.7`).
+- **Einstein Ring** (`einstein_ring`): `mass = 1.6`, `disk_intensity = 0`, `starfield_density = 0.85`, `zoom = 0.9`.
+- **Accretion Disk** (`accretion_disk`): `mass = 1.1`, bright disk (`1.5`), shallow tilt (`0.35`).
+- **Binary Black Hole** (`binary_blackhole`): Primary `mass = 0.85` plus secondary lens (`0.75x` radius) offset in the plane.
+- **Extreme Shadow** (`extreme_shadow`): `mass = 2.2`, `zoom = 1.35`, high Doppler shift (`0.8`).
+
+### Metrics
+
+- **Lensing Deflection**: `4 Rs` in degrees.
+- **Shadow Radius**: `b_crit * zoom * (H / 2)` in pixels.
+- **Disk Flux**: Mean integrated disk brightness `× 100`.
+- **Photon Steps**: Ray integration depth indicator (`24..25`).
+
+### Interaction Tips
+
+- **Left-click / drag**: Pans the camera in normalized lens coordinates (`pan_x`, `pan_y`).
+- **Mouse wheel**: Zooms `camera_zoom` (`0.5..2.5`).
+
+---
+
+## 10. Traffic Flow CA (`traffic`)
+
+- **Category**: Complex Systems
+- **Render mode**: Field (custom pixel render: dark asphalt, dashed lane dividers, copper normal cars, cyan autonomous cars, red accident)
+
+### Governing Equations
+
+```text
+Multi-lane Nagel-Schreckenberg ring-road CA (L = 160 cells per lane):
+  1. Acceleration:   v <- min(v + 1, v_max)
+  2. Braking:        v <- min(v, gap - 1)
+  3. Random brake:   with prob p_brake (0.3 p_brake for autonomous), v <- max(v - 1, 0)
+  4. Motion:         x <- (x + v) mod L
+Lane change: switch to adjacent lane with gap > current_gap + 1 if target cell is empty.
+```
+
+### Numerical Method
+
+- **State**: `lanes x 160` cells; `speeds: Vec<i8>` (`-1` empty, `>= 0` velocity), `flags: Vec<u8>` (bit 0 autonomous, bit 1 accident).
+- **Order of update**: Optional lane changes, then synchronous parallel update into a fresh buffer (`new_speeds`, `new_flags`). Collision guard backs up one cell if two cars target the same cell.
+- **Time stepping**: Accumulator advances `dt * time_scale * 20` ticks per frame, capped at 16 ticks/frame.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `density` | Density | 0.02..0.85 (step 0.01) | 0.20 | — |
+| `v_max` | Speed Limit | 1..10 (step 1) | 5 | cells/step |
+| `brake_prob` | Brake Prob | 0.0..0.8 (step 0.01) | 0.20 | — |
+| `lanes` | Lanes | 2..6 (step 1) | 4 | — |
+| `autonomous_fraction` | Autonomous Mix | 0.0..1.0 (step 0.01) | 0.0 | — |
+| `lane_change` | Lane Changing | toggle | true | — |
+| `time_scale` | Time Scale | 0.1..8.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `density`, `lanes`, or `seed` resets the road; `autonomous_fraction` takes effect on reset.
+
+### Presets
+
+- **Free Flow** (`free_flow`): `density = 0.06, v_max = 5, p = 0.05`. Near-maximum average speed.
+- **Critical Density** (`critical_density`): `density = 0.32, p = 0.25`. Near the fundamental-diagram peak flow.
+- **Traffic Jam** (`traffic_jam`): `density = 0.68, p = 0.30`. Wide stop-and-go waves.
+- **Autonomous Mix** (`autonomous_mix`): `density = 0.35, v_max = 6, p = 0.30, autonomous = 0.65`. Dampened jams via lower braking noise.
+- **Phantom Jam** (`phantom_jam`): `density = 0.25, p = 0.30` plus one stationary accident car (`flags |= 2`) mid-road spawning a backward-propagating jam.
+
+### Metrics
+
+- **Average Speed**: Mean velocity of occupied cars (cells/step).
+- **Flow**: `sum(v) / total_cells` (cars / cell / step).
+- **Jam Fraction**: Percentage of cars with `v <= 1`.
+- **Density**: Actual occupied fraction.
+- **Steps**: CA ticks executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Toggles a car at the cursor cell (removes an occupied cell or inserts a car at speed `0`, tagged autonomous with probability `autonomous_fraction`).
+
+---
+
+## 11. Spatial Epidemic SIR (`epidemic`)
+
+- **Category**: Complex Systems
+- **Render mode**: Field (aspect-matched grid up to 120 cells; discrete state colors: blue S, red I, green R, blue V)
+
+### Governing Equations
+
+```text
+Spatial SIR/SEIR compartment model on a toroidal grid:
+  dS/dt = -beta S I / N - v
+  dI/dt =  beta S I / N - gamma I
+  dR/dt =  gamma I
+  Reff  = R0 * S / N,   R0 = 4 beta (0.4 + 0.6 mobility) recovery_steps * 0.35
+Discrete infection probability from k infected 4-neighbors:
+  P(infected) = 1 - (1 - beta)^k, scaled by susceptibility (S: 1.0, R: 0.5, V: 0.25 when reinfection on)
+```
+
+### Numerical Method
+
+- **Grid**: Auto-sized (`120` long side, `30..120`); states `S=0, I=1, R=2, V=3`, per-cell infection age counter `age: u16`.
+- **Step**: Synchronous neighbor scan; infected cells increment age and become `R` at `recovery_steps`. Then stochastic cell swaps proportional to `mobility * N * 0.12`.
+- **Reinfection**: When enabled, recovered cells can return to `S` with probability `0.004` per step; `R` and `V` have reduced susceptibility.
+- **Running `Reff`**: Exponential moving average (`0.85` decay) of `new_infections * recovery_steps / active_infected`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `transmission` | Transmission | 0.02..0.9 (step 0.01) | 0.22 | — |
+| `recovery_steps` | Recovery time | 4..40 (step 1) | 18 | steps |
+| `mobility` | Mobility | 0.0..1.0 (step 0.01) | 0.25 | — |
+| `vaccination` | Vaccination | 0.0..0.95 (step 0.01) | 0.10 | — |
+| `initial_infected` | Initial infected | 1..200 (step 1) | 15 | — |
+| `reinfection` | Reinfection | toggle | false | — |
+| `time_scale` | Time scale | 1..8 (step 1) | 2 | x |
+| `seed` | Seed | 0..9999 (step 1) | 1337 | — |
+
+Changing `vaccination`, `initial_infected`, or `seed` resets the population.
+
+### Presets
+
+- **COVID-like Wave** (`covid_wave`): `beta = 0.22, rec = 18, mob = 0.25, vac = 0.10, init = 15, ts = 2`.
+- **Fast Flu** (`fast_flu`): `beta = 0.45, rec = 8, mob = 0.45, vac = 0.02, init = 25, ts = 3`.
+- **High Vaccination** (`high_vaccination`): `beta = 0.25, rec = 18, vac = 0.70, init = 12`.
+- **Superspreader Hub** (`superspreader`): `beta = 0.30, rec = 16, mob = 0.55, init = 45`.
+- **Second Wave / Reinfection** (`second_wave`): `beta = 0.28, rec = 14, mob = 0.30, init = 15, reinfection = true`.
+
+### Metrics
+
+- **S / I / R / V**: Compartment counts and percentages.
+- **R0 / Reff**: Basic and effective reproduction numbers.
+- **Peak**: Peak concurrent infected count.
+- **Herd immunity**: `(1 - 1/R0) * 100%` when `R0 > 1`, else `0%`.
+- **Steps**: Simulation steps.
+
+### Interaction Tips
+
+- **Left-click / drag**: Infects cells in brush radius (`S` or `V` -> `I`).
+- **Right-click / drag**: Isolates/recover cells (`I` or `S` -> `R`).
+- **Mouse wheel**: Adjusts brush radius (`1..16`).
+
+---
+
+## 12. Galton Board & Monte Carlo (`galton`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (pegs, falling balls, binomial histogram, normal curve, or Monte Carlo circle / random-walk trails)
+
+### Governing Equations
+
+```text
+Galton board:
+  P(k rights in n rows) = C(n, k) p^k (1 - p)^(n - k)
+  Normal approximation: N(mu = n p, sd = sqrt(n p (1 - p)))
+Monte Carlo Pi:
+  Estimate = 4 * (points inside unit circle) / total points in [-1, 1]^2
+2D Random Walk:
+  x_{t+1} = x_t + step * (cos theta, sin theta),  theta ~ Uniform(0, 2 pi)
+```
+
+### Numerical Method
+
+- **Modes**: `galton` (cascading balls through triangular peg rows), `monte_carlo_pi` (uniform random sampling in `[-1, 1]^2`), `random_walk` (8 walkers taking random steps).
+- **Galton stepping**: Ball falls at `10 * speed * dt` rows/sec; each crossed row deflects right with probability `bias` else left; landed balls increment `bins[k]`. Max 600 balls in flight; spawn accumulator up to 64/frame.
+- **Goodness-of-fit**: `chi_square` compares observed bins to normalized normal PDF expected counts, returning `chi2 / df`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `rows` | Rows | 4..16 (step 1) | 10 | — |
+| `balls_per_frame` | Balls / Frame | 1..24 (step 1) | 6 | — |
+| `bias` | Right Bias | 0.0..1.0 (step 0.01) | 0.5 | — |
+| `speed` | Speed | 0.25..3.0 (step 0.05) | 1.0 | — |
+| `show_curve` | Normal Curve | toggle | true | — |
+| `mode` | Mode | galton, monte_carlo_pi, random_walk | galton | — |
+| `seed` | Seed | 1..99999 (step 1) | 1337 | — |
+| `reset` | Reset | button | — | — |
+
+Changing `rows`, `mode`, or `seed` resets state.
+
+### Presets
+
+- **Fair Galton** (`fair`): `rows = 10, balls/frame = 6, bias = 0.5`, normal curve on.
+- **Biased Board** (`biased`): `rows = 10, bias = 0.68`, mean shifts right to `~6.8`.
+- **Wide Board** (`wide`): `rows = 16, balls/frame = 12, speed = 1.5`.
+- **Gaussian Fit** (`gaussian`): `rows = 14, balls/frame = 10, bias = 0.5`, for checking `Chi² Error` convergence.
+- **Monte Carlo Pi** (`monte_carlo_pi`): Switches mode to `monte_carlo_pi`, `balls/frame = 12`.
+
+### Metrics
+
+- **Galton mode**: Balls Landed, Mean Bin, Std Dev, Max Bin, Chi² Error.
+- **Monte Carlo mode**: Pi Estimate, Abs Error, Points Inside, Total Points.
+- **Random Walk mode**: Walkers, Total Steps, Mean Radius.
+
+### Interaction Tips
+
+- **Left-click** (Monte Carlo Pi mode only): Injects a cluster of 40 sample points around the cursor position.
+
+---
+
+## 13–16. Pending Simulation Stubs
+
+The following four IDs are registered in `all_meta()` and `create_sim()` as placeholder structs (`description: "Pending implementation."`, empty `CONTROLS` and `PRESETS`, no-op `step`/`reset`/`pointer`, empty metrics).
+
+| ID | Registered Name | Category | Current Status |
+|---|---|---|---|
+| `hard_disks` | Hard-Disk Molecular Dynamics | Statistical | Stub (`crates/aether-core/src/sims/hard_disks.rs`) |
+| `erosion` | Hydraulic Terrain Erosion | Geophysics | Stub (`crates/aether-core/src/sims/erosion.rs`) |
+| `billiards` | Chaotic Billiards | Chaos | Stub (`crates/aether-core/src/sims/billiards.rs`) |
+| `chladni` | Chladni Plate Modes | Acoustics | Stub (`crates/aether-core/src/sims/chladni.rs`) |
+
+No controls, presets, equations, or pointer interactions exist for these IDs yet; do not document or depend on their behavior until they are implemented.

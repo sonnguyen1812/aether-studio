@@ -9,7 +9,7 @@ let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0;
 let plotHistory = [], plotTimes = [], plotKey = null;
 let stageW = 800, stageH = 600, scratchPtr = 0;
 let paramState = {}, activePresetId = null, urlTimer = null;
-let loopStarted = false, eventsWired = false, helpOverlay = null;
+let loopStarted = false, eventsWired = false, helpOverlay = null, lastMetrics = [];
 
 const els = {
   canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
@@ -173,6 +173,7 @@ function buildExportGroup() {
   const iconCsv = svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>');
   const iconLink = svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
   const iconShuffle = svg('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>');
+  const iconCycle = svg('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>');
   const mkBtn = (id, label, icon, handler) => {
     const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
       style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
@@ -187,7 +188,8 @@ function buildExportGroup() {
     if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
   }
   actions.append(mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG), mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV),
-    mkBtn("copy-url-btn", "Copy URL", iconLink, copyURL), mkBtn("random-seed-btn", "Randomize Seed", iconShuffle, randomizeSeed));
+    mkBtn("copy-url-btn", "Copy URL", iconLink, copyURL), mkBtn("random-seed-btn", "Randomize Seed", iconShuffle, randomizeSeed),
+    mkBtn("random-params-btn", "Randomize Params", iconShuffle, randomizeParams), mkBtn("next-preset-btn", "Next Preset", iconCycle, () => cyclePreset(1)));
 }
 
 function triggerDownload(blob, filename) {
@@ -243,6 +245,97 @@ function randomizeSeed() {
     if (val) val.textContent = fmtNum(v);
   }
   clearActivePreset(); resetSim(); scheduleUrlUpdate();
+}
+function randomizeParams() {
+  if (!wasm || !currentMeta) return;
+  for (const c of currentMeta.controls || []) {
+    if (c.type !== "range" || c.key === "seed") continue;
+    const min = Number.isFinite(Number(c.min)) ? Number(c.min) : 0, max = Number.isFinite(Number(c.max)) ? Number(c.max) : min + 1;
+    const step = Number(c.step) > 0 ? Number(c.step) : 0.01, steps = Math.max(0, Math.round((max - min) / step));
+    const v = Number(Math.min(max, min + Math.round(Math.random() * steps) * step).toFixed(6));
+    paramState[c.key] = v; setParamF64(c.key, v);
+    const input = els.controlsList.querySelector(`input[data-key="${c.key}"]`);
+    if (input) { input.value = String(v); const val = input.closest(".control-row")?.querySelector(".control-val"); if (val) val.textContent = fmtNum(v); }
+  }
+  clearActivePreset(); resetSim(); scheduleUrlUpdate();
+}
+function cyclePreset(delta = 1) {
+  if (!wasm || !currentMeta) return;
+  const presets = currentMeta.presets || [];
+  if (!presets.length) return;
+  const idx = presets.findIndex((p) => p.id === activePresetId);
+  activePresetId = presets[(idx + delta + presets.length) % presets.length].id;
+  applyPreset(activePresetId); plotHistory = []; plotTimes = [];
+  paramState = defaultParamsFor(currentMeta);
+  renderControls(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
+}
+const NOTEBOOK_KEY = "aether-notebook-v1";
+function loadNotebook() {
+  try { const raw = JSON.parse(localStorage.getItem(NOTEBOOK_KEY) || "[]"); return Array.isArray(raw) ? raw : []; } catch { return []; }
+}
+function saveNotebook(items) {
+  try { localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(items)); } catch {}
+  renderNotebook();
+}
+function saveSnapshot() {
+  if (!currentMeta) return;
+  const tail = plotHistory.slice(-12), items = loadNotebook();
+  items.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, timestamp: Date.now(), sim: currentSim, simName: currentMeta.name,
+    preset: activePresetId, colormap: COLORMAPS[colormapId] || "viridis", params: { ...paramState },
+    plot: tail.length ? { key: plotKey, count: plotHistory.length, latest: plotHistory[plotHistory.length - 1], min: Math.min(...tail), max: Math.max(...tail), tail } : null,
+    metrics: lastMetrics.map(([k, v]) => [k, v]),
+  });
+  if (items.length > 40) items.length = 40;
+  saveNotebook(items);
+}
+function restoreSnapshot(item) {
+  if (!item || !wasm) return;
+  const meta = metaList.find((m) => m.id === item.sim);
+  if (!meta) return;
+  const cm = COLORMAPS.includes(item.colormap) ? item.colormap : (meta.defaultColormap || "viridis");
+  const preset = item.preset && (meta.presets || []).some((p) => p.id === item.preset) ? item.preset : null;
+  if (!selectSim(meta.id, { colormap: cm, preset })) return;
+  for (const c of meta.controls || []) {
+    const v = item.params?.[c.key];
+    if (c.key === "preset" || c.type === "button" || v === undefined) continue;
+    paramState[c.key] = v;
+    c.type === "range" ? setParamF64(c.key, Number(v)) : c.type === "toggle" ? setParamBool(c.key, Boolean(v)) : c.type === "select" && setParamStr(c.key, String(v));
+  }
+  renderControls(); updatePresetHighlight(); resetSim(); syncUrlNow();
+}
+function exportNotebook() {
+  triggerDownload(new Blob([JSON.stringify(loadNotebook(), null, 2)], { type: "application/json" }), "aether-notebook.json");
+}
+function renderNotebook() {
+  const list = $("notebook-list");
+  if (!list) return;
+  const items = loadNotebook();
+  list.innerHTML = "";
+  if (!items.length) { list.appendChild(el("div", { text: "No snapshots saved yet.", style: "font-size:11.5px;color:var(--muted);padding:4px 0;" })); return; }
+  const btn = (text, fn, attrs) => { const b = el("button", { type: "button", className: "preset-btn", text, attrs, style: "font-size:10.5px;padding:3px 6px;" }); b.addEventListener("click", fn); return b; };
+  for (const item of items) {
+    const info = el("div", { style: "min-width:0;flex:1;" },
+      el("div", { text: item.simName || item.sim || "Snapshot", style: "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" }),
+      el("div", { text: item.timestamp ? new Date(item.timestamp).toLocaleString() : "", style: "color:var(--muted);font-size:10.5px;" }));
+    list.appendChild(el("div", { className: "notebook-item", style: "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11px;" },
+      info, el("div", { style: "display:flex;gap:4px;flex-shrink:0;" },
+        btn("Restore", () => restoreSnapshot(item)),
+        btn("Delete", () => saveNotebook(loadNotebook().filter((x) => x.id !== item.id)), { "aria-label": "Delete snapshot" }))));
+  }
+}
+function buildNotebookSection() {
+  const rail = document.querySelector(".rail-right");
+  if (!rail || $("notebook-panel")) return;
+  const mk = (id, label, fn) => { const b = el("button", { id, type: "button", className: "preset-btn", text: label, style: "flex:1 1 auto;font-size:11px;padding:6px 8px;" }); b.addEventListener("click", fn); return b; };
+  const section = el("section", { id: "notebook-panel", className: "panel-block" },
+    el("div", { className: "block-title", text: "Lab Notebook" }),
+    el("div", { className: "notebook-actions", style: "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" },
+      mk("notebook-save-btn", "Save Snapshot", saveSnapshot), mk("notebook-export-btn", "Export Notebook JSON", exportNotebook), mk("notebook-clear-btn", "Clear", () => saveNotebook([]))),
+    el("div", { id: "notebook-list", className: "notebook-list" }));
+  const exp = $("export-panel");
+  if (exp) rail.insertBefore(section, exp.nextSibling); else rail.appendChild(section);
+  renderNotebook();
 }
 function defaultParamsFor(meta) {
   const out = {};
@@ -470,6 +563,7 @@ function updateMetrics(force = false) {
   const text = new TextDecoder().decode(memoryU8(wasm.aether_metrics_ptr(), wasm.aether_metrics_len()));
   let data;
   try { data = JSON.parse(text); } catch { return; }
+  lastMetrics = data.metrics || [];
   els.metricStrip.innerHTML = "";
   els.metricsTable.innerHTML = "";
   (data.metrics || []).forEach(([k, v]) => {
@@ -581,6 +675,7 @@ function wireEvents() {
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
+    else if (e.key === "[" || e.key === "]") { e.preventDefault(); cyclePreset(e.key === "]" ? 1 : -1); }
     else if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
       if (metaList[idx]) selectSim(metaList[idx].id);
@@ -588,7 +683,7 @@ function wireEvents() {
   });
 }
 
-const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["1–9", "Select simulation"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
+const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
 function toggleHelp(force) {
   if (!helpOverlay) {
     const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
@@ -620,7 +715,8 @@ function exposeDebugApi() {
     selectSim, stepOnce, resetSim, togglePlay,
     get running() { return running; }, get fps() { return fps; },
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
-    copyURL, randomizeSeed, toggleHelp, applyHashState, serializeState,
+    copyURL, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, applyHashState, serializeState,
+    getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
   };
 }
 async function boot() {
@@ -635,7 +731,7 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas(); buildNotebookSection();
   applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
