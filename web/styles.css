@@ -313,6 +313,124 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 .desc-block { padding-bottom: 16px; }
 .sim-description { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); max-width: 68ch; }
 
+.topbar-actions,
+.seed-actions,
+.url-actions,
+.help-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.action-btn,
+.copy-url-btn,
+.randomize-seed-btn,
+.btn-copy-url,
+.btn-randomize-seed {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 5px 10px; min-height: 30px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius); color: #d5d9d4;
+  font-family: var(--font-sans); font-size: 11.5px; line-height: 1.3; font-weight: 500;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+}
+.action-btn:hover:not(:disabled),
+.copy-url-btn:hover:not(:disabled),
+.randomize-seed-btn:hover:not(:disabled),
+.btn-copy-url:hover:not(:disabled),
+.btn-randomize-seed:hover:not(:disabled) {
+  background: var(--surface-hover); border-color: var(--copper-dim); color: var(--text);
+}
+.action-btn:active:not(:disabled),
+.copy-url-btn:active:not(:disabled),
+.randomize-seed-btn:active:not(:disabled),
+.btn-copy-url:active:not(:disabled),
+.btn-randomize-seed:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.action-btn.copied,
+.copy-url-btn.copied,
+.randomize-seed-btn.active {
+  background: rgba(111, 179, 200, 0.12); border-color: var(--cyanotype); color: var(--cyanotype);
+}
+.action-btn:focus-visible,
+.copy-url-btn:focus-visible,
+.randomize-seed-btn:focus-visible,
+.btn-copy-url:focus-visible,
+.btn-randomize-seed:focus-visible,
+.help-close:focus-visible {
+  outline: 2px solid var(--copper); outline-offset: 2px;
+}
+
+.help-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(11, 14, 17, 0.84);
+}
+.help-overlay[hidden],
+.help-overlay.hidden { display: none; }
+.help-dialog {
+  position: relative; width: min(520px, 100%); max-height: min(80vh, 640px);
+  overflow-y: auto; padding: 18px 20px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line-strong); border-top: 2px solid var(--copper);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+}
+.help-dialog:focus { outline: none; }
+.help-dialog::-webkit-scrollbar { width: 6px; height: 6px; }
+.help-dialog::-webkit-scrollbar-track { background: transparent; }
+.help-dialog::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+.help-dialog h2 {
+  margin: 0 0 10px; padding-right: 40px;
+  font-family: var(--font-display); font-size: 20px; font-weight: 600;
+  letter-spacing: -0.01em; color: var(--text);
+}
+.help-dialog h3 {
+  margin: 14px 0 6px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+}
+.help-dialog p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.help-dialog ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.help-dialog li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding-bottom: 5px; border-bottom: 1px dotted var(--line);
+  font-size: 12px; color: var(--text);
+}
+.help-dialog li:last-child { border-bottom: none; padding-bottom: 0; }
+.help-dialog code { font-family: var(--font-mono); font-size: 11.5px; color: var(--cyanotype); }
+.help-close {
+  position: absolute; top: 12px; right: 12px;
+  width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--text); font-family: var(--font-sans); font-size: 16px; line-height: 1; cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+}
+.help-close:hover { background: var(--surface-hover); border-color: var(--copper-dim); color: #fbead6; }
+.help-close:active { transform: translateY(1px); }
+
+.toast-region,
+.toast-container,
+.toast-stack {
+  position: fixed; right: 16px; bottom: 16px; z-index: 220;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto; max-width: min(340px, calc(100vw - 32px));
+  padding: 9px 12px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--copper-dim);
+  border-radius: var(--radius);
+  font-family: var(--font-sans); font-size: 12px; line-height: 1.4;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.toast.visible, .toast.show, .toast.open { opacity: 1; transform: translateY(0); }
+.toast.success { border-color: var(--cyanotype); }
+.toast.warn { border-color: var(--terracotta); }
+.toast.leaving { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.toast[hidden] { display: none; }
+
 .sim-list, .rail-right { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .sim-list::-webkit-scrollbar, .rail-right::-webkit-scrollbar { width: 6px; height: 6px; }
 .sim-list::-webkit-scrollbar-track, .rail-right::-webkit-scrollbar-track { background: transparent; }
@@ -345,6 +463,12 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
   .icon-btn { width: 44px; height: 44px; }
   .sim-item { min-height: 44px; padding: 10px; }
   .preset-btn, .export-actions button, .error-retry { min-height: 44px; padding: 10px 12px; }
+  .action-btn, .copy-url-btn, .randomize-seed-btn, .btn-copy-url, .btn-randomize-seed { min-height: 44px; padding: 10px 12px; }
+  .help-overlay { padding: 12px; }
+  .help-dialog { padding: 16px; max-height: 86vh; }
+  .help-close { width: 44px; height: 44px; top: 8px; right: 8px; }
+  .toast-region, .toast-container, .toast-stack { right: 12px; left: 12px; bottom: 12px; align-items: stretch; }
+  .toast { max-width: none; font-size: 12.5px; }
   .select-row { min-height: 44px; }
   .rail-search input { min-height: 44px; font-size: 16px; }
   select { min-height: 44px; }

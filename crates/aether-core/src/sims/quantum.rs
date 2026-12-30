@@ -17,6 +17,8 @@ const CONTROLS: &[ParamSpec] = &[
     ParamSpec::range("mass", "Mass m", 0.2, 4.0, 0.1, 1.0),
     ParamSpec::range("potential_strength", "Potential Scale", 0.0, 5.0, 0.05, 1.0),
     ParamSpec::range("barrier_height", "Barrier Height V₀", 0.0, 12.0, 0.25, 4.0),
+    ParamSpec::range("barrier_width", "Barrier Width", 0.1, 0.8, 0.05, 0.5),
+    ParamSpec::range("phase_kick", "Phase Kick Δk", -2.0, 2.0, 0.1, 0.0),
     ParamSpec::range("packet_width", "Packet Width σ", 0.3, 1.5, 0.05, 0.7),
     ParamSpec::range("dt", "Time Step", 0.005, 0.1, 0.005, 0.02),
     ParamSpec::range("time_scale", "Speed", 0.1, 4.0, 0.1, 1.0),
@@ -28,6 +30,8 @@ const PRESETS: &[PresetSpec] = &[
     PresetSpec { id: "harmonic", name: "Harmonic Trap" },
     PresetSpec { id: "double_slit", name: "Double Slit" },
     PresetSpec { id: "barrier", name: "Barrier Tunneling" },
+    PresetSpec { id: "resonant_double_barrier", name: "Resonant Double Barrier" },
+    PresetSpec { id: "triple_slit", name: "Triple Slit" },
     PresetSpec { id: "vortex_pair", name: "Vortex Pair" },
 ];
 
@@ -48,6 +52,8 @@ pub struct QuantumSim {
     mass: f64,
     potential_strength: f64,
     barrier_height: f64,
+    barrier_width: f64,
+    phase_kick: f64,
     packet_width: f64,
     dt: f64,
     time_scale: f64,
@@ -101,6 +107,8 @@ impl QuantumSim {
             mass: 1.0,
             potential_strength: 0.0,
             barrier_height: 4.0,
+            barrier_width: 0.5,
+            phase_kick: 0.0,
             packet_width: 0.7,
             dt: 0.02,
             time_scale: 1.0,
@@ -124,6 +132,7 @@ impl QuantumSim {
         let dx = self.dx;
         let strength = self.potential_strength;
         let barrier = self.barrier_height * strength;
+        let half_w = 0.5 * self.barrier_width;
         let preset = self.preset.as_str();
         for j in 0..n {
             let y = (j as f64 - half) * dx;
@@ -133,15 +142,28 @@ impl QuantumSim {
                 let v = match preset {
                     "harmonic" => 0.5 * strength * (x * x + y * y),
                     "double_slit" => {
-                        if x.abs() < 0.25 {
+                        if x.abs() < half_w {
                             let open = (y - 1.0).abs() < 0.45 || (y + 1.0).abs() < 0.45;
                             if open { 0.0 } else { barrier }
                         } else {
                             0.0
                         }
                     }
+                    "triple_slit" => {
+                        if x.abs() < half_w {
+                            let open = y.abs() < 0.35
+                                || (y - 1.2).abs() < 0.35
+                                || (y + 1.2).abs() < 0.35;
+                            if open { 0.0 } else { barrier }
+                        } else {
+                            0.0
+                        }
+                    }
                     "barrier" => {
-                        if x.abs() < 0.25 { barrier } else { 0.0 }
+                        if x.abs() < half_w { barrier } else { 0.0 }
+                    }
+                    "resonant_double_barrier" => {
+                        if (x.abs() - 0.7).abs() < half_w { barrier } else { 0.0 }
                     }
                     _ => 0.0,
                 };
@@ -290,8 +312,11 @@ impl Simulation for QuantumSim {
             "double_slit" => {
                 self.add_packet(-3.2, 0.0, sigma * 1.1, 5.0, 0.0, 1.0);
             }
-            "barrier" => {
+            "barrier" | "resonant_double_barrier" => {
                 self.add_packet(-3.2, 0.0, sigma, 3.2, 0.0, 1.0);
+            }
+            "triple_slit" => {
+                self.add_packet(-3.2, 0.0, sigma * 1.1, 5.0, 0.0, 1.0);
             }
             "vortex_pair" => {
                 self.add_vortex(-1.8, 0.0, sigma * 1.2, 1.0, 0.0, 0.0, 1.0);
@@ -326,6 +351,23 @@ impl Simulation for QuantumSim {
                 let i = self.im[idx];
                 self.re[idx] = r * gc - i * gs;
                 self.im[idx] = r * gs + i * gc;
+            }
+        }
+
+        let pk = self.phase_kick;
+        if pk != 0.0 {
+            let half = n as f64 * 0.5;
+            for j in 0..n {
+                let row = j * n;
+                for i in 0..n {
+                    let x = (i as f64 - half) * self.dx;
+                    let (s, c) = (pk * x).sin_cos();
+                    let idx = row + i;
+                    let r = self.re[idx];
+                    let im = self.im[idx];
+                    self.re[idx] = r * c - im * s;
+                    self.im[idx] = r * s + im * c;
+                }
             }
         }
 
@@ -424,6 +466,19 @@ impl Simulation for QuantumSim {
                     self.measure_real();
                 }
             }
+            "barrier_width" => {
+                if let Some(v) = value.as_f64() {
+                    self.barrier_width = v.clamp(0.1, 0.8);
+                    self.rebuild_potential();
+                    self.measure_real();
+                }
+            }
+            "phase_kick" => {
+                if let Some(v) = value.as_f64() {
+                    self.phase_kick = v.clamp(-2.0, 2.0);
+                    self.reset();
+                }
+            }
             "packet_width" => {
                 if let Some(v) = value.as_f64() {
                     self.packet_width = v.clamp(0.3, 1.5);
@@ -458,6 +513,8 @@ impl Simulation for QuantumSim {
             "mass" => ParamValue::Float(self.mass),
             "potential_strength" => ParamValue::Float(self.potential_strength),
             "barrier_height" => ParamValue::Float(self.barrier_height),
+            "barrier_width" => ParamValue::Float(self.barrier_width),
+            "phase_kick" => ParamValue::Float(self.phase_kick),
             "packet_width" => ParamValue::Float(self.packet_width),
             "dt" => ParamValue::Float(self.dt),
             "time_scale" => ParamValue::Float(self.time_scale),
@@ -474,6 +531,8 @@ impl Simulation for QuantumSim {
                 self.mass = 1.0;
                 self.potential_strength = 1.0;
                 self.barrier_height = 4.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
                 self.packet_width = 0.7;
                 self.dt = 0.02;
                 self.time_scale = 1.0;
@@ -484,6 +543,8 @@ impl Simulation for QuantumSim {
                 self.mass = 1.0;
                 self.potential_strength = 1.0;
                 self.barrier_height = 8.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
                 self.packet_width = 0.7;
                 self.dt = 0.015;
                 self.time_scale = 1.0;
@@ -494,6 +555,8 @@ impl Simulation for QuantumSim {
                 self.mass = 1.0;
                 self.potential_strength = 1.0;
                 self.barrier_height = 3.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
                 self.packet_width = 0.7;
                 self.dt = 0.015;
                 self.time_scale = 1.0;
@@ -504,10 +567,36 @@ impl Simulation for QuantumSim {
                 self.mass = 1.0;
                 self.potential_strength = 0.0;
                 self.barrier_height = 4.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
                 self.packet_width = 0.7;
                 self.dt = 0.02;
                 self.time_scale = 1.0;
                 self.color_mode = "phase".into();
+            }
+            "resonant_double_barrier" => {
+                self.hbar = 0.5;
+                self.mass = 1.0;
+                self.potential_strength = 1.0;
+                self.barrier_height = 6.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
+                self.packet_width = 0.7;
+                self.dt = 0.015;
+                self.time_scale = 1.0;
+                self.color_mode = "magnitude".into();
+            }
+            "triple_slit" => {
+                self.hbar = 0.5;
+                self.mass = 1.0;
+                self.potential_strength = 1.0;
+                self.barrier_height = 8.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
+                self.packet_width = 0.7;
+                self.dt = 0.015;
+                self.time_scale = 1.0;
+                self.color_mode = "magnitude".into();
             }
             _ => {
                 self.preset = "free_packet".into();
@@ -515,6 +604,8 @@ impl Simulation for QuantumSim {
                 self.mass = 1.0;
                 self.potential_strength = 0.0;
                 self.barrier_height = 4.0;
+                self.barrier_width = 0.5;
+                self.phase_kick = 0.0;
                 self.packet_width = 0.7;
                 self.dt = 0.02;
                 self.time_scale = 1.0;
@@ -566,6 +657,30 @@ impl Simulation for QuantumSim {
     }
 
     fn metrics(&self) -> Vec<(String, String)> {
+        let n = self.n;
+        let dx = self.dx;
+        let half = n as f64 * 0.5;
+        let x0 = if self.preset == "resonant_double_barrier" {
+            0.8 + 0.5 * self.barrier_width
+        } else {
+            0.5 * self.barrier_width + 0.1
+        };
+        let mut passed = 0.0;
+        for j in 0..n {
+            let row = j * n;
+            for i in 0..n {
+                let x = (i as f64 - half) * dx;
+                if x > x0 {
+                    let idx = row + i;
+                    passed += self.re[idx] * self.re[idx] + self.im[idx] * self.im[idx];
+                }
+            }
+        }
+        let transmitted = if self.norm > 1e-15 {
+            passed * dx * dx / self.norm
+        } else {
+            0.0
+        };
         vec![
             ("Norm ⟨ψ|ψ⟩".into(), format!("{:.6}", self.norm)),
             ("Energy ⟨H⟩".into(), format!("{:.4}", self.energy)),
@@ -573,6 +688,7 @@ impl Simulation for QuantumSim {
             ("Potential E".into(), format!("{:.4}", self.potential_energy)),
             ("Centroid".into(), format!("({:.2}, {:.2})", self.cx, self.cy)),
             ("Width σ".into(), format!("{:.3}", self.rms_width)),
+            ("Transmitted".into(), format!("{:.4}", transmitted)),
         ]
     }
 
@@ -762,5 +878,36 @@ mod tests {
         assert!(sim.render_field(&mut out, 160, 120, "copper"));
         sim.set_param("color_mode", ParamValue::Str("real".into()));
         assert!(sim.render_field(&mut out, 160, 120, "cyanotype"));
+    }
+
+    #[test]
+    fn new_barrier_presets_and_controls_work() {
+        let mut sim = QuantumSim::new(320, 240, 7);
+        sim.apply_preset("resonant_double_barrier");
+        let n = sim.n;
+        let well = sim.potential[(n / 2) * n + (n / 2)];
+        let left = sim.potential[(n / 2) * n + (n / 2 - 5)];
+        let right = sim.potential[(n / 2) * n + (n / 2 + 5)];
+        assert_eq!(well, 0.0, "resonant well should be open");
+        assert!(left > 0.0 && right > 0.0, "double barriers missing: {left}, {right}");
+
+        sim.apply_preset("triple_slit");
+        let center = sim.potential[(n / 2) * n + (n / 2)];
+        let wall = sim.potential[(n / 2 + 4) * n + (n / 2)];
+        let outer = sim.potential[(n / 2 + 10) * n + (n / 2)];
+        assert_eq!(center, 0.0, "center slit blocked");
+        assert!(wall > 0.0, "triple-slit wall missing");
+        assert_eq!(outer, 0.0, "outer slit blocked");
+
+        sim.set_param("barrier_width", ParamValue::Float(0.8));
+        sim.set_param("phase_kick", ParamValue::Float(0.5));
+        assert!((sim.barrier_width - 0.8).abs() < 1e-9);
+        assert!((sim.phase_kick - 0.5).abs() < 1e-9);
+        for _ in 0..20 {
+            sim.step(1.0 / 60.0);
+        }
+        assert!(sim.energy.is_finite());
+        let metrics = sim.metrics();
+        assert!(metrics.iter().any(|(k, _)| k == "Transmitted"));
     }
 }

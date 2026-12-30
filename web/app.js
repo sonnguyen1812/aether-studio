@@ -9,7 +9,7 @@ let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0;
 let plotHistory = [], plotTimes = [], plotKey = null;
 let stageW = 800, stageH = 600, scratchPtr = 0;
 let paramState = {}, activePresetId = null, urlTimer = null;
-let loopStarted = false, eventsWired = false;
+let loopStarted = false, eventsWired = false, helpOverlay = null;
 
 const els = {
   canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
@@ -171,20 +171,23 @@ function buildExportGroup() {
     `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const iconPng = svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>');
   const iconCsv = svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>');
+  const iconLink = svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
+  const iconShuffle = svg('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>');
   const mkBtn = (id, label, icon, handler) => {
     const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
       style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
     btn.addEventListener("click", handler);
     return btn;
   };
-  const row = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;" },
-    mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG),
-    mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV)
-  );
-  const section = el("section", { id: "export-panel", className: "panel-block" },
-    el("div", { className: "block-title", text: "Export" }), row);
-  const desc = rail.querySelector(".desc-block");
-  if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
+  let actions = rail.querySelector(".export-actions");
+  if (!actions) {
+    actions = el("div", { className: "export-actions", style: "padding:0;" });
+    const section = el("section", { id: "export-panel", className: "panel-block" }, el("div", { className: "block-title", text: "Export" }), actions);
+    const desc = rail.querySelector(".desc-block");
+    if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
+  }
+  actions.append(mkBtn("export-png-btn", "Export PNG", iconPng, exportPNG), mkBtn("export-csv-btn", "Export CSV", iconCsv, exportCSV),
+    mkBtn("copy-url-btn", "Copy URL", iconLink, copyURL), mkBtn("random-seed-btn", "Randomize Seed", iconShuffle, randomizeSeed));
 }
 
 function triggerDownload(blob, filename) {
@@ -214,6 +217,33 @@ function exportCSV() {
   }
   triggerDownload(new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" }), `aether-${currentSim}-telemetry.csv`);
 }
+async function copyURL() {
+  clearTimeout(urlTimer); urlTimer = null; syncUrlNow();
+  let ok = false;
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(location.href); ok = true; } } catch {}
+  if (!ok) {
+    const ta = el("textarea", { style: "position:fixed;left:-9999px;top:0;" });
+    ta.value = location.href; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  const label = $("copy-url-btn")?.querySelector("span");
+  if (label) { const prev = label.textContent; label.textContent = ok ? "Copied!" : "Copy failed"; setTimeout(() => { label.textContent = prev; }, 1400); }
+}
+function randomizeSeed() {
+  if (!wasm || !currentMeta) return;
+  const c = (currentMeta.controls || []).find((x) => x.key === "seed");
+  let v = Math.floor(Math.random() * 9999) + 1;
+  if (c) { if (Number.isFinite(c.min)) v = Math.max(c.min, v); if (Number.isFinite(c.max)) v = Math.min(c.max, v); }
+  paramState.seed = v; setParamF64("seed", v);
+  const input = els.controlsList.querySelector('input[data-key="seed"]');
+  if (input) {
+    input.value = String(v);
+    const val = input.closest(".control-row")?.querySelector(".control-val");
+    if (val) val.textContent = fmtNum(v);
+  }
+  clearActivePreset(); resetSim(); scheduleUrlUpdate();
+}
 function defaultParamsFor(meta) {
   const out = {};
   for (const c of meta.controls || []) if (c.key !== "preset" && c.type !== "button") out[c.key] = c.default;
@@ -225,7 +255,10 @@ function clearActivePreset() {
   updatePresetHighlight();
 }
 function updatePresetHighlight() {
-  els.presetList.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b.dataset.presetId === activePresetId));
+  els.presetList.querySelectorAll(".preset-btn").forEach((b) => {
+    const on = b.dataset.presetId === activePresetId;
+    b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on));
+  });
 }
 
 function selectSim(id, opts = {}) {
@@ -263,7 +296,8 @@ function renderPresets() {
   for (const p of currentMeta.presets || []) {
     const btn = el("button", { className: "preset-btn", text: p.name });
     btn.dataset.presetId = p.id;
-    if (p.id === activePresetId) btn.classList.add("active");
+    if (p.id === activePresetId) { btn.classList.add("active"); btn.setAttribute("aria-pressed", "true"); }
+    else btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", () => {
       activePresetId = p.id;
       applyPreset(p.id);
@@ -284,6 +318,7 @@ function renderControls() {
       const val = el("span", { className: "control-val", text: fmtNum(Number(cur)) });
       const head = el("div", { className: "control-head" }, el("span", { text: c.label }), val);
       const input = el("input", { type: "range", attrs: { min: c.min, max: c.max, step: c.step } });
+      input.dataset.key = c.key;
       input.value = cur;
       input.addEventListener("input", () => {
         const v = Number(input.value);
@@ -330,20 +365,21 @@ function serializeState() {
   for (const c of currentMeta.controls || []) {
     if (c.key === "preset" || c.type === "button" || !(c.key in paramState)) continue;
     const v = paramState[c.key];
+    if (activePresetId && (c.type === "toggle" ? Boolean(v) === Boolean(c.default) : String(v) === String(c.default))) continue;
     p.set("p." + c.key, c.type === "toggle" ? String(Boolean(v)) : String(v));
   }
   return p.toString();
 }
 
+function syncUrlNow() {
+  if (!currentMeta) return;
+  const next = "#" + serializeState();
+  if (location.hash !== next) history.replaceState(null, "", next);
+}
 function scheduleUrlUpdate() {
   if (!currentMeta) return;
   clearTimeout(urlTimer);
-  urlTimer = setTimeout(() => {
-    urlTimer = null;
-    if (!currentMeta) return;
-    const next = "#" + serializeState();
-    if (location.hash !== next) history.replaceState(null, "", next);
-  }, 120);
+  urlTimer = setTimeout(() => { urlTimer = null; syncUrlNow(); }, 120);
 }
 
 function applyHashState(rawHash = location.hash) {
@@ -360,6 +396,7 @@ function applyHashState(rawHash = location.hash) {
   const cmName = cmParam && COLORMAPS.includes(cmParam) ? cmParam : (meta.defaultColormap || "viridis");
   if (!selectSim(meta.id, { colormap: cmName, preset: initialPreset })) return;
   if (presetValid) { activePresetId = presetParam; applyPreset(presetParam); updatePresetHighlight(); }
+  let overridden = false;
   for (const c of meta.controls || []) {
     if (c.key === "preset" || c.type === "button") continue;
     const raw = p.has("p." + c.key) ? p.get("p." + c.key) : (p.has(c.key) ? p.get(c.key) : null);
@@ -373,15 +410,15 @@ function applyHashState(rawHash = location.hash) {
       v = raw === "true" || raw === "1" || raw === "on";
     } else if (c.type === "select" && (c.options || []).length && !c.options.some((o) => o.value === v)) continue;
     paramState[c.key] = v;
-    const isDefault = c.type === "toggle" ? Boolean(v) === Boolean(c.default) : String(v) === String(c.default);
-    if (presetParam && isDefault) continue;
+    overridden = true;
     if (c.type === "range") setParamF64(c.key, v);
     else if (c.type === "toggle") setParamBool(c.key, v);
     else if (c.type === "select") setParamStr(c.key, v);
-    if (presetParam) { activePresetId = null; updatePresetHighlight(); }
   }
+  if (overridden && presetParam) { activePresetId = null; updatePresetHighlight(); }
+  els.simSelect.value = meta.id;
   els.colormapSelect.value = COLORMAPS[colormapId];
-  renderControls(); renderPresets(); updateMetrics(true); scheduleUrlUpdate();
+  renderControls(); renderPresets(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
 }
 
 function renderFrame() {
@@ -536,9 +573,11 @@ function wireEvents() {
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("hashchange", () => applyHashState(location.hash));
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && helpOverlay && helpOverlay.style.display !== "none") { toggleHelp(false); return; }
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    if (e.key === "?") { e.preventDefault(); toggleHelp(); }
+    else if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
@@ -549,12 +588,39 @@ function wireEvents() {
   });
 }
 
+const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["1–9", "Select simulation"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
+function toggleHelp(force) {
+  if (!helpOverlay) {
+    const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
+    helpOverlay = el("div", { id: "help-overlay", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Help and keyboard shortcuts" }, style: "position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(11,14,17,.72);" }, body);
+    helpOverlay._body = body;
+    helpOverlay.addEventListener("click", (e) => { if (e.target === helpOverlay) toggleHelp(false); });
+    document.body.appendChild(helpOverlay);
+  }
+  const show = force !== undefined ? Boolean(force) : helpOverlay.style.display === "none";
+  helpOverlay.style.display = show ? "flex" : "none";
+  if (!show) return;
+  const closeBtn = el("button", { type: "button", className: "preset-btn", text: "Close (Esc)", style: "margin-top:14px;" });
+  closeBtn.addEventListener("click", () => toggleHelp(false));
+  const heading = (text, mt = 12) => el("div", { text, style: `font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:${mt}px 0 6px;` });
+  helpOverlay._body.replaceChildren(
+    el("div", { text: "Aether — Help & Shortcuts", style: "font-family:var(--font-display);font-size:19px;font-weight:600;margin-bottom:10px;" }),
+    ...HELP_SHORTCUTS.map(([k, d]) => el("div", { style: "display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dotted var(--line);" }, el("kbd", { text: k }), el("span", { text: d, style: "color:var(--muted);text-align:right;" }))),
+    heading("Controls"),
+    el("div", { text: "Drag canvas to interact · Scroll to zoom · Tune parameters, presets and palette in the right rail. Copy URL and Randomize Seed live in export actions.", style: "color:var(--muted);" }),
+    heading("Physics note"),
+    el("div", { text: currentMeta?.equation || "", style: "font-family:var(--font-mono);font-size:11.5px;color:var(--cyanotype);margin-bottom:6px;" }),
+    el("div", { text: currentMeta?.description || els.simDescription.textContent || "Select a simulation to see its physical model.", style: "color:var(--muted);" }),
+    closeBtn
+  );
+}
 function exposeDebugApi() {
   window.__aether = {
     get sim() { return currentSim; }, get meta() { return currentMeta; },
     selectSim, stepOnce, resetSim, togglePlay,
     get running() { return running; }, get fps() { return fps; },
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
+    copyURL, randomizeSeed, toggleHelp, applyHashState, serializeState,
   };
 }
 async function boot() {
@@ -576,5 +642,8 @@ async function boot() {
   fetchCredit();
   setInterval(fetchCredit, 15000);
 }
+window.addEventListener("load", () => {
+  navigator.serviceWorker?.register("./sw.js")?.catch(() => {});
+});
 wireEvents();
 boot();

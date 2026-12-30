@@ -62,7 +62,7 @@ STRICT LIMIT: <=350 lines. Write in ONE write_file call, then IMMEDIATELY call f
   },
   {
     "id": "ui_app_pwa",
-    "files": "web/app.js + web/sw.js",
+    "file": "web/app.js + web/sw.js",
     "role": "Upgrade UI logic + PWA offline",
     "prompt": """Enhance `web/app.js` and create `web/sw.js` ONLY (do not edit index.html/styles.css).
 Read `web/app.js` and `web/index.html` first. Use targeted `edit_file` calls on app.js (do NOT rewrite whole file; keep <=650 lines).

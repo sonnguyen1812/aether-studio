@@ -120,13 +120,13 @@ fn lorenz_orbit_bounded_and_sensitive() {
 #[test]
 fn reaction_diffusion_stays_bounded_and_evolves() {
     let mut sim = ReactionSim::new(180, 135, 42);
-    let mass0 = metric_f64(&sim, "B mass");
+    let mass0 = metric_f64(&sim, "V mass");
     assert!(mass0 > 0.0 && mass0.is_finite());
     let mut before = vec![0u8; 180 * 135 * 4];
     assert!(sim.render_field(&mut before, 180, 135, "copper"));
     for _ in 0..20 { sim.step(1.0 / 60.0); }
-    let mass1 = metric_f64(&sim, "B mass");
-    let peak = metric_f64(&sim, "Peak B");
+    let mass1 = metric_f64(&sim, "V mass");
+    let peak = metric_f64(&sim, "Peak V");
     let coverage = metric_f64(&sim, "Coverage");
     assert!(mass1.is_finite() && mass1 > mass0, "B mass should grow: {mass0} -> {mass1}");
     assert!(peak >= 0.0 && peak <= 1.2 + 1e-5, "reaction field out of bounds: {peak}");

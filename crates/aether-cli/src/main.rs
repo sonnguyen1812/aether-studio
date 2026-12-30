@@ -49,8 +49,7 @@ fn parse_metrics(json: &str) -> Result<ParsedMetrics, String> {
     let marker = "\"metrics\":[";
     let mpos = json.find(marker).ok_or("missing metrics array")?;
     let chars: Vec<char> = json[mpos + marker.len()..].chars().collect();
-    let mut pos = 0usize;
-    let mut pairs = Vec::new();
+    let (mut pos, mut pairs) = (0usize, Vec::new());
     loop {
         while pos < chars.len() && chars[pos].is_whitespace() { pos += 1; }
         if pos >= chars.len() { return Err("unterminated metrics array".into()); }
@@ -70,8 +69,7 @@ fn parse_metrics(json: &str) -> Result<ParsedMetrics, String> {
         let rest = &json[i + 10..];
         if rest.starts_with("null") { None } else {
             let c: Vec<char> = rest.chars().collect();
-            let mut p = 0;
-            parse_json_string(&c, &mut p)
+            parse_json_string(&c, &mut 0)
         }
     });
     let plot_value = json.rfind("\"plotValue\":").and_then(|i| {
@@ -90,9 +88,7 @@ fn check_metrics_finite(m: &ParsedMetrics) -> Result<(), String> {
         if l.contains("nan") || l.contains("inf") { return Err(format!("non-finite metric {k}={v}")); }
     }
     if m.plot_key.is_some() && m.plot_value.is_none() { return Err("non-finite primary metric".into()); }
-    if let Some(pv) = m.plot_value {
-        if !pv.is_finite() { return Err(format!("non-finite plotValue {pv}")); }
-    }
+    if let Some(pv) = m.plot_value { if !pv.is_finite() { return Err(format!("non-finite plotValue {pv}")); } }
     Ok(())
 }
 
@@ -115,8 +111,12 @@ fn is_energy_or_norm(key: &str) -> bool {
     k.contains("energy") || k.contains("norm") || k.contains("hamiltonian") || k.contains("kinetic e") || k.contains("potential e")
 }
 
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
 fn print_help() {
-    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps]\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]");
+    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps]\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]");
 }
 
 fn main() {
@@ -125,9 +125,7 @@ fn main() {
     match cmd {
         "list" => {
             println!("{:<12} {:<16} {:<34} PRESETS", "ID", "CATEGORY", "NAME");
-            for m in all_meta() {
-                println!("{:<12} {:<16} {:<34} {}", m.id, m.category, m.name, m.presets.len());
-            }
+            for m in all_meta() { println!("{:<12} {:<16} {:<34} {}", m.id, m.category, m.name, m.presets.len()); }
         }
         "meta" => println!("{}", list_meta_json()),
         "run" => {
@@ -192,9 +190,7 @@ fn main() {
                     let mut energy = Vec::new();
                     if let Ok(parsed) = parse_metrics(&metrics_json) {
                         for (k, v) in &parsed.pairs {
-                            if is_energy_or_norm(k) {
-                                energy.push(format!("\"{}\":\"{}\"", json_escape(k), json_escape(v)));
-                            }
+                            if is_energy_or_norm(k) { energy.push(format!("\"{}\":\"{}\"", json_escape(k), json_escape(v))); }
                         }
                     }
                     let per_step = step_ms / steps.max(1) as f64;
@@ -298,14 +294,91 @@ fn main() {
             let (w, h) = (engine.pixel_width() as usize, engine.pixel_height() as usize);
             let rgba = unsafe { std::slice::from_raw_parts(engine.pixel_ptr(), engine.pixel_len()) };
             if w == 0 || h == 0 || rgba.len() < w * h * 4 {
-                eprintln!("Invalid pixel buffer for {sim_id}: {w}x{h}, len={}", rgba.len());
-                std::process::exit(1);
+                eprintln!("Invalid pixel buffer for {sim_id}: {w}x{h}, len={}", rgba.len()); std::process::exit(1);
             }
             let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
             ppm.reserve(w * h * 3);
             for px in rgba.chunks_exact(4) { ppm.extend_from_slice(&px[..3]); }
             if let Err(e) = fs::write(out_path, ppm) { eprintln!("Failed to write {out_path}: {e}"); std::process::exit(1); }
             println!("wrote {out_path} ({w}x{h})");
+        }
+        "gallery" => {
+            let out_dir = args.get(2).map(|s| s.as_str()).unwrap_or("gallery");
+            if let Err(e) = fs::create_dir_all(out_dir) { eprintln!("Failed to create {out_dir}: {e}"); std::process::exit(1); }
+            let mut items = Vec::new();
+            for m in all_meta() {
+                let mut engine = AetherEngine::new();
+                if !engine.create(m.id, 480, 360, 1337) { eprintln!("create failed: {}", m.id); continue; }
+                if let Some(p) = m.presets.first() { engine.apply_preset(p.id); }
+                for _ in 0..45 { engine.step(1.0 / 60.0); }
+                let mode = engine.render(m.default_colormap);
+                let metrics_json = String::from_utf8_lossy(engine.metrics_json()).to_string();
+                if mode == 0 {
+                    let (w, h) = (engine.pixel_width() as usize, engine.pixel_height() as usize);
+                    let rgba = unsafe { std::slice::from_raw_parts(engine.pixel_ptr(), engine.pixel_len()) };
+                    let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
+                    ppm.reserve(w * h * 3);
+                    for px in rgba.chunks_exact(4) { ppm.extend_from_slice(&px[..3]); }
+                    let name = format!("{}.ppm", m.id);
+                    if let Err(e) = fs::write(format!("{out_dir}/{name}"), ppm) { eprintln!("write {name}: {e}"); }
+                    items.push((m, name, "field"));
+                } else {
+                    let (segs, circles) = (
+                        unsafe { std::slice::from_raw_parts(engine.segments_ptr(), engine.segments_len()) },
+                        unsafe { std::slice::from_raw_parts(engine.circles_ptr(), engine.circles_len()) },
+                    );
+                    let bg = engine.background();
+                    let summary = format!(
+                        "{{\"sim\":\"{}\",\"name\":\"{}\",\"category\":\"{}\",\"renderMode\":1,\"width\":480,\"height\":360,\"steps\":45,\"segmentsLen\":{},\"circlesLen\":{},\"background\":[{},{},{}],\"metrics\":{}}}",
+                        json_escape(m.id), json_escape(m.name), json_escape(m.category),
+                        segs.len(), circles.len(), bg[0], bg[1], bg[2], metrics_json
+                    );
+                    let name = format!("{}.json", m.id);
+                    if let Err(e) = fs::write(format!("{out_dir}/{name}"), summary) { eprintln!("write {name}: {e}"); }
+                    items.push((m, name, "drawlist"));
+                }
+            }
+            let mut html = String::from("<!doctype html><html><head><meta charset=\"utf-8\"><title>Aether Gallery</title></head><body><h1>Aether Gallery</h1><p>480x360, 45 steps</p><ul>\n");
+            for (m, file, kind) in &items {
+                html.push_str(&format!(
+                    "<li><b>{}</b> [{}] {} — <a href=\"{}\">{}</a> <small>{}</small></li>\n",
+                    html_escape(m.id), html_escape(m.category), html_escape(m.name),
+                    html_escape(file), html_escape(file), kind
+                ));
+            }
+            html.push_str("</ul></body></html>\n");
+            let index = format!("{out_dir}/index.html");
+            if let Err(e) = fs::write(&index, html) { eprintln!("Failed to write {index}: {e}"); std::process::exit(1); }
+            println!("wrote {index} ({} sims)", items.len());
+        }
+        "check-all" => {
+            let (mut failures, mut passed) = (Vec::new(), 0usize);
+            for m in all_meta() {
+                let mut engine = AetherEngine::new();
+                let mut errs = Vec::new();
+                if !engine.create(m.id, 480, 360, 1337) {
+                    errs.push("create failed".to_string());
+                } else {
+                    engine.reset();
+                    for _ in 0..15 { engine.step(1.0 / 60.0); }
+                    let mode = engine.render(m.default_colormap);
+                    if let Err(e) = check_buffers(&engine, mode) { errs.push(e); }
+                    let metrics_json = String::from_utf8_lossy(engine.metrics_json()).to_string();
+                    let check = parse_metrics(&metrics_json).and_then(|p| {
+                        if p.pairs.is_empty() { return Err("no metrics reported".to_string()); }
+                        check_metrics_finite(&p)
+                    });
+                    if let Err(e) = check { errs.push(e); }
+                }
+                if errs.is_empty() { passed += 1; println!("PASS {}", m.id); }
+                else { println!("FAIL {}: {}", m.id, errs.join("; ")); failures.push(format!("\"{}\"", json_escape(m.id))); }
+            }
+            let ok = failures.is_empty();
+            println!(
+                "{{\"status\":\"{}\",\"sims\":{},\"passed\":{passed},\"failures\":{},\"failedSims\":[{}]}}",
+                if ok { "PASS" } else { "FAIL" }, passed + failures.len(), failures.len(), failures.join(",")
+            );
+            if !ok { std::process::exit(1); }
         }
         "validate" => {
             let (mut failures, mut passed) = (Vec::new(), 0usize);
