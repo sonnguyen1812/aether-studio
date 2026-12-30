@@ -1,19 +1,23 @@
 pub mod boids;
 pub mod cloth;
 pub mod dla;
+pub mod electrostatic;
 pub mod fluid;
 pub mod fractal;
 pub mod ising;
 pub mod kuramoto;
+pub mod lenia;
 pub mod lorenz;
 pub mod nbody;
 pub mod orbital3d;
 pub mod pendulum;
+pub mod physarum;
 pub mod plasma;
 pub mod quantum;
 pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
+pub mod sph;
 pub mod wave;
 
 use crate::engine::{SimMeta, Simulation};
@@ -37,6 +41,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "rayoptics" => Some(Box::new(rayoptics::RayOpticsSim::new(width, height, seed))),
         "dla" => Some(Box::new(dla::DlaSim::new(width, height, seed))),
         "orbital3d" => Some(Box::new(orbital3d::Orbital3dSim::new(width, height, seed))),
+        "electrostatic" => Some(Box::new(electrostatic::ElectrostaticSim::new(width, height, seed))),
+        "sph" => Some(Box::new(sph::SphSim::new(width, height, seed))),
+        "physarum" => Some(Box::new(physarum::PhysarumSim::new(width, height, seed))),
+        "lenia" => Some(Box::new(lenia::LeniaSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -60,5 +68,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &rayoptics::RayOpticsSim::META,
         &dla::DlaSim::META,
         &orbital3d::Orbital3dSim::META,
+        &electrostatic::ElectrostaticSim::META,
+        &sph::SphSim::META,
+        &physarum::PhysarumSim::META,
+        &lenia::LeniaSim::META,
     ]
 }

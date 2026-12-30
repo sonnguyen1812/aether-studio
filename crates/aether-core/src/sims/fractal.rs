@@ -9,8 +9,14 @@ const MIN_ITER: i64 = 16;
 const MAX_ITER: i64 = 512;
 
 const FRACTAL_OPTIONS: &[SelectOption] = &[
-    SelectOption { value: "mandelbrot", label: "Mandelbrot" }, SelectOption { value: "julia", label: "Julia" },
-    SelectOption { value: "burning_ship", label: "Burning Ship" }, SelectOption { value: "newton", label: "Newton" },
+    SelectOption { value: "mandelbrot", label: "Mandelbrot" },
+    SelectOption { value: "julia", label: "Julia" },
+    SelectOption { value: "burning_ship", label: "Burning Ship" },
+    SelectOption { value: "newton", label: "Newton" },
+    SelectOption { value: "tricorn", label: "Tricorn" },
+    SelectOption { value: "celtic", label: "Celtic" },
+    SelectOption { value: "phoenix", label: "Phoenix" },
+    SelectOption { value: "multibrot", label: "Multibrot" },
 ];
 const CONTROLS: &[ParamSpec] = &[
     ParamSpec::select("fractal", "Fractal", "mandelbrot", FRACTAL_OPTIONS),
@@ -20,6 +26,8 @@ const CONTROLS: &[ParamSpec] = &[
     ParamSpec::range("center_y", "Center Im", -1.5, 1.5, 0.001, 0.0),
     ParamSpec::range("julia_cx", "Julia c Re", -2.0, 2.0, 0.005, -0.7269),
     ParamSpec::range("julia_cy", "Julia c Im", -2.0, 2.0, 0.005, 0.1889),
+    ParamSpec::range("exponent", "Multibrot Power", 2.0, 6.0, 1.0, 2.0),
+    ParamSpec::range("palette_shift", "Palette Shift", 0.0, 1.0, 0.01, 0.0),
 ];
 const PRESETS: &[PresetSpec] = &[
     PresetSpec { id: "mandelbrot_seashore", name: "Mandelbrot Seashore" },
@@ -27,34 +35,43 @@ const PRESETS: &[PresetSpec] = &[
     PresetSpec { id: "julia_spiral", name: "Julia Spiral" },
     PresetSpec { id: "burning_ship", name: "Burning Ship" },
     PresetSpec { id: "newton", name: "Newton" },
+    PresetSpec { id: "tricorn", name: "Tricorn" },
+    PresetSpec { id: "multibrot_cubic", name: "Multibrot Cubic" },
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind { Mandelbrot, Julia, BurningShip, Newton }
+enum Kind { Mandelbrot, Julia, BurningShip, Newton, Tricorn, Celtic, Phoenix, Multibrot }
 
 impl Kind {
     fn from_id(id: &str) -> Self {
         match id {
             "julia" => Kind::Julia, "burning_ship" => Kind::BurningShip,
-            "newton" => Kind::Newton, _ => Kind::Mandelbrot,
+            "newton" => Kind::Newton, "tricorn" => Kind::Tricorn,
+            "celtic" => Kind::Celtic, "phoenix" => Kind::Phoenix,
+            "multibrot" => Kind::Multibrot, _ => Kind::Mandelbrot,
         }
     }
     fn id(self) -> &'static str {
         match self {
             Kind::Mandelbrot => "mandelbrot", Kind::Julia => "julia",
             Kind::BurningShip => "burning_ship", Kind::Newton => "newton",
+            Kind::Tricorn => "tricorn", Kind::Celtic => "celtic",
+            Kind::Phoenix => "phoenix", Kind::Multibrot => "multibrot",
         }
     }
     fn label(self) -> &'static str {
         match self {
             Kind::Mandelbrot => "Mandelbrot", Kind::Julia => "Julia",
             Kind::BurningShip => "Burning Ship", Kind::Newton => "Newton",
+            Kind::Tricorn => "Tricorn", Kind::Celtic => "Celtic",
+            Kind::Phoenix => "Phoenix", Kind::Multibrot => "Multibrot",
         }
     }
 }
 
 pub struct FractalSim {
-    kind: Kind, max_iter: u32, zoom: f64, center_x: f64, center_y: f64, julia_cx: f64, julia_cy: f64,
+    kind: Kind, max_iter: u32, zoom: f64, center_x: f64, center_y: f64,
+    julia_cx: f64, julia_cy: f64, exponent: u32, palette_shift: f64,
     width: u32, height: u32, field_w: u32, field_h: u32, field: Vec<f32>, screen: Vec<f32>,
     dirty: bool, dragging: bool, last_px: f32, last_py: f32, interior_frac: f64, mean_escape: f64,
 }
@@ -64,7 +81,7 @@ impl FractalSim {
         id: "fractal",
         name: "Fractal Explorer",
         category: "Fractals",
-        description: "Interactive Mandelbrot, Julia, Burning Ship and Newton fractals with smooth escape-time coloring.",
+        description: "Interactive Mandelbrot, Julia, Burning Ship, Newton, Tricorn, Celtic, Phoenix and Multibrot fractals with smooth escape-time coloring.",
         equation: "z_{n+1} = z_n^2 + c",
         controls: CONTROLS,
         presets: PRESETS,
@@ -74,8 +91,9 @@ impl FractalSim {
     pub fn new(width: u32, height: u32, _seed: u64) -> Self {
         Self {
             kind: Kind::Mandelbrot, max_iter: 160, zoom: 1.0, center_x: -0.5, center_y: 0.0,
-            julia_cx: -0.7269, julia_cy: 0.1889, width: width.max(1), height: height.max(1),
-            field_w: 0, field_h: 0, field: Vec::new(), screen: Vec::new(), dirty: true,
+            julia_cx: -0.7269, julia_cy: 0.1889, exponent: 2, palette_shift: 0.0,
+            width: width.max(1), height: height.max(1), field_w: 0, field_h: 0,
+            field: Vec::new(), screen: Vec::new(), dirty: true,
             dragging: false, last_px: 0.0, last_py: 0.0, interior_frac: 0.0, mean_escape: 0.0,
         }
     }
@@ -123,16 +141,44 @@ impl FractalSim {
         let julia = self.kind == Kind::Julia;
         let (mut zr, mut zi) = if julia { (cr, ci) } else { (0.0, 0.0) };
         let (kr, ki) = if julia { (self.julia_cx, self.julia_cy) } else { (cr, ci) };
+        let (mut zpr, mut zpi) = (0.0, 0.0);
         let (mut zr2, mut zi2) = (zr * zr, zi * zi);
         let mut i = 0u32;
         while i < self.max_iter && zr2 + zi2 <= 4.0 {
-            if self.kind == Kind::BurningShip {
-                let (ar, ai) = (zr.abs(), zi.abs());
-                zr = ar * ar - ai * ai + kr;
-                zi = 2.0 * ar * ai + ki;
-            } else {
-                zi = 2.0 * zr * zi + ki;
-                zr = zr2 - zi2 + kr;
+            match self.kind {
+                Kind::BurningShip => {
+                    let (ar, ai) = (zr.abs(), zi.abs());
+                    zr = ar * ar - ai * ai + kr;
+                    zi = 2.0 * ar * ai + ki;
+                }
+                Kind::Tricorn => {
+                    zi = -2.0 * zr * zi + ki;
+                    zr = zr2 - zi2 + kr;
+                }
+                Kind::Celtic => {
+                    zi = 2.0 * zr * zi + ki;
+                    zr = (zr2 - zi2).abs() + kr;
+                }
+                Kind::Phoenix => {
+                    let (nr, ni) = (
+                        zr2 - zi2 + kr + self.julia_cx * zpr - self.julia_cy * zpi,
+                        2.0 * zr * zi + ki + self.julia_cx * zpi + self.julia_cy * zpr,
+                    );
+                    zpr = zr; zpi = zi;
+                    zr = nr; zi = ni;
+                }
+                Kind::Multibrot if self.exponent > 2 => {
+                    let (mut pr, mut pi) = (zr, zi);
+                    for _ in 1..self.exponent {
+                        let (tr, ti) = (pr * zr - pi * zi, pr * zi + pi * zr);
+                        pr = tr; pi = ti;
+                    }
+                    zr = pr + kr; zi = pi + ki;
+                }
+                _ => {
+                    zi = 2.0 * zr * zi + ki;
+                    zr = zr2 - zi2 + kr;
+                }
             }
             zr2 = zr * zr;
             zi2 = zi * zi;
@@ -140,7 +186,12 @@ impl FractalSim {
         }
         if i >= self.max_iter { return (self.max_iter, 0.0); }
         let log_zn = (zr2 + zi2).ln() * 0.5;
-        let nu = (log_zn / std::f64::consts::LN_2).ln() / std::f64::consts::LN_2;
+        let base = if self.kind == Kind::Multibrot && self.exponent > 2 {
+            (self.exponent as f64).ln()
+        } else {
+            std::f64::consts::LN_2
+        };
+        let nu = (log_zn / base).ln() / base;
         (i, (i as f64 + 1.0 - nu).max(0.0))
     }
 
@@ -151,11 +202,12 @@ impl FractalSim {
             if it >= self.max_iter { return (0.0, self.max_iter as f64); }
             let base = match basin { 0 => 0.18, 1 => 0.48, _ => 0.78 };
             let ring = 0.10 * (0.5 + 0.5 * (it as f64 * 0.25).cos());
-            return ((base + ring).clamp(0.0, 1.0) as f32, it as f64);
+            return (((base + ring + self.palette_shift).rem_euclid(1.0)) as f32, it as f64);
         }
         let (it, mu) = self.escape(cr, ci);
         if it >= self.max_iter { return (0.0, self.max_iter as f64); }
-        let t = 0.5 + 0.5 * (mu * 0.12).sin();
+        let phase = mu * 0.12 + self.palette_shift * std::f64::consts::TAU;
+        let t = 0.5 + 0.5 * (phase.sin() * 0.65 + (phase * 0.5 + mu * 0.02).sin() * 0.35);
         (t.clamp(0.0, 1.0) as f32, it as f64)
     }
 
@@ -189,6 +241,11 @@ impl FractalSim {
         self.center_y = self.center_y.clamp(-1.5, 1.5);
         self.zoom = self.zoom.clamp(MIN_ZOOM, MAX_ZOOM);
     }
+
+    fn clear_render(&mut self) {
+        self.dragging = false; self.interior_frac = 0.0; self.mean_escape = 0.0;
+        self.field_w = 0; self.field_h = 0; self.dirty = true;
+    }
 }
 
 impl Simulation for FractalSim {
@@ -199,8 +256,16 @@ impl Simulation for FractalSim {
     }
 
     fn reset(&mut self) {
-        self.dragging = false; self.interior_frac = 0.0; self.mean_escape = 0.0;
-        self.field_w = 0; self.field_h = 0; self.dirty = true;
+        self.kind = Kind::Mandelbrot;
+        self.max_iter = 160;
+        self.zoom = 1.0;
+        self.center_x = -0.5;
+        self.center_y = 0.0;
+        self.julia_cx = -0.7269;
+        self.julia_cy = 0.1889;
+        self.exponent = 2;
+        self.palette_shift = 0.0;
+        self.clear_render();
     }
 
     fn step(&mut self, _dt: f32) {}
@@ -215,6 +280,10 @@ impl Simulation for FractalSim {
             "center_y" => if let Some(v) = value.as_f64() { self.center_y = v.clamp(-1.5, 1.5); } else { ok = false; },
             "julia_cx" => if let Some(v) = value.as_f64() { self.julia_cx = v.clamp(-2.0, 2.0); } else { ok = false; },
             "julia_cy" => if let Some(v) = value.as_f64() { self.julia_cy = v.clamp(-2.0, 2.0); } else { ok = false; },
+            "exponent" => if let Some(v) = value.as_f64().or_else(|| value.as_i64().map(|n| n as f64)) {
+                self.exponent = v.round().clamp(2.0, 6.0) as u32;
+            } else { ok = false; },
+            "palette_shift" => if let Some(v) = value.as_f64() { self.palette_shift = v.clamp(0.0, 1.0); } else { ok = false; },
             _ => ok = false,
         }
         if ok { self.dirty = true; }
@@ -226,21 +295,27 @@ impl Simulation for FractalSim {
             "max_iter" => ParamValue::Int(self.max_iter as i64),
             "zoom" => ParamValue::Float(self.zoom), "center_x" => ParamValue::Float(self.center_x),
             "center_y" => ParamValue::Float(self.center_y), "julia_cx" => ParamValue::Float(self.julia_cx),
-            "julia_cy" => ParamValue::Float(self.julia_cy), _ => return None,
+            "julia_cy" => ParamValue::Float(self.julia_cy),
+            "exponent" => ParamValue::Float(self.exponent as f64),
+            "palette_shift" => ParamValue::Float(self.palette_shift),
+            _ => return None,
         })
     }
 
     fn apply_preset(&mut self, preset_id: &str) {
-        self.zoom = 1.0; self.center_x = -0.5; self.center_y = 0.0;
-        self.kind = Kind::Mandelbrot; self.max_iter = 160;
+        self.reset();
         match preset_id {
             "seahorse_valley" => { self.max_iter = 280; self.center_x = -0.745; self.center_y = 0.11; self.zoom = 25.0; }
             "julia_spiral" => { self.kind = Kind::Julia; self.max_iter = 200; self.julia_cx = -0.7269; self.julia_cy = 0.1889; self.zoom = 1.2; }
             "burning_ship" => { self.kind = Kind::BurningShip; self.max_iter = 180; self.center_x = -0.5; self.center_y = -0.5; self.zoom = 1.2; }
             "newton" => { self.kind = Kind::Newton; self.max_iter = 64; self.center_x = 0.0; self.center_y = 0.0; self.zoom = 1.1; }
+            "tricorn" => { self.kind = Kind::Tricorn; self.max_iter = 200; self.center_x = 0.0; self.center_y = 0.0; self.zoom = 1.2; self.palette_shift = 0.15; }
+            "celtic" => { self.kind = Kind::Celtic; self.max_iter = 200; self.center_x = -0.5; self.center_y = 0.0; self.zoom = 1.2; self.palette_shift = 0.25; }
+            "phoenix" => { self.kind = Kind::Phoenix; self.max_iter = 220; self.center_x = 0.0; self.center_y = 0.0; self.zoom = 1.2; self.julia_cx = -0.5; self.julia_cy = 0.0; self.palette_shift = 0.35; }
+            "multibrot_cubic" => { self.kind = Kind::Multibrot; self.exponent = 3; self.max_iter = 180; self.center_x = 0.0; self.center_y = 0.0; self.zoom = 1.2; self.palette_shift = 0.5; }
             _ => {}
         }
-        self.reset();
+        self.dirty = true;
     }
 
     fn pointer(&mut self, kind: PointerKind, x: f32, y: f32, buttons: u32) {
@@ -345,7 +420,8 @@ mod tests {
         sim.pointer(PointerKind::Up, 100.0, 70.0, 0);
         assert!(sim.center_x < -0.5);
         assert!(sim.render_field(&mut c, w, h, "copper"));
-        assert_ne!(b, c);    }
+        assert_ne!(b, c);
+    }
 
     #[test]
     fn render_outputs_non_uniform_pixels() {
@@ -362,5 +438,37 @@ mod tests {
         assert_eq!(sim.metrics().len(), 6);
         assert!(sim.primary_metric().is_some());
         sim.apply_preset("julia_spiral");
-        assert_eq!(sim.kind, Kind::Julia);    }
+        assert_eq!(sim.kind, Kind::Julia);
+    }
+
+    #[test]
+    fn new_fractals_palette_shift_and_reset_work() {
+        let (w, h) = (64u32, 48u32);
+        let mut sim = FractalSim::new(w, h, 1);
+        let mut out = vec![0u8; (w * h * 4) as usize];
+        for id in ["tricorn", "celtic", "phoenix", "multibrot"] {
+            sim.set_param("fractal", ParamValue::Str(id.into()));
+            if id == "multibrot" {
+                sim.set_param("exponent", ParamValue::Float(3.0));
+                assert_eq!(sim.param("exponent"), Some(ParamValue::Float(3.0)));
+            }
+            assert!(sim.render_field(&mut out, w, h, "copper"));
+            assert!(out.chunks_exact(4).any(|px| px[0] > 0 || px[1] > 0 || px[2] > 0));
+        }
+        sim.apply_preset("mandelbrot_seashore");
+        assert!(sim.render_field(&mut out, w, h, "copper"));
+        let base = out.clone();
+        sim.set_param("palette_shift", ParamValue::Float(0.5));
+        assert_eq!(sim.param("palette_shift"), Some(ParamValue::Float(0.5)));
+        assert!(sim.render_field(&mut out, w, h, "copper"));
+        assert_ne!(base, out);
+        sim.pointer(PointerKind::Wheel, 32.0, 24.0, 0);
+        sim.reset();
+        assert_eq!(sim.kind, Kind::Mandelbrot);
+        assert_eq!(sim.zoom, 1.0);
+        assert_eq!(sim.center_x, -0.5);
+        assert_eq!(sim.center_y, 0.0);
+        assert_eq!(sim.palette_shift, 0.0);
+        assert_eq!(sim.exponent, 2);
+    }
 }
