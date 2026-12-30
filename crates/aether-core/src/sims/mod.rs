@@ -1,9 +1,12 @@
+pub mod blackhole;
 pub mod boids;
 pub mod cloth;
 pub mod dla;
 pub mod electrostatic;
+pub mod epidemic;
 pub mod fluid;
 pub mod fractal;
+pub mod galton;
 pub mod ising;
 pub mod kuramoto;
 pub mod lenia;
@@ -18,6 +21,7 @@ pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
 pub mod sph;
+pub mod traffic;
 pub mod wave;
 
 use crate::engine::{SimMeta, Simulation};
@@ -45,6 +49,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "sph" => Some(Box::new(sph::SphSim::new(width, height, seed))),
         "physarum" => Some(Box::new(physarum::PhysarumSim::new(width, height, seed))),
         "lenia" => Some(Box::new(lenia::LeniaSim::new(width, height, seed))),
+        "blackhole" => Some(Box::new(blackhole::BlackHoleSim::new(width, height, seed))),
+        "traffic" => Some(Box::new(traffic::TrafficSim::new(width, height, seed))),
+        "epidemic" => Some(Box::new(epidemic::EpidemicSim::new(width, height, seed))),
+        "galton" => Some(Box::new(galton::GaltonSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -72,5 +80,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &sph::SphSim::META,
         &physarum::PhysarumSim::META,
         &lenia::LeniaSim::META,
+        &blackhole::BlackHoleSim::META,
+        &traffic::TrafficSim::META,
+        &epidemic::EpidemicSim::META,
+        &galton::GaltonSim::META,
     ]
 }

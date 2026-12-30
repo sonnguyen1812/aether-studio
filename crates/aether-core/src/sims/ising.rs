@@ -4,38 +4,50 @@ use crate::engine::{
 
 const GRID_N: usize = 96;
 
-const SWEEP_OPTIONS: &[SelectOption] = &[
+const DYNAMICS_OPTIONS: &[SelectOption] = &[
+    SelectOption { value: "metropolis", label: "Metropolis" },
     SelectOption { value: "checkerboard", label: "Checkerboard" },
-    SelectOption { value: "random", label: "Random" },
+    SelectOption { value: "kawasaki", label: "Kawasaki" },
+    SelectOption { value: "wolff", label: "Wolff Cluster" },
 ];
 
 const CONTROLS: &[ParamSpec] = &[
     ParamSpec::range_unit("temperature", "Temperature", 0.2, 5.0, 0.01, 2.269, "J/kB"),
     ParamSpec::range_unit("field", "External Field", -1.0, 1.0, 0.01, 0.0, "h"),
     ParamSpec::range_unit("coupling", "Coupling", 0.2, 2.0, 0.05, 1.0, "J"),
+    ParamSpec::range_unit("disorder", "J Disorder", 0.0, 1.0, 0.02, 0.0, "sigma"),
     ParamSpec::range_unit("sweep_speed", "Sweep Speed", 1.0, 24.0, 1.0, 6.0, "sweeps/f"),
     ParamSpec::range_unit("seed", "Seed", 1.0, 9999.0, 1.0, 1337.0, ""),
-    ParamSpec::select("sweep_mode", "Update Order", "checkerboard", SWEEP_OPTIONS),
+    ParamSpec::select("dynamics_mode", "Dynamics", "checkerboard", DYNAMICS_OPTIONS),
     ParamSpec::toggle("show_domain_walls", "Domain Walls", true),
 ];
 
 const PRESETS: &[PresetSpec] = &[
     PresetSpec { id: "ferromagnetic", name: "Ferromagnetic" },
-    PresetSpec { id: "critical", name: "Critical (Tc=2.269)" },
-    PresetSpec { id: "paramagnetic", name: "Paramagnetic" },
+    PresetSpec { id: "critical", name: "Critical Point (Tc=2.269)" },
+    PresetSpec { id: "quench", name: "First-Order Quench" },
     PresetSpec { id: "domain_wall", name: "Domain Wall" },
+    PresetSpec { id: "wolff_critical", name: "Wolff Critical" },
+    PresetSpec { id: "spin_glass", name: "Spin Glass (Random J)" },
+    PresetSpec { id: "paramagnetic", name: "Paramagnet" },
     PresetSpec { id: "nucleation", name: "Nucleation" },
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum InitKind { Random, Ordered, DomainWall, Nucleation }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DynamicsMode { Metropolis, Checkerboard, Kawasaki, Wolff }
+
 pub struct IsingSim {
     width: u32, height: u32, n: usize,
-    spins: Vec<i8>, seed: u64, rng: u64,
-    temperature: f64, field: f64, coupling: f64, sweep_speed: f64,
-    sweep_mode: String, show_domain_walls: bool, init_kind: InitKind,
+    spins: Vec<i8>, bonds: Vec<f64>, seed: u64, rng: u64,
+    temperature: f64, field: f64, coupling: f64, disorder: f64, sweep_speed: f64,
+    dynamics: DynamicsMode, show_domain_walls: bool, init_kind: InitKind,
     acc: f64, mag: f64, energy: f64, wall_fraction: f64,
+    // Running thermodynamic accumulators
+    obs_samples: u64, sum_e: f64, sum_e2: f64, sum_m: f64, sum_m2: f64, sum_m4: f64,
+    cv: f64, chi: f64, binder_u4: f64, accept_rate: f64, acc_attempts: u64, acc_accepts: u64,
     painted: Vec<bool>, dragging: bool,
 }
 
@@ -44,8 +56,8 @@ impl IsingSim {
         id: "ising",
         name: "Ising Model",
         category: "Statistical",
-        description: "2D Metropolis Monte Carlo Ising spins with periodic boundaries, external field, and domain-wall overlay. Drag to flip spins; scroll to tune temperature.",
-        equation: "E = -J sum s_i s_j - H sum s_i,  P(flip) = min(1, exp(-dE/T))",
+        description: "2D Ising Monte Carlo with Metropolis, checkerboard, Kawasaki, and Wolff cluster dynamics, bond disorder, running Cv/chi/Binder observables, and domain-wall overlay.",
+        equation: "E = -sum J_ij s_i s_j - H sum s_i,  P = min(1, exp(-dE/T))",
         controls: CONTROLS,
         presets: PRESETS,
         default_colormap: "copper",
@@ -55,11 +67,13 @@ impl IsingSim {
         let n = GRID_N;
         let mut sim = Self {
             width: width.max(64), height: height.max(64), n,
-            spins: vec![0; n * n], seed: seed.max(1), rng: 0,
-            temperature: 2.269, field: 0.0, coupling: 1.0, sweep_speed: 6.0,
-            sweep_mode: "checkerboard".into(), show_domain_walls: true,
-            init_kind: InitKind::Random, acc: 0.0, mag: 0.0, energy: 0.0,
-            wall_fraction: 0.0, painted: vec![false; n * n], dragging: false,
+            spins: vec![0; n * n], bonds: vec![1.0; n * n], seed: seed.max(1), rng: 0,
+            temperature: 2.269, field: 0.0, coupling: 1.0, disorder: 0.0, sweep_speed: 6.0,
+            dynamics: DynamicsMode::Checkerboard, show_domain_walls: true,
+            init_kind: InitKind::Random, acc: 0.0, mag: 0.0, energy: 0.0, wall_fraction: 0.0,
+            obs_samples: 0, sum_e: 0.0, sum_e2: 0.0, sum_m: 0.0, sum_m2: 0.0, sum_m4: 0.0,
+            cv: 0.0, chi: 0.0, binder_u4: 0.0, accept_rate: 0.0, acc_attempts: 0, acc_accepts: 0,
+            painted: vec![false; n * n], dragging: false,
         };
         sim.reset();
         sim
@@ -73,54 +87,205 @@ impl IsingSim {
     }
     fn next_f64(&mut self) -> f64 { (self.next_u64() >> 11) as f64 * (1.0 / ((1u64 << 53) as f64)) }
 
-    fn metropolis_flip(&mut self, i: usize, j: usize) {
+    fn rebuild_bonds(&mut self) {
+        let n = self.n;
+        let total = n * n;
+        if self.disorder <= 0.0 {
+            self.bonds.fill(self.coupling);
+            return;
+        }
+        for idx in 0..total {
+            let g = (self.next_f64() * 2.0 - 1.0) * self.disorder;
+            self.bonds[idx] = self.coupling * (1.0 + g);
+        }
+    }
+
+    fn reset_observables(&mut self) {
+        self.obs_samples = 0; self.sum_e = 0.0; self.sum_e2 = 0.0;
+        self.sum_m = 0.0; self.sum_m2 = 0.0; self.sum_m4 = 0.0;
+        self.cv = 0.0; self.chi = 0.0; self.binder_u4 = 0.0;
+        self.accept_rate = 0.0; self.acc_attempts = 0; self.acc_accepts = 0;
+    }
+
+    fn local_bond(&self, idx: usize) -> f64 {
+        self.bonds[idx]
+    }
+
+    fn metropolis_flip(&mut self, i: usize, j: usize) -> bool {
         let n = self.n;
         let idx = i * n + j;
         let s = self.spins[idx] as f64;
+        let j_avg = 0.25 * (self.bonds[idx]
+            + self.bonds[((i + n - 1) % n) * n + j]
+            + self.bonds[i * n + (j + n - 1) % n]
+            + self.bonds[((i + 1) % n) * n + j]);
         let nbr = (self.spins[((i + n - 1) % n) * n + j] as i32
             + self.spins[((i + 1) % n) * n + j] as i32
             + self.spins[i * n + (j + n - 1) % n] as i32
             + self.spins[i * n + (j + 1) % n] as i32) as f64;
-        let de = 2.0 * s * (self.coupling * nbr + self.field);
+        let de = 2.0 * s * (j_avg * nbr + self.field);
         let t = self.temperature.max(0.05);
-        if de <= 0.0 || self.next_f64() < (-de / t).exp() { self.spins[idx] = -self.spins[idx]; }
+        self.acc_attempts += 1;
+        if de <= 0.0 || self.next_f64() < (-de / t).exp() {
+            self.spins[idx] = -self.spins[idx];
+            self.acc_accepts += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn kawasaki_swap(&mut self, i1: usize, j1: usize, i2: usize, j2: usize) -> bool {
+        let n = self.n;
+        let idx1 = i1 * n + j1;
+        let idx2 = i2 * n + j2;
+        if idx1 == idx2 || self.spins[idx1] == self.spins[idx2] { return false; }
+        let s1 = self.spins[idx1] as f64;
+        let s2 = self.spins[idx2] as f64;
+        let j1v = self.local_bond(idx1);
+        let j2v = self.local_bond(idx2);
+        let nbr = |s: &[i8], i: usize, j: usize| -> f64 {
+            (s[((i + n - 1) % n) * n + j] as i32
+                + s[((i + 1) % n) * n + j] as i32
+                + s[i * n + (j + n - 1) % n] as i32
+                + s[i * n + (j + 1) % n] as i32) as f64
+        };
+        let h1 = nbr(&self.spins, i1, j1);
+        let h2 = nbr(&self.spins, i2, j2);
+        let de = 2.0 * (s1 - s2) * (j1v * h1 - j2v * h2);
+        let t = self.temperature.max(0.05);
+        self.acc_attempts += 1;
+        if de <= 0.0 || self.next_f64() < (-de / t).exp() {
+            self.spins[idx1] = self.spins[idx2];
+            self.spins[idx2] = s1 as i8;
+            self.acc_accepts += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn kawasaki_sweep(&mut self) {
+        let n = self.n;
+        let total = n * n;
+        let attempts = total;
+        for _ in 0..attempts {
+            let a = (self.next_u64() as usize) % total;
+            let b = (self.next_u64() as usize) % total;
+            self.kawasaki_swap(a / n, a % n, b / n, b % n);
+        }
+    }
+
+    fn wolff_step(&mut self) {
+        let n = self.n;
+        let total = n * n;
+        let seed_idx = (self.next_u64() as usize) % total;
+        let cluster_spin = self.spins[seed_idx];
+        if cluster_spin == 0 { return; }
+        let j = self.coupling;
+        if j <= 0.0 { return; }
+        let t = self.temperature.max(0.05);
+        let p_add = (1.0 - (-2.0 * j / t).exp()).clamp(0.0, 1.0);
+        let mut stack = vec![seed_idx];
+        let mut in_cluster = vec![false; total];
+        in_cluster[seed_idx] = true;
+        let mut cluster = vec![seed_idx];
+        while let Some(idx) = stack.pop() {
+            let (i, jj) = (idx / n, idx % n);
+            let nbrs = [
+                ((i + n - 1) % n) * n + jj,
+                ((i + 1) % n) * n + jj,
+                i * n + (jj + n - 1) % n,
+                i * n + (jj + 1) % n,
+            ];
+            for &nb in &nbrs {
+                if !in_cluster[nb] && self.spins[nb] == cluster_spin {
+                    if self.next_f64() < p_add {
+                        in_cluster[nb] = true;
+                        cluster.push(nb);
+                        stack.push(nb);
+                    }
+                }
+            }
+        }
+        for &idx in &cluster {
+            self.spins[idx] = -self.spins[idx];
+        }
+        self.acc_attempts += cluster.len() as u64;
+        self.acc_accepts += cluster.len() as u64;
     }
 
     fn sweep_once(&mut self) {
         let n = self.n;
-        if self.sweep_mode == "random" {
-            let total = n * n;
-            for _ in 0..total {
-                let idx = (self.next_u64() as usize) % total;
-                self.metropolis_flip(idx / n, idx % n);
+        match self.dynamics {
+            DynamicsMode::Kawasaki => self.kawasaki_sweep(),
+            DynamicsMode::Wolff => self.wolff_step(),
+            DynamicsMode::Metropolis => {
+                let total = n * n;
+                for _ in 0..total {
+                    let idx = (self.next_u64() as usize) % total;
+                    self.metropolis_flip(idx / n, idx % n);
+                }
             }
-        } else {
-            for parity in 0..2usize {
-                for i in 0..n {
-                    for j in (((i + parity) & 1)..n).step_by(2) { self.metropolis_flip(i, j); }
+            DynamicsMode::Checkerboard => {
+                for parity in 0..2usize {
+                    for i in 0..n {
+                        for j in (((i + parity) & 1)..n).step_by(2) { self.metropolis_flip(i, j); }
+                    }
                 }
             }
         }
         self.recompute_observables();
+        self.record_observables();
     }
 
     fn recompute_observables(&mut self) {
         let n = self.n;
-        let (mut sum, mut bonds, mut walls) = (0i64, 0i64, 0i64);
+        let (mut sum, mut bonds, mut walls) = (0i64, 0.0f64, 0i64);
         for i in 0..n {
             for j in 0..n {
-                let s = self.spins[i * n + j] as i64;
-                let rt = self.spins[i * n + (j + 1) % n] as i64;
-                let dn = self.spins[((i + 1) % n) * n + j] as i64;
-                sum += s;
-                bonds += s * rt + s * dn;
-                walls += (s != rt) as i64 + (s != dn) as i64;
+                let idx = i * n + j;
+                let s = self.spins[idx] as f64;
+                let rt_idx = i * n + (j + 1) % n;
+                let dn_idx = ((i + 1) % n) * n + j;
+                let rt = self.spins[rt_idx] as f64;
+                let dn = self.spins[dn_idx] as f64;
+                let j_h = self.bonds[idx];
+                let j_v = self.bonds[idx];
+                sum += self.spins[idx] as i64;
+                bonds += j_h * s * rt + j_v * s * dn;
+                walls += (self.spins[idx] != self.spins[rt_idx]) as i64
+                    + (self.spins[idx] != self.spins[dn_idx]) as i64;
             }
         }
         let total = (n * n) as f64;
         self.mag = sum as f64 / total;
-        self.energy = (-self.coupling * bonds as f64 - self.field * sum as f64) / total;
+        self.energy = (-bonds - self.field * sum as f64) / total;
         self.wall_fraction = walls as f64 / (2.0 * total);
+    }
+
+    fn record_observables(&mut self) {
+        let total = (self.n * self.n) as f64;
+        let e = self.energy;
+        let m = self.mag;
+        self.obs_samples += 1;
+        self.sum_e += e;
+        self.sum_e2 += e * e;
+        self.sum_m += m;
+        self.sum_m2 += m * m;
+        self.sum_m4 += m * m * m * m;
+        let n = self.obs_samples as f64;
+        let t = self.temperature.max(0.05);
+        let e_mean = self.sum_e / n;
+        let e_var = (self.sum_e2 / n - e_mean * e_mean).max(0.0);
+        let m2_mean = self.sum_m2 / n;
+        let m4_mean = self.sum_m4 / n;
+        self.cv = e_var * total / (t * t);
+        self.chi = (m2_mean - (self.sum_m / n).powi(2)).max(0.0) * total / t;
+        self.binder_u4 = if m2_mean > 1e-12 { 1.0 - m4_mean / (3.0 * m2_mean * m2_mean) } else { 0.0 };
+        if self.acc_attempts > 0 {
+            self.accept_rate = self.acc_accepts as f64 / self.acc_attempts as f64;
+        }
     }
 
     fn flip_brush(&mut self, x: f32, y: f32) {
@@ -158,6 +323,7 @@ impl Simulation for IsingSim {
         let n = self.n;
         self.rng = self.seed.max(1) ^ 0x9E37_79B9_7F4A_7C15;
         if self.rng == 0 { self.rng = 0x9E37_79B9_7F4A_7C15; }
+        self.rebuild_bonds();
         match self.init_kind {
             InitKind::Ordered => self.spins.fill(1),
             InitKind::DomainWall => {
@@ -182,6 +348,7 @@ impl Simulation for IsingSim {
         self.painted.fill(false);
         self.dragging = false;
         self.acc = 0.0;
+        self.reset_observables();
         self.recompute_observables();
     }
 
@@ -204,6 +371,12 @@ impl Simulation for IsingSim {
             },
             "coupling" => if let Some(v) = f {
                 self.coupling = v.clamp(0.2, 2.0);
+                self.rebuild_bonds();
+                self.recompute_observables();
+            },
+            "disorder" => if let Some(v) = f {
+                self.disorder = v.clamp(0.0, 1.0);
+                self.rebuild_bonds();
                 self.recompute_observables();
             },
             "sweep_speed" => if let Some(v) = f { self.sweep_speed = v.clamp(1.0, 24.0); },
@@ -211,9 +384,16 @@ impl Simulation for IsingSim {
                 self.seed = v.max(1) as u64;
                 self.rng = self.seed ^ 0x9E37_79B9_7F4A_7C15;
                 if self.rng == 0 { self.rng = 0x9E37_79B9_7F4A_7C15; }
+                self.rebuild_bonds();
             },
-            "sweep_mode" => if let Some(s) = value.as_str() {
-                if s == "random" || s == "checkerboard" { self.sweep_mode = s.to_string(); }
+            "dynamics_mode" | "sweep_mode" => if let Some(s) = value.as_str() {
+                self.dynamics = match s {
+                    "metropolis" | "random" => DynamicsMode::Metropolis,
+                    "checkerboard" => DynamicsMode::Checkerboard,
+                    "kawasaki" => DynamicsMode::Kawasaki,
+                    "wolff" => DynamicsMode::Wolff,
+                    _ => self.dynamics,
+                };
             },
             "show_domain_walls" => {
                 if let Some(b) = value.as_bool().or_else(|| value.as_i64().map(|i| i != 0)) {
@@ -229,28 +409,38 @@ impl Simulation for IsingSim {
             "temperature" => ParamValue::Float(self.temperature),
             "field" => ParamValue::Float(self.field),
             "coupling" => ParamValue::Float(self.coupling),
+            "disorder" => ParamValue::Float(self.disorder),
             "sweep_speed" => ParamValue::Float(self.sweep_speed),
             "seed" => ParamValue::Int(self.seed as i64),
-            "sweep_mode" => ParamValue::Str(self.sweep_mode.clone()),
+            "dynamics_mode" | "sweep_mode" => ParamValue::Str(match self.dynamics {
+                DynamicsMode::Metropolis => "metropolis",
+                DynamicsMode::Checkerboard => "checkerboard",
+                DynamicsMode::Kawasaki => "kawasaki",
+                DynamicsMode::Wolff => "wolff",
+            }.into()),
             "show_domain_walls" => ParamValue::Bool(self.show_domain_walls),
             _ => return None,
         })
     }
 
     fn apply_preset(&mut self, preset_id: &str) {
-        let (t, h, spd, mode, walls, init) = match preset_id {
-            "ferromagnetic" => (1.2, 0.05, 6.0, "checkerboard", true, InitKind::Ordered),
-            "critical" => (2.269, 0.0, 4.0, "checkerboard", true, InitKind::Random),
-            "paramagnetic" => (4.5, 0.0, 6.0, "random", false, InitKind::Random),
-            "domain_wall" => (1.5, 0.0, 4.0, "checkerboard", true, InitKind::DomainWall),
-            "nucleation" => (2.0, 0.35, 8.0, "random", true, InitKind::Nucleation),
+        let (t, h, spd, dyn_mode, walls, init, dis) = match preset_id {
+            "ferromagnetic" => (1.2, 0.05, 6.0, DynamicsMode::Checkerboard, true, InitKind::Ordered, 0.0),
+            "critical" => (2.269, 0.0, 4.0, DynamicsMode::Checkerboard, true, InitKind::Random, 0.0),
+            "quench" => (0.5, 0.0, 8.0, DynamicsMode::Metropolis, true, InitKind::Random, 0.0),
+            "domain_wall" => (1.5, 0.0, 4.0, DynamicsMode::Checkerboard, true, InitKind::DomainWall, 0.0),
+            "wolff_critical" => (2.269, 0.0, 4.0, DynamicsMode::Wolff, true, InitKind::Random, 0.0),
+            "spin_glass" => (1.2, 0.0, 4.0, DynamicsMode::Metropolis, true, InitKind::Random, 0.7),
+            "paramagnetic" => (4.5, 0.0, 6.0, DynamicsMode::Metropolis, false, InitKind::Random, 0.0),
+            "nucleation" => (2.0, 0.35, 8.0, DynamicsMode::Metropolis, true, InitKind::Nucleation, 0.0),
             _ => return,
         };
         self.temperature = t;
         self.field = h;
         self.coupling = 1.0;
+        self.disorder = dis;
         self.sweep_speed = spd;
-        self.sweep_mode = mode.into();
+        self.dynamics = dyn_mode;
         self.show_domain_walls = walls;
         self.init_kind = init;
         self.reset();
@@ -283,6 +473,10 @@ impl Simulation for IsingSim {
             ("Domain walls".into(), format!("{:.1}%", self.wall_fraction * 100.0)),
             ("Temperature".into(), format!("{:.3} J/kB", self.temperature)),
             ("Field".into(), format!("{:+.2} h", self.field)),
+            ("Specific Heat Cv".into(), format!("{:.3}", self.cv)),
+            ("Susceptibility chi".into(), format!("{:.3}", self.chi)),
+            ("Binder U4".into(), format!("{:.4}", self.binder_u4)),
+            ("Acceptance".into(), format!("{:.1}%", self.accept_rate * 100.0)),
         ]
     }
 
@@ -343,6 +537,7 @@ mod tests {
         assert!(sim.mag.abs() < 0.15, "high T should be disordered: m={}", sim.mag);
         assert!(sim.energy > -0.8, "high T energy near zero: e={}", sim.energy);
     }
+
     #[test]
     fn energy_decreases_under_quench() {
         let mut sim = IsingSim::new(200, 150, 42);
@@ -355,6 +550,7 @@ mod tests {
         assert!(sim.energy < e0 - 0.5, "quench lowers energy: e0={e0}, e1={}", sim.energy);
         assert!(sim.energy < -1.0, "quenched energy low: {}", sim.energy);
     }
+
     #[test]
     fn render_and_pointer_flip_spins() {
         let mut sim = IsingSim::new(160, 120, 7);
@@ -370,5 +566,33 @@ mod tests {
         let t0 = sim.temperature;
         sim.pointer(PointerKind::Wheel, 0.0, 0.0, 0);
         assert!(sim.temperature > t0);
+    }
+
+    #[test]
+    fn kawasaki_conserves_magnetization() {
+        let mut sim = IsingSim::new(160, 120, 99);
+        sim.apply_preset("critical");
+        sim.set_param("dynamics_mode", ParamValue::Str("kawasaki".into()));
+        let initial_sum: i64 = sim.spins.iter().map(|&s| s as i64).sum();
+        for _ in 0..30 { sim.sweep_once(); }
+        let final_sum: i64 = sim.spins.iter().map(|&s| s as i64).sum();
+        assert_eq!(initial_sum, final_sum, "Kawasaki exchange must conserve total spin");
+        assert!(sim.accept_rate >= 0.0 && sim.accept_rate <= 1.0);
+    }
+
+    #[test]
+    fn wolff_cluster_flips_aligned_domain() {
+        let mut sim = IsingSim::new(160, 120, 7);
+        sim.apply_preset("ferromagnetic");
+        sim.set_param("dynamics_mode", ParamValue::Str("wolff".into()));
+        sim.set_param("temperature", ParamValue::Float(2.269));
+        let m_before = sim.mag;
+        let before = sim.spins.clone();
+        sim.sweep_once();
+        let flipped = sim.spins.iter().zip(before.iter()).filter(|(a, b)| a != b).count();
+        assert!(flipped > 0, "Wolff cluster must flip at least one spin");
+        assert!(sim.mag.abs() < m_before.abs() || (sim.mag - m_before).abs() > 1e-6,
+            "Wolff cluster flip changes magnetization");
+        assert!(sim.cv.is_finite() && sim.chi.is_finite() && sim.binder_u4.is_finite());
     }
 }
