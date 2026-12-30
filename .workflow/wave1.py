@@ -110,7 +110,7 @@ When finished, call `finish` with an object containing `file`, `summary`, and `t
             "required": ["file", "summary", "test_names"],
         },
         role=f"Rust sim: {spec['name']}",
-        type_name="self",
+        type_name="poteto-agent",
         workspace="inherit",
         model="inherit",
     )
