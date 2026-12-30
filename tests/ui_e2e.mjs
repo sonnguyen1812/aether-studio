@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+// tests/ui_e2e.mjs — zero-dependency UI smoke test via dev-browser (Node 22+ ESM).
+// Requires `aether-server` serving web/ at http://127.0.0.1:4173/.
+// Usage: node tests/ui_e2e.mjs
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const BASE_URL = "http://127.0.0.1:4173/";
+const MARKER = "__AETHER_E2E__";
+
+const BROWSER_SCRIPT = `const page = await browser.getPage("aether-e2e");
+const errors = [];
+if (typeof page.evaluateOnNewDocument === "function") {
+  await page.evaluateOnNewDocument(() => {
+    window.__e2eErrors = [];
+    window.addEventListener("error", (e) => window.__e2eErrors.push("error: " + (e.message || e.type)));
+    window.addEventListener("unhandledrejection", (e) => window.__e2eErrors.push("rejection: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason))));
+  });
+}
+if (typeof page.on === "function") {
+  try {
+    page.on("pageerror", (e) => errors.push("pageerror: " + (e && e.message ? e.message : String(e))));
+    page.on("console", (m) => { try { if (m.type() === "error") errors.push("console.error: " + m.text()); } catch {} });
+  } catch {}
+}
+await page.goto(${JSON.stringify(BASE_URL)}, { waitUntil: "load" });
+const result = await page.evaluate(async () => {
+  const fails = [];
+  const fail = (m) => fails.push(m);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, ms) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch {} await sleep(50); }
+    return false;
+  };
+  if (!(await waitFor(() => window.__aether && window.__aether.meta && window.__aether.sim, 15000))) {
+    return { ok: false, fails: ["app did not boot: window.__aether unavailable"], sims: 0 };
+  }
+  const A = window.__aether;
+  const ids = Array.from(document.querySelectorAll("#sim-select option")).map((o) => o.value).filter(Boolean);
+  if (!ids.length) fail("no simulations in #sim-select");
+
+  for (const btnId of ["btn-play", "btn-step", "btn-reset", "btn-fullscreen", "export-png-btn", "export-csv-btn", "copy-url-btn", "random-seed-btn", "random-params-btn", "next-preset-btn"]) {
+    if (!document.getElementById(btnId)) fail("missing #" + btnId);
+  }
+
+  let simsOk = 0;
+  let testedControls = false;
+  for (const id of ids) {
+    try {
+      if (!A.selectSim(id)) { fail(id + ": selectSim returned false"); continue; }
+      if (A.sim !== id) fail(id + ": active sim is " + A.sim);
+      await sleep(30);
+      const presets = document.querySelectorAll("#preset-list .preset-btn").length;
+      const controls = document.querySelectorAll("#controls-list input, #controls-list select").length;
+      const metrics = document.querySelectorAll("#metric-strip .metric-pill").length;
+      const rows = document.querySelectorAll("#metrics-table .metric-row").length;
+      if (presets < 1) fail(id + ": no preset buttons");
+      if (controls < 1) fail(id + ": no controls");
+      if (metrics < 1) fail(id + ": no metrics in strip");
+      if (rows < 1) fail(id + ": no metrics rows");
+      A.stepOnce();
+      if (!testedControls) {
+        testedControls = true;
+        const before = A.running;
+        document.getElementById("btn-play").click();
+        if (A.running === before) fail("play/pause did not toggle running");
+        document.getElementById("btn-play").click();
+        if (A.running !== before) fail("play/pause did not restore running");
+        document.getElementById("btn-step").click();
+        document.getElementById("btn-reset").click();
+        const pb = document.querySelector("#preset-list .preset-btn");
+        if (pb) pb.click();
+        document.getElementById("random-seed-btn")?.click();
+        document.getElementById("random-params-btn")?.click();
+        document.getElementById("next-preset-btn")?.click();
+      }
+      if (fails.length === 0) simsOk++;
+    } catch (err) {
+      fail(id + ": threw " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  const key = (k, code) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, code: code || "", bubbles: true, cancelable: true }));
+  key("?");
+  await sleep(60);
+  const help = document.getElementById("help-overlay");
+  if (!help) fail("help overlay not created after pressing ?");
+  else {
+    if (help.style.display === "none") fail("help overlay did not open on ?");
+    key("Escape");
+    await sleep(60);
+    if (help.style.display !== "none") fail("help overlay did not close on Escape");
+  }
+
+  let minFont = Infinity, minTag = "";
+  const small = [];
+  const skipTags = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "HEAD", "META", "LINK", "OPTION", "svg", "path"]);
+  for (const el of document.querySelectorAll("body *")) {
+    if (skipTags.has(el.tagName) || el.closest(".hidden")) continue;
+    let hasText = false;
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; }
+    if (!hasText) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+    if (!el.getClientRects().length) continue;
+    const fs = parseFloat(cs.fontSize);
+    if (!Number.isFinite(fs)) continue;
+    if (fs < minFont) {
+      minFont = fs;
+      minTag = el.tagName + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className ? "." + el.className.split(" ")[0] : "");
+    }
+    if (fs < 11) small.push((el.tagName + (el.id ? "#" + el.id : "")) + " " + fs + "px");
+  }
+  if (small.length) fail("computed font-size < 11px: " + small.slice(0, 8).join(", "));
+
+  const pageErrs = (window.__e2eErrors || []).slice();
+  if (pageErrs.length) fail("page errors: " + pageErrs.join("; "));
+  return { ok: fails.length === 0, fails, sims: ids.length, simsOk, minFont: minFont === Infinity ? null : minFont, minTag };
+});
+result.pageErrors = errors.slice();
+if (errors.length) { result.fails = (result.fails || []).concat(errors); result.ok = false; }
+console.log(${JSON.stringify(MARKER)} + JSON.stringify(result));
+`;
+
+async function main() {
+  try {
+    const res = await fetch(BASE_URL, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } catch (err) {
+    console.error(`ERROR: aether-server is not reachable at ${BASE_URL} (${err.message})`);
+    console.error("Start it first, e.g.: cargo run --release -p aether-server");
+    process.exit(1);
+  }
+
+  const tmpPath = path.join(os.tmpdir(), `aether-ui-e2e-${process.pid}.js`);
+  await fs.writeFile(tmpPath, BROWSER_SCRIPT, "utf8");
+  let proc;
+  try {
+    proc = spawnSync("dev-browser", ["--timeout", "120", "run", tmpPath], {
+      encoding: "utf8",
+      shell: process.platform === "win32",
+      timeout: 180000,
+    });
+  } finally {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+  }
+
+  if (proc.error) {
+    console.error(`ERROR: failed to run dev-browser: ${proc.error.message}`);
+    console.error("Install it with: npm install -g dev-browser && dev-browser install");
+    process.exit(1);
+  }
+
+  const line = (proc.stdout || "").split(/\r?\n/).filter((l) => l.includes(MARKER)).pop();
+  if (!line) {
+    console.error(`ERROR: no result marker in dev-browser output (exit ${proc.status})`);
+    if (proc.stdout) console.error(proc.stdout.trim());
+    if (proc.stderr) console.error(proc.stderr.trim());
+    process.exit(1);
+  }
+
+  let result;
+  try {
+    result = JSON.parse(line.slice(line.indexOf(MARKER) + MARKER.length));
+  } catch (err) {
+    console.error(`ERROR: could not parse dev-browser result: ${err.message}`);
+    process.exit(1);
+  }
+
+  if (!result.ok) {
+    for (const f of result.fails || ["unknown failure"]) console.error(`FAIL ${f}`);
+    process.exit(1);
+  }
+  const fontNote = result.minFont != null ? `${result.minFont}px (${result.minTag})` : "n/a";
+  console.log(`PASS ui_e2e: ${result.simsOk}/${result.sims} sims, controls/play/step/reset/help OK, min font ${fontNote}, 0 errors`);
+}
+
+main().catch((err) => {
+  console.error(`ERROR: ${err.message}`);
+  process.exit(1);
+});

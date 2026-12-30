@@ -51,6 +51,26 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+:root[data-theme="paper"],
+html[data-theme="paper"] {
+  --ink: #f2ede2;
+  --stage: #f7f3ea;
+  --surface: #e8e1d3;
+  --surface-2: #dfd6c6;
+  --surface-hover: #d5cab8;
+  --line: #cfc6b6;
+  --line-strong: #a89d89;
+  --text: #1d2226;
+  --muted: #5d6668;
+  --copper: #9a561c;
+  --copper-dim: #7a4314;
+  --copper-wash: rgba(154, 86, 28, 0.14);
+  --copper-glow: rgba(154, 86, 28, 0.30);
+  --cyanotype: #226c82;
+  --sage: #3f7a4c;
+  --terracotta: #a84533;
+}
+
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; height: 100%;
@@ -651,6 +671,77 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 .sim-list::-webkit-scrollbar-track, .rail-right::-webkit-scrollbar-track { background: transparent; }
 .sim-list::-webkit-scrollbar-thumb, .rail-right::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
 .sim-list::-webkit-scrollbar-thumb:hover, .rail-right::-webkit-scrollbar-thumb:hover { background: var(--copper-dim); }
+
+/* Archive Paper theme */
+html[data-theme="paper"] ::selection { background: rgba(154, 86, 28, 0.22); color: #1d2226; }
+html[data-theme="paper"] .skip-link { background: var(--copper-dim); color: var(--stage); }
+html[data-theme="paper"] .credit-readout { color: var(--text); background: var(--stage); }
+html[data-theme="paper"] .credit-dot { box-shadow: 0 0 0 2px rgba(63, 122, 76, 0.22); }
+html[data-theme="paper"] .icon-btn.primary { color: var(--copper-dim); }
+html[data-theme="paper"] .rail-search input::placeholder { color: var(--muted); }
+html[data-theme="paper"] .sim-group-label { color: var(--muted); }
+html[data-theme="paper"] .sim-item { color: var(--text); }
+html[data-theme="paper"] .sim-item:hover { background: rgba(29, 34, 38, 0.06); }
+html[data-theme="paper"] .sim-item.active { background: var(--copper-wash); border-color: var(--copper); color: var(--copper-dim); }
+html[data-theme="paper"] .sim-item-dot { background: var(--line-strong); }
+html[data-theme="paper"] .sim-item.active .sim-item-dot { background: var(--copper-dim); box-shadow: 0 0 0 2px rgba(154, 86, 28, 0.22); }
+html[data-theme="paper"] .sim-category,
+html[data-theme="paper"] .control-val { color: var(--copper-dim); }
+html[data-theme="paper"] .preset-btn,
+html[data-theme="paper"] .export-actions button,
+html[data-theme="paper"] .snapshot-btn,
+html[data-theme="paper"] .notebook-btn,
+html[data-theme="paper"] .notebook-actions button,
+html[data-theme="paper"] .action-btn,
+html[data-theme="paper"] .copy-url-btn,
+html[data-theme="paper"] .randomize-seed-btn,
+html[data-theme="paper"] .btn-copy-url,
+html[data-theme="paper"] .btn-randomize-seed { color: var(--text); }
+html[data-theme="paper"] .preset-btn.active,
+html[data-theme="paper"] .preset-btn[aria-pressed="true"],
+html[data-theme="paper"] .error-retry,
+html[data-theme="paper"] .snapshot-btn.primary,
+html[data-theme="paper"] .snapshot-btn[data-primary],
+html[data-theme="paper"] .notebook-btn.primary,
+html[data-theme="paper"] .snapshot-btn.active,
+html[data-theme="paper"] .snapshot-btn[aria-pressed="true"],
+html[data-theme="paper"] .notebook-btn.active,
+html[data-theme="paper"] .notebook-actions button.active,
+html[data-theme="paper"] .notebook-actions button[aria-pressed="true"] { background: var(--copper-wash); border-color: var(--copper); color: var(--copper-dim); }
+html[data-theme="paper"] .error-retry:hover:not(:disabled),
+html[data-theme="paper"] .snapshot-btn.primary:hover:not(:disabled),
+html[data-theme="paper"] .snapshot-btn[data-primary]:hover:not(:disabled),
+html[data-theme="paper"] .notebook-btn.primary:hover:not(:disabled) { background: rgba(154, 86, 28, 0.20); border-color: var(--copper); }
+html[data-theme="paper"] .snapshot-btn.copied,
+html[data-theme="paper"] .notebook-btn.copied,
+html[data-theme="paper"] .notebook-actions button.copied,
+html[data-theme="paper"] .action-btn.copied,
+html[data-theme="paper"] .copy-url-btn.copied,
+html[data-theme="paper"] .randomize-seed-btn.active { background: rgba(34, 108, 130, 0.10); border-color: var(--cyanotype); color: #1a5768; }
+html[data-theme="paper"] .snapshot-btn.danger,
+html[data-theme="paper"] .snapshot-btn[data-action="delete"],
+html[data-theme="paper"] .notebook-btn.danger,
+html[data-theme="paper"] .notebook-actions button.danger { border-color: rgba(168, 69, 51, 0.45); color: var(--terracotta); }
+html[data-theme="paper"] .snapshot-btn.danger:hover:not(:disabled),
+html[data-theme="paper"] .snapshot-btn[data-action="delete"]:hover:not(:disabled),
+html[data-theme="paper"] .notebook-btn.danger:hover:not(:disabled),
+html[data-theme="paper"] .notebook-actions button.danger:hover:not(:disabled) { background: rgba(168, 69, 51, 0.12); border-color: var(--terracotta); color: #8a3222; }
+html[data-theme="paper"] .notebook-item:hover { background: rgba(29, 34, 38, 0.05); }
+html[data-theme="paper"] .control-head,
+html[data-theme="paper"] .select-row { color: var(--text); }
+html[data-theme="paper"] input[type="range"]:hover::-webkit-slider-thumb,
+html[data-theme="paper"] input[type="range"]:hover::-moz-range-thumb { background: var(--copper-dim); }
+html[data-theme="paper"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235d6668' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-theme="paper"] input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' fill='none'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' stroke='%23f7f3ea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-theme="paper"] .plot-canvas { background: var(--stage); }
+html[data-theme="paper"] .help-overlay { background: rgba(29, 34, 38, 0.38); }
+html[data-theme="paper"] .help-dialog { box-shadow: 0 12px 32px rgba(29, 34, 38, 0.16); }
+html[data-theme="paper"] .help-close:hover { color: var(--copper-dim); }
+html[data-theme="paper"] .toast { background: var(--stage); color: var(--text); box-shadow: 0 6px 18px rgba(29, 34, 38, 0.14); }
 
 @media (max-width: 1020px) {
   .topbar { gap: 14px; padding: 0 14px; }

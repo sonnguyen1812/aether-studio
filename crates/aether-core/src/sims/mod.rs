@@ -2,10 +2,12 @@ pub mod billiards;
 pub mod blackhole;
 pub mod boids;
 pub mod celauto;
+pub mod chaos_map;
 pub mod chladni;
 pub mod cloth;
 pub mod dla;
 pub mod electrostatic;
+pub mod em_wave;
 pub mod epidemic;
 pub mod erosion;
 pub mod falling_sand;
@@ -27,8 +29,10 @@ pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
 pub mod sandpile;
+pub mod soliton;
 pub mod sph;
 pub mod traffic;
+pub mod vortex;
 pub mod wave;
 pub mod wildfire;
 
@@ -69,6 +73,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "falling_sand" => Some(Box::new(falling_sand::FallingSandSim::new(width, height, seed))),
         "wildfire" => Some(Box::new(wildfire::WildfireSim::new(width, height, seed))),
         "celauto" => Some(Box::new(celauto::CelautoSim::new(width, height, seed))),
+        "chaos_map" => Some(Box::new(chaos_map::ChaosMapSim::new(width, height, seed))),
+        "vortex" => Some(Box::new(vortex::VortexSim::new(width, height, seed))),
+        "soliton" => Some(Box::new(soliton::SolitonSim::new(width, height, seed))),
+        "em_wave" => Some(Box::new(em_wave::EmWaveSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -108,5 +116,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &falling_sand::FallingSandSim::META,
         &wildfire::WildfireSim::META,
         &celauto::CelautoSim::META,
+        &chaos_map::ChaosMapSim::META,
+        &vortex::VortexSim::META,
+        &soliton::SolitonSim::META,
+        &em_wave::EmWaveSim::META,
     ]
 }

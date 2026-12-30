@@ -3,6 +3,40 @@ const COLORMAPS = [
   "ocean", "fire", "neon", "copper", "cyanotype", "grayscale",
 ];
 const $ = (id) => document.getElementById(id);
+const THEME_KEY = "aether-theme";
+const ICON_SUN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const isPaperTheme = () => document.documentElement.dataset.theme === "paper";
+function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch {}
+  if (saved === "paper") document.documentElement.dataset.theme = "paper";
+  else document.documentElement.removeAttribute("data-theme");
+}
+function applyTheme(theme, persist = true) {
+  const paper = theme === "paper";
+  if (paper) document.documentElement.dataset.theme = "paper";
+  else document.documentElement.removeAttribute("data-theme");
+  if (persist) { try { localStorage.setItem(THEME_KEY, paper ? "paper" : "dark"); } catch {} }
+  const btn = $("theme-toggle-btn");
+  if (btn) { btn.innerHTML = paper ? ICON_MOON : ICON_SUN; btn.setAttribute("aria-pressed", String(paper)); }
+  drawPlot();
+}
+function toggleTheme() { applyTheme(isPaperTheme() ? "dark" : "paper", true); }
+function buildThemeToggle() {
+  const topbarRight = document.querySelector(".topbar-right");
+  if (!topbarRight || $("theme-toggle-btn")) return;
+  const btn = el("button", {
+    id: "theme-toggle-btn", type: "button", className: "preset-btn",
+    html: isPaperTheme() ? ICON_MOON : ICON_SUN,
+    attrs: { "aria-label": "Toggle light/dark theme", title: "Toggle light/dark theme", "aria-pressed": String(isPaperTheme()) },
+    style: "display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;flex-shrink:0;",
+  });
+  btn.addEventListener("click", toggleTheme);
+  const transport = topbarRight.querySelector(".transport");
+  if (transport) topbarRight.insertBefore(btn, transport); else topbarRight.prepend(btn);
+}
+initTheme();
 
 let wasm = null, metaList = [], currentMeta = null, currentSim = null;
 let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0;
@@ -584,9 +618,16 @@ function updateMetrics(force = false) {
 
 function drawPlot() {
   const w = els.plotCanvas.width, h = els.plotCanvas.height;
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
+  const paper = isPaperTheme();
+  const bg = v("--plot-bg", v("--surface", paper ? "#f4efe4" : "#0b0e11"));
+  const grid = v("--plot-grid", v("--line", paper ? "rgba(42, 36, 28, 0.16)" : "rgba(154, 164, 160, 0.14)"));
+  const line = v("--plot-line", v("--cyanotype", paper ? "#1f6f8b" : "#6fb3c8"));
+  const label = v("--muted", paper ? "rgba(42, 36, 28, 0.85)" : "rgba(154, 164, 160, 0.85)");
   plotCtx.clearRect(0, 0, w, h);
-  plotCtx.fillStyle = "#0b0e11"; plotCtx.fillRect(0, 0, w, h);
-  plotCtx.strokeStyle = "rgba(154, 164, 160, 0.14)"; plotCtx.lineWidth = 1;
+  plotCtx.fillStyle = bg; plotCtx.fillRect(0, 0, w, h);
+  plotCtx.strokeStyle = grid; plotCtx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     const y = (h / 4) * i + 0.5;
     plotCtx.beginPath(); plotCtx.moveTo(0, y); plotCtx.lineTo(w, y); plotCtx.stroke();
@@ -595,7 +636,7 @@ function drawPlot() {
   let min = Math.min(...plotHistory), max = Math.max(...plotHistory);
   if (min === max) { min -= 1; max += 1; }
   const pad = 14;
-  plotCtx.strokeStyle = "#6fb3c8"; plotCtx.lineWidth = 2;
+  plotCtx.strokeStyle = line; plotCtx.lineWidth = 2;
   plotCtx.beginPath();
   plotHistory.forEach((v, i) => {
     const x = pad + (i / (plotHistory.length - 1)) * (w - pad * 2);
@@ -603,7 +644,7 @@ function drawPlot() {
     if (i === 0) plotCtx.moveTo(x, y); else plotCtx.lineTo(x, y);
   });
   plotCtx.stroke();
-  plotCtx.fillStyle = "rgba(154, 164, 160, 0.85)";
+  plotCtx.fillStyle = label;
   plotCtx.font = "11px 'IBM Plex Mono', monospace";
   plotCtx.fillText(fmtNum(max), 6, 12);
   plotCtx.fillText(fmtNum(min), 6, h - 4);
@@ -644,6 +685,7 @@ async function fetchCredit() {
 function wireEvents() {
   if (eventsWired) return;
   eventsWired = true;
+  buildThemeToggle();
   els.simSelect.addEventListener("change", () => selectSim(els.simSelect.value));
   els.btnPlay.addEventListener("click", togglePlay);
   els.btnStep.addEventListener("click", stepOnce);
@@ -715,7 +757,7 @@ function exposeDebugApi() {
     selectSim, stepOnce, resetSim, togglePlay,
     get running() { return running; }, get fps() { return fps; },
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
-    copyURL, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, applyHashState, serializeState,
+    copyURL, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
   };
 }
@@ -731,7 +773,7 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas(); buildNotebookSection();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); resizeCanvas(); buildNotebookSection(); buildThemeToggle();
   applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
