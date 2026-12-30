@@ -56,12 +56,6 @@ Do NOT run cargo; call finish immediately after edits."""
     "role": "Docs: maxwell_2d + orbital_resonance VI/EN",
     "prompt": """Create ONLY these 4 files: `docs/sims-vi/maxwell_2d.md`, `docs/sims-vi/orbital_resonance.md` (Vietnamese ~70-100 lines each, 6 sections) and `docs/sims-en/maxwell_2d.md`, `docs/sims-en/orbital_resonance.md` (English ~55-80 lines each). Read `crates/aether-core/src/sims/maxwell_2d.rs` and `orbital_resonance.rs` first. Accurate to code. Write all 4 files then finish. Do NOT run cargo."""
   },
-  {
-    "id": "docs_bench_wave30",
-    "file": "docs/benchmarks.md + docs/performance.md",
-    "role": "Refresh benchmark docs for 87 sims",
-    "prompt": """Update ONLY `docs/benchmarks.md` and `docs/performance.md` (read first). Update counts 85 -> 87 and add perf notes for maxwell_2d (128x96 FDTD) and orbital_resonance (N<=600 leapfrog). Estimates only. Call finish immediately after edits."""
-  },
 ]
 
 async def run_task(t):

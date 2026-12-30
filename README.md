@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 85 registered simulations (all implemented), listed below.
+  - `sims/`: 87 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,9 +16,9 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (85 registered)
+## Simulations (87 registered)
 
-### Gravity (7)
+### Gravity (8)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `spiral_galaxy` | Spiral Galaxy Density Waves | DrawList | Softened 2D galactic disk with rotating spiral density-wave potential (`m`-armed logarithmic spirals), epicyclic orbits, trails, corotation diagnostics; grand-design, barred, flocculent, two-arm, disk-shock presets |
 | `precession` | Relativistic Orbit Precession | DrawList | Post-Newtonian / Schwarzschild `1/r^3` relativistic central-force orbit integration (RK4) showing prograde perihelion advance rosette, periapsis markers, ISCO plunge; Mercury, strong-field, comet, Newtonian-limit presets |
 | `three_body` | Three-Body Problem | DrawList | Direct O(N^2) softened 3-body gravity (8 substeps, h <= 0.005), trails, normalized energy metric; figure-eight choreography, Lagrange triangle, chaotic scattering, hierarchical binary, Pythagorean problem presets |
+| `orbital_resonance` | Orbital Resonances (Restricted 3-Body) | DrawList | Restricted three-body asteroid belt under Sun and Jupiter-like planet (4 kick-drift substeps, indirect planet term); mean-motion resonances carve Kirkwood gaps, trap Trojans at L4/L5, scatter chaotic orbits; Kirkwood gaps, Trojan clouds, Plutinos (3:2), Inner belt, Scattered disk presets |
 
 ### Fluid (11)
 
@@ -83,13 +84,14 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | --- | --- | --- | --- |
 | `bz_reaction` | Belousov–Zhabotinsky Reaction | Field (RGBA) | 128x128 Oregonator reaction-diffusion on a toroidal grid (activator u, inhibitor v); spiral waves, target waves, turbulence, broken wave, pacemaker presets; pointer excites u or paints v |
 
-### Electromagnetism (3)
+### Electromagnetism (4)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `plasma` | Charged Particle Plasma | DrawList | Boris-pushed particles in E/B fields: ExB drift, magnetic mirror, Penning trap, dipole and Coulomb orbits |
 | `electrostatic` | 2D Electrostatics | Field (RGBA) | 2D Poisson/Laplace solver with SOR relaxation; draggable charges and grounded conductor cells |
 | `em_wave` | 1D Maxwell EM Waves | Field (RGBA) | 1D Yee-grid FDTD solver with Mur absorbing boundaries, dielectric slab reflection/transmission, Fabry-Perot cavity, standing waves; kymograph + waveform |
+| `maxwell_2d` | 2D Maxwell FDTD | Field (RGBA) | 2D TMz Yee-grid FDTD Maxwell solver on a 128x96 grid with obstacle permittivity and border damping; CW/Gaussian pulse sources, Ez/Hy/energy views; double-slit interference, dielectric lens, waveguide, scattering, resonant cavity presets |
 
 ### Magnetism (1)
 
@@ -353,7 +355,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 85 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 87 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

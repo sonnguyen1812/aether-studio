@@ -882,6 +882,8 @@ pub fn run_convergence() {
     let mandelbulb_json = conservation_study("mandelbulb", &[], 60);
     let rossler_attractor_json = conservation_study("rossler_attractor", &[], 60);
     let rayleigh_taylor_json = conservation_study("rayleigh_taylor", &[], 60);
+    let maxwell_2d_json = conservation_study("maxwell_2d", &[], 60);
+    let orbital_resonance_json = conservation_study("orbital_resonance", &[], 60);
 
     let rk_rows_json: Vec<String> = dts
         .iter()
@@ -915,7 +917,7 @@ pub fn run_convergence() {
         .collect();
 
     let json = format!(
-        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json},\"doublePendulum\":{double_pendulum_json},\"bzReaction\":{bz_reaction_json},\"kelvinHelmholtz\":{kelvin_helmholtz_json},\"turing\":{turing_json},\"hopfield\":{hopfield_json},\"rayleighBenard\":{rayleigh_benard_json},\"ising3d\":{ising_3d_json},\"slimeMold\":{slime_mold_json},\"lotkaVolterra\":{lotka_volterra_json},\"chuaCircuit\":{chua_circuit_json},\"coupledPendulums\":{coupled_pendulums_json},\"izhikevichNetwork\":{izhikevich_network_json},\"threeBody\":{three_body_json},\"fitzhughNagumo\":{fitzhugh_nagumo_json},\"mandelbulb\":{mandelbulb_json},\"rosslerAttractor\":{rossler_attractor_json},\"rayleighTaylor\":{rayleigh_taylor_json}}}",
+        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json},\"doublePendulum\":{double_pendulum_json},\"bzReaction\":{bz_reaction_json},\"kelvinHelmholtz\":{kelvin_helmholtz_json},\"turing\":{turing_json},\"hopfield\":{hopfield_json},\"rayleighBenard\":{rayleigh_benard_json},\"ising3d\":{ising_3d_json},\"slimeMold\":{slime_mold_json},\"lotkaVolterra\":{lotka_volterra_json},\"chuaCircuit\":{chua_circuit_json},\"coupledPendulums\":{coupled_pendulums_json},\"izhikevichNetwork\":{izhikevich_network_json},\"threeBody\":{three_body_json},\"fitzhughNagumo\":{fitzhugh_nagumo_json},\"mandelbulb\":{mandelbulb_json},\"rosslerAttractor\":{rossler_attractor_json},\"rayleighTaylor\":{rayleigh_taylor_json},\"maxwell2d\":{maxwell_2d_json},\"orbitalResonance\":{orbital_resonance_json}}}",
         jf(omega), jf(t_end), rk_rows_json.join(","), jopt(rk_mean),
         jf(omega), jf(t_end), verlet_rows_json.join(","), jopt(verlet_mean), verlet_bounded,
         fft_rows_json.join(","), jf(fft_max_err),
@@ -980,6 +982,8 @@ pub fn run_convergence() {
         ("mandelbulb", &mandelbulb_json),
         ("rossler_attractor", &rossler_attractor_json),
         ("rayleigh_taylor", &rayleigh_taylor_json),
+        ("maxwell_2d", &maxwell_2d_json),
+        ("orbital_resonance", &orbital_resonance_json),
     ] {
         println!("  {name}: {js}");
     }

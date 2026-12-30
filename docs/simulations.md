@@ -1,6 +1,6 @@
 # Aether Simulations Reference
 
-Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 72 simulations in the 85-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
+Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 74 simulations in the 87-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
 Each section documents the governing equations, numerical scheme, stability and accuracy properties, controls (key, label, range, default, unit), presets, live metrics, pointer interactions, and suggested experiments.
 
 Units marked with `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left button, `2` = right button.
@@ -1328,3 +1328,135 @@ Changing `perturbation` or `seed` resets the density interface.
 1. Compare **Single-Mode Mushroom** vs **Multi-Mode Fingers**: watch how the interface perturbation wavelength selects the number of rising bubbles and `Mixing Fraction` growth rate.
 2. Raise `atwood` from `0.1` to `0.95` at fixed `gravity = 1.0`: measure how the buoyancy forcing `g * A` accelerates growth and sharpens spikes.
 3. Sweep `viscosity` from `0.005` to `0.2` and `diffusion` from `0.001` to `0.05`: observe how dissipation damps fine fingers and slows the rise in `Mixing Fraction`.
+
+---
+
+## 19. 2D Maxwell FDTD (`maxwell_2d`)
+
+- **Category**: Electromagnetism
+- **Render mode**: Field (RGBA, fixed 128x96 grid resampled to viewport; `coolwarm` colormap)
+
+### Governing Equations
+
+```text
+2D Maxwell curl equations in TMz polarization (Ez, Hx, Hy):
+  ∂Hx/∂t = -∂Ez/∂y
+  ∂Hy/∂t =  ∂Ez/∂x
+  ∂Ez/∂t = (1/ε)(∂Hy/∂x - ∂Hx/∂y - σEz - Jz)
+
+Source at (src_x, GY/2):
+  CW:    Jz(t) = sin(0.25 * frequency * t)
+  Pulse: Jz(t) = exp(-((t - 20) / 8)^2) * sin(0.25 * frequency * t)
+```
+
+### Numerical Method
+
+- **Grid & substeps**: Fixed `128 x 96` grid (`GX = 128`, `GY = 96`), `c = 0.5`; each frame runs 4 substeps with `h = min(dt * time_scale * 8.0, 0.4)`.
+- **Yee update**: Half-grid finite differences for `Hx` and `Hy`, followed by `curl = (Hy[i] - Hy[i-1]) - (Hx[i] - Hx[i-GX])` and `Ez += c * h * curl / max(ε, 0.2)`, clamped to `[-20, 20]`.
+- **Boundaries**: A 4-cell border frame (`x < 4 || y < 4 || x > GX - 5 || y > GY - 5`) multiplies `Ez` by `0.985` per substep as a sponge absorber.
+- **Obstacles & presets**: Barrier cells at `x = 0.55 * GX` (2 cells thick) are filled with high permittivity (`ε = 20`) according to preset: `double_slit` leaves two slits at `GY/2 ± 8`, `waveguide` walls off top/bottom (`y < 20 || y > GY - 21`), `cavity` adds top/bottom walls and a central aperture, while `lens` and `scattering` start clear for pointer-placed dielectrics.
+- **Stability & accuracy**: FDTD Courant stability requires `c * h <= 1 / sqrt(2) ≈ 0.707`; the `h <= 0.4` cap with `c = 0.5` keeps `c * h <= 0.2`. Higher `ε` slows local phase velocity (`v = c / sqrt(ε)`) and bends wavefronts.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `frequency` | Source Frequency | 2.0..40.0 (step 0.5) | 12.0 | — |
+| `epsilon_bg` | Background εr | 1.0..4.0 (step 0.05) | 1.0 | — |
+| `epsilon_obs` | Obstacle εr | 1.0..12.0 (step 0.5) | 4.0 | — |
+| `source_x` | Source X | 0.1..0.9 (step 0.01) | 0.2 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `source_mode` | Source Mode | cw, pulse | cw | — |
+| `view_mode` | View Mode | ez, hy, energy | ez | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Double Slit Interference** (`double_slit`): High-`ε` barrier at `x = 0.55 W` with two slits at `GY/2 ± 8`, demonstrating wave diffraction and interference.
+- **Dielectric Lens** (`lens`): Clear background (`ε = 1`) for sculpting a high-`ε` lens with right-drag to focus transmitted wavefronts.
+- **Waveguide** (`waveguide`): High-`ε` walls along the top and bottom edges (`y < 20 || y > GY - 21`), guiding a confined TMz mode.
+- **Scattering** (`scattering`): Clear domain for probing Mie/Rayleigh-like scattering around right-dragged dielectric obstacles.
+- **Resonant Cavity** (`cavity`): High-`ε` walls forming a partially enclosed cavity with a central aperture, supporting standing cavity resonances.
+
+### Metrics
+
+- **Field Energy**: Mean `Ez^2` over the grid (primary metric).
+- **Max |Ez|**: Maximum absolute electric field amplitude.
+- **Steps**: Frame steps executed since reset.
+
+### Interaction Tips
+
+- **Left-click / drag**: Stamps a `3 x 3` cell impulse source (`Ez = 2.0`).
+- **Right-click / drag**: Paints `3 x 3` dielectric obstacle cells with `ε = epsilon_obs`.
+- Switch `View Mode` between `ez` (electric field), `hy` (magnetic field), and `energy` (`Ez^2`).
+
+### Suggested Experiments
+
+1. Run **Double Slit Interference** and sweep `frequency` from `6.0` to `30.0`: watch fringe spacing tighten as wavelength shrinks.
+2. In **Dielectric Lens**, right-drag a convex lens shape with `epsilon_obs = 6.0` and focus a Gaussian pulse from the left; compare focal distance against a flat slab.
+3. Switch to `view_mode = hy` and `energy` in **Waveguide** and **Resonant Cavity**: observe the standing-wave nodes and `Field Energy` fluctuations as cavity modes build up.
+
+---
+
+## 20. Orbital Resonances (`orbital_resonance`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (Sun, planet, asteroid particles and orbital trails; `copper` palette)
+
+### Governing Equations
+
+```text
+Circular restricted three-body problem (heliocentric frame with indirect planet term):
+  r'' = -GM_sun r / |r|^3 + GM_p [ (r_p - r) / |r_p - r|^3 - r_p / R_p^3 ]
+
+Planet orbit (exact circular):
+  R_p = planet_radius,  omega_p = sqrt(1 / R_p^3),  v_p = sqrt(1 / R_p)
+Asteroid initialization:
+  v = sqrt(1 / r), tangent to circular orbit
+```
+
+### Numerical Method
+
+- **Integrator**: Symplectic kick-drift Euler with 4 substeps per frame (`h = min(dt * time_scale * 0.6 / 4, 0.02)`). The planet advances analytically by `ang = omega_p * h` each substep.
+- **Forces**: Solar gravity `-r / |r|^3` plus direct planet attraction and the indirect acceleration `-GM_p r_p / R_p^3`.
+- **Trails & rendering**: Up to `MAXA = 600` asteroids (default 300) with per-asteroid trail buffers capped at `trail_length`; trails rendered in cyan-blue with bright asteroid dots, yellow Sun, and orange planet.
+- **Stability & accuracy**: `h <= 0.02` limits close-encounter kick error. Mean-motion resonances where `R_p / r = p / q` carve depleted gaps (Kirkwood gaps) and trap co-orbital Trojans around `L4`/`L5` (`±60°` from the planet).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `asteroids` | Asteroids | 50..600 (step 50) | 300 | — |
+| `planet_mass` | Planet Mass | 0.0005..0.01 (step 0.0005) | 0.001 | — |
+| `planet_radius` | Planet Orbit Radius | 1.5..4.0 (step 0.1) | 2.5 | — |
+| `eccentricity` | Asteroid Spread | 0.0..0.25 (step 0.01) | 0.05 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `trail_length` | Trail Length | 0..120 (step 10) | 40 | steps |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `asteroids`, `planet_radius`, or `seed` resets the asteroid belt.
+
+### Presets
+
+- **Kirkwood Gaps** (`kirkwood`): `r = 1.6 + 2.0 * u` across the belt; shows resonance gaps where asteroids are cleared by repeated conjunctions with the planet.
+- **Trojan Clouds** (`trojan`): Asteroids clustered near `L4` (`60°` ahead of the planet, `r ≈ R_p`) librating around the triangular Lagrange point.
+- **Plutinos (3:2)** (`plutinos`): Asteroids near `r ≈ 3.9` (the 3:2 resonance with a `R_p = 2.5` planet) librating in mean-motion resonance.
+- **Inner Belt** (`inner_belt`): Compact belt at `r = 1.5..2.0` inside the planet's orbit.
+- **Scattered Disk** (`scattered`): Wide radial distribution `r = 2.0..5.5` showing chaotic scattering and ejection by close encounters.
+
+### Metrics
+
+- **Mean Radius**: Mean heliocentric distance of asteroids (primary metric).
+- **Resonant Fraction**: Fraction of asteroids within tolerance of 2:1 (`R_p/r ≈ 2`), 3:1 (`≈ 3`), or 3:2 (`≈ 1.5`) resonance.
+- **Steps**: Frame steps executed since reset.
+
+### Interaction Tips
+
+- **Left-click**: Sets `planet_radius` to the click distance from the center (clamped `1.5..4.0`) and resets the belt.
+- **Mouse wheel**: Unused.
+
+### Suggested Experiments
+
+1. Load **Kirkwood Gaps** and increase `planet_mass` from `0.0005` to `0.01`: watch gap widths and chaos grow as planetary perturbations strengthen.
+2. Run **Trojan Clouds** and sweep `planet_mass`: compare libration stability around `L4` at low vs high planet mass.
+3. Load **Plutinos (3:2)** and compare asteroid clustering at `r ≈ 3.9` against a uniform **Scattered Disk**; left-click at different radii to observe how resonance radii shift with `planet_radius`.

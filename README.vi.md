@@ -2,14 +2,14 @@
 
 Aether là một workspace Rust không phụ thuộc crate ngoài và một studio trình duyệt để khám phá vật lý tính toán theo thời gian thực. Engine mô phỏng viết bằng Rust an toàn thuần, biên dịch cả bản native (CLI và HTTP server) lẫn bản `wasm32-unknown-unknown` cho trình duyệt qua một C ABI nhỏ gọn. Studio web dùng ES module thuần với kết xuất Canvas2D, giao diện tiếng Việt mặc định, chuyển đổi VI/EN, theme tối "đồng oxy hóa" cùng theme giấy Archive Paper, cache ngoại tuyến bằng service worker và font tự lưu trữ.
 
-Bộ sưu tập hiện có **85 mô phỏng** thuộc 22 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
+Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
 
 ## Kiến trúc
 
 - **`crates/aether-core`** — Engine mô phỏng Rust an toàn thuần, không crate ngoài:
   - `math/`: `Vec2`, `Vec3`, `Rng` có hạt giống, bộ tích phân RK4 / Velocity Verlet / leapfrog symplectic, FFT radix-2 1D/2D, value noise và fBm.
   - `engine/`: trait `Simulation`, metadata `SimMeta` / `ParamSpec` / `PresetSpec`, bộ đệm hình học `DrawList` dạng `f32`, 12 bảng màu khoa học (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), facade `AetherEngine` và bộ xuất JSON metadata/chỉ số.
-  - `sims/`: 85 mô phỏng đã đăng ký (liệt kê bên dưới).
+  - `sims/`: 87 mô phỏng đã đăng ký (liệt kê bên dưới).
 - **`crates/aether-wasm`** — `cdylib` cho `wasm32-unknown-unknown`. Phơi một C ABI trên `Mutex<AetherEngine>` toàn cục, ghi pixel RGBA hoặc bộ đệm `DrawList` trực tiếp vào bộ nhớ tuyến tính WASM; chuỗi đi qua bộ đệm nháp 4096 byte. Không dùng `wasm-bindgen`.
 - **`crates/aether-cli`** — CLI native để xem metadata, chạy headless, benchmark, kiểm tra hội tụ, xuất báo cáo, validate, fuzz, tạo gallery và xuất khung hình PPM.
 - **`crates/aether-server`** — HTTP/1.1 không phụ thuộc, phục vụ `web/` và `.audit/credit_latest.json` tại `/credit.json` (mặc định cổng 4173).
@@ -17,9 +17,9 @@ Bộ sưu tập hiện có **85 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - **`tests/`** — Kiểm tra ESM chạy bằng Node 22+: `wasm_abi.mjs`, `i18n_check.mjs`, `ui_e2e.mjs`.
 - **`tools/`** — Script PowerShell: `build-wasm.ps1`, `check-all.ps1`, `credit_watch.ps1`.
 
-## 85 mô phỏng theo lĩnh vực
+## 87 mô phỏng theo lĩnh vực
 
-### Hấp dẫn & Thiên văn (7)
+### Hấp dẫn & Thiên văn (8)
 - `nbody` — Trọng lực N vật thể (Barnes-Hut quadtree, leapfrog symplectic)
 - `blackhole` — Thấu kính hấp dẫn lỗ đen (Cong Schwarzschild theo điểm ảnh, đĩa bồi tụ Doppler)
 - `orbital3d` — Cơ học quỹ đạo 3D
@@ -27,6 +27,7 @@ Bộ sưu tập hiện có **85 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - `spiral_galaxy` — Sóng mật độ thiên hà xoắn ốc (mô hình sóng mật độ xoay, quỹ đạo epicyclic)
 - `precession` — Tiến động quỹ đạo (lực trung tâm tương đối tính `1/r³`, hoa hồng tiến động điểm cận nhật, ISCO)
 - `three_body` — Bài toán 3 vật thể (hấp dẫn làm mềm trực tiếp 8 bước con, vệt quỹ đạo, bảo toàn năng lượng; hình số 8, tam giác Lagrange, tán xạ hỗn loạn, nhị phân thứ bậc, bài toán Pythagoras)
+- `orbital_resonance` — Cộng hưởng quỹ đạo (bài toán 3 vật thể hạn chế: vành đai tiểu hành tinh dưới Mặt Trời và hành tinh kiểu Sao Mộc, cộng hưởng trung bình tạo khe Kirkwood, bẫy Trojan L4/L5, tán xạ hỗn loạn; khe Kirkwood, đám Trojan, Plutinos 3:2, vành đai trong, đĩa tán xạ)
 
 ### Chất lưu (10)
 - `fluid` — Chất lưu Boltzmann mạng (D2Q9 LBM, va chạm BGK, vật cản bounce-back, nổi nhiệt)
@@ -65,10 +66,11 @@ Bộ sưu tập hiện có **85 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 ### Hóa học (1)
 - `bz_reaction` — Phản ứng Belousov–Zhabotinsky (môi trường Oregonator dễ kích thích, sóng xoắn ốc, sóng đích, cuồng loạn)
 
-### Điện từ & Từ học (4)
+### Điện từ & Từ học (5)
 - `plasma` — Plasma hạt tích điện (đẩy Boris trong trường E/B: trôi ExB, gương từ, bẫy Penning)
 - `electrostatic` — Tĩnh điện 2D (giải Poisson/Laplace bằng SOR, điện tích kéo được, vật dẫn nối đất)
 - `em_wave` — Sóng điện từ Maxwell 1D (lưới Yee FDTD, biên Mur, phiến điện môi, khoang Fabry-Perot)
+- `maxwell_2d` — Maxwell FDTD 2D (solver TMz lưới Yee 128×96, điện môi vật cản, biên tắt dần; nguồn CW/xung Gaussian, xem Ez/Hy/năng lượng; giao thoa khe đôi, thấu kính điện môi, ống dẫn sóng, tán xạ, khoang cộng hưởng)
 - `spin_wave` — Sóng spin & magnon (chuỗi Heisenberg 1D, động lực học Landau-Lifshitz-Gilbert)
 
 ### Plasma (2)
@@ -276,7 +278,7 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 ├── README.md
 ├── README.vi.md
 ├── crates/
-│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 85 mô phỏng, test
+│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 87 mô phỏng, test
 │   ├── aether-wasm/        # Wrapper C ABI cho wasm32-unknown-unknown
 │   ├── aether-cli/         # CLI native: list, meta, run, bench, bench-suite, convergence,
 │   │                       #   report, check-all, validate, fuzz, gallery, render, metrics

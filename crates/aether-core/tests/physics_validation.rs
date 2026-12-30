@@ -2855,3 +2855,51 @@ fn rayleigh_taylor_mixing_grows_and_presets_stay_finite() {
         assert!(sim.primary_metric().expect("rayleigh-taylor primary metric").1.is_finite(), "{preset}: non-finite primary metric");
     }
 }
+
+#[test]
+fn maxwell_2d_double_slit_stays_finite_bounded_and_energetic() {
+    use aether_core::sims::maxwell_2d::Maxwell2dSim;
+
+    let mut sim = Maxwell2dSim::new(800, 600, 1337);
+    sim.apply_preset("double_slit");
+    for _ in 0..30 {
+        sim.step(1.0 / 60.0);
+    }
+    let field_energy = sim.primary_metric().expect("maxwell field energy metric").1;
+    assert!(field_energy.is_finite() && field_energy > 0.0, "bad field energy: {field_energy}");
+    let max_ez = metric_f64(&sim, "Max |Ez|");
+    assert!(max_ez.is_finite() && max_ez < 25.0, "Ez exceeded bound: {max_ez}");
+    for key in ["Field Energy", "Max |Ez|", "Steps"] {
+        assert!(metric_f64(&sim, key).is_finite(), "non-finite metric `{key}`");
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 30.0);
+}
+
+#[test]
+fn orbital_resonance_kirkwood_stays_bounded_and_finite() {
+    use aether_core::sims::orbital_resonance::OrbitalResonanceSim;
+
+    let mut sim = OrbitalResonanceSim::new(800, 600, 1337);
+    sim.apply_preset("kirkwood");
+    for _ in 0..100 {
+        sim.step(1.0 / 60.0);
+    }
+    let mut dl = DrawList::default();
+    assert!(sim.render_drawlist(&mut dl, 800, 600));
+    let (cx, cy) = (400.0f64, 300.0f64);
+    let sc = 600.0f64 * 0.16;
+    let asteroids: Vec<&[f32]> = dl.circles.chunks_exact(7).filter(|c| c[2] < 3.0).collect();
+    assert!(!asteroids.is_empty(), "expected asteroid circles in drawlist");
+    for c in asteroids {
+        let x = (c[0] as f64 - cx) / sc;
+        let y = (cy - c[1] as f64) / sc;
+        assert!(x.is_finite() && y.is_finite(), "non-finite asteroid position: ({x}, {y})");
+        let r = x.hypot(y);
+        assert!(r < 25.0, "asteroid escaped bound: r={r} at ({x}, {y})");
+    }
+    for key in ["Mean Radius", "Resonant Fraction", "Steps"] {
+        assert!(metric_f64(&sim, key).is_finite(), "non-finite metric `{key}`");
+    }
+    assert_eq!(metric_f64(&sim, "Steps"), 100.0);
+    assert!(sim.primary_metric().expect("orbital resonance primary metric").1.is_finite());
+}

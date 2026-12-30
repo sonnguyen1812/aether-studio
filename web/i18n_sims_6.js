@@ -659,5 +659,64 @@ export const SIM_TRANSLATIONS_6 = {
       weak_gravity: "Trọng lực yếu",
       turbulent: "Trộn rối loạn"
     }
+  },
+  maxwell_2d: {
+    name_vi: "Maxwell FDTD 2D",
+    category_vi: "Điện từ học",
+    desc_vi: "Bộ giải Maxwell miền thời gian hữu hạn 2D (TMz): sóng phẳng tán xạ qua khe, thấu kính và khoang cộng hưởng, tạo nên giao thoa và mode dẫn sóng.",
+    explain_vi: "Lưới 128×96 giải hệ phương trình Maxwell TMz với ba trường Ez, Hx, Hy theo sơ đồ sai phân hữu hạn miền thời gian (FDTD), trong đó các thành phần từ trường cập nhật từ gradient của Ez còn điện trường Ez cập nhật từ curl của từ trường chia cho hằng số điện môi ε. Nguồn đặt tại vị trí (source_x, giữa chiều cao lưới) phát sóng liên tục hình sin hoặc xung Gauss điều biên ở chế độ tương ứng, còn lớp đệm tắt dần ở sát biên giúp hấp thụ sóng đi ra ngoài. Tùy theo preset, một vách chắn điện môi cao (ε = 20) được dựng tại x ≈ 0,55W với hai khe giao thoa, thành ống dẫn sóng, khoang cộng hưởng có khe giữa hoặc không có vật cản, làm sóng bị nhiễu xạ, khúc xạ và cộng hưởng rõ rệt. Anh hãy đổi chế độ hiển thị giữa Ez, Hy và Mật độ năng lượng, nhấn hoặc kéo chuột trái để phát xung điện trường Ez = 2,0 còn chuột phải để tô thêm vật cản có độ điện môi ε_obs, hoặc thử các preset Giao thoa hai khe, Thấu kính điện môi và Khoang cộng hưởng.",
+    explain_en: "A 128x96 TMz grid integrates Maxwell's equations in time domain for Ez, Hx, and Hy, updating magnetic fields from spatial gradients of Ez and Ez from the curl of H divided by local permittivity. A source at (source_x, center) launches either a continuous sine wave or a Gaussian-modulated pulse, while damping layers near the borders absorb outgoing waves. Presets place a high-permittivity barrier (epsilon = 20) around x = 0.55W with double slits, waveguide walls, a resonant cavity aperture, or no barrier, producing interference, refraction, and guided modes. Switch View Mode among Ez, Hy, and Energy Density, left-click or drag to inject an Ez pulse, right-click to paint obstacles with epsilon_obs, and compare the Double Slit Interference, Dielectric Lens, Waveguide, Scattering, and Resonant Cavity presets.",
+    controls_vi: {
+      frequency: "Tần số nguồn",
+      epsilon_bg: "Hằng số điện môi nền εr",
+      epsilon_obs: "Hằng số điện môi vật cản εr",
+      source_x: "Vị trí nguồn X",
+      time_scale: "Tốc độ thời gian",
+      source_mode: "Chế độ nguồn",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      source_mode: {
+        cw: "Sóng liên tục",
+        pulse: "Xung Gauss"
+      },
+      view_mode: {
+        ez: "Điện trường Ez",
+        hy: "Từ trường Hy",
+        energy: "Mật độ năng lượng"
+      }
+    },
+    presets_vi: {
+      double_slit: "Giao thoa hai khe",
+      lens: "Thấu kính điện môi",
+      waveguide: "Ống dẫn sóng",
+      scattering: "Tán xạ",
+      cavity: "Khoang cộng hưởng"
+    }
+  },
+  orbital_resonance: {
+    name_vi: "Cộng Hưởng Quỹ Đạo (Bài Toán Ba Vật Thể Hạn Chế)",
+    category_vi: "Hấp dẫn",
+    desc_vi: "Vành đai tiểu hành tinh dưới lực hấp dẫn của Mặt Trời và một hành tinh kiểu Mộc Tinh: cộng hưởng chuyển động trung bình tạo các lỗ hổng Kirkwood, giam giữ Trojan tại L4/L5 và làm tán xạ quỹ đạo hỗn loạn.",
+    explain_vi: "Mặt Trời nằm cố định tại tâm còn một hành tinh khối lượng nhỏ chuyển động tròn đều với bán kính planet_radius, trong khi hàng trăm tiểu hành tinh chịu lực hấp dẫn Mặt Trời cộng thêm số hạng nhiễu loạn trực tiếp và gián tiếp từ hành tinh được tích phân bằng sơ đồ kick-drift bốn bước phụ mỗi khung hình. Tại các tỉ số cộng hưởng chuyển động trung bình (như 2:1, 3:1 hoặc 3:2 giữa chu kỳ hành tinh và tiểu hành tinh), nhiễu loạn hành tinh cộng dồn theo chu kỳ làm quỹ đạo tiểu hành tinh bị kích thích mạnh và quét sạch thành các lỗ hổng Kirkwood, trong khi các tiểu hành tinh ở gần góc 60° phía trước hành tinh có thể ổn định thành đám mây Trojan tại điểm L4. Mỗi preset phân bố bán kính và góc ban đầu khác nhau cho đám tiểu hành tinh, từ vành đai Kirkwood, đám mây Trojan, nhóm Plutino cộng hưởng 3:2, vành đai trong đến đĩa tán xạ rộng, còn chỉ số Resonant Fraction đo phần trăm tiểu hành tinh đang nằm gần các tỉ số cộng hưởng. Anh hãy nhấn chuột lên màn hình để đặt bán kính quỹ đạo hành tinh theo khoảng cách từ tâm rồi khởi động lại hệ, tăng khối lượng hành tinh để thấy lỗ hổng cộng hưởng mở rộng, và điều chỉnh độ dài vệt để theo dõi quỹ đạo tiểu hành tinh.",
+    explain_en: "A central Sun and a planet of mass planet_mass orbiting circularly at planet_radius govern hundreds of asteroids under solar gravity plus direct and indirect planetary perturbations, integrated with four kick-drift substeps per frame. Near mean-motion resonances (such as 2:1, 3:1, and 3:2 period ratios), repeated planetary kicks pump eccentricities and carve empty Kirkwood gaps, while bodies near the 60-degree L4 point remain trapped as Trojan clouds. Presets vary the initial radial and angular distribution from Kirkwood Gaps and Trojan Clouds to Plutinos (3:2), Inner Belt, and Scattered Disk, with the Resonant Fraction metric tracking the share near key resonance ratios. Click on the canvas to move the planet's orbit radius and reset the belt, adjust planet mass to widen the gaps, and tune trail length to inspect orbital motion.",
+    controls_vi: {
+      asteroids: "Số tiểu hành tinh",
+      planet_mass: "Khối lượng hành tinh",
+      planet_radius: "Bán kính quỹ đạo hành tinh",
+      eccentricity: "Độ phân tán tiểu hành tinh",
+      time_scale: "Tốc độ thời gian",
+      trail_length: "Độ dài vệt quỹ đạo",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      kirkwood: "Lỗ hổng Kirkwood",
+      trojan: "Đám mây Trojan",
+      plutinos: "Plutino (cộng hưởng 3:2)",
+      inner_belt: "Vành đai trong",
+      scattered: "Đĩa tán xạ"
+    }
   }
 };

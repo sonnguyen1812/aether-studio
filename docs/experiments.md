@@ -1973,3 +1973,84 @@ Notes on current build status:
 - **What to Measure / Observe**: `Mixing Fraction`, number of fingers/bubbles, and vorticity/speed patterns.
 - **Physics / Math**: A flat interface (`perturbation = 0`) has no horizontal density gradient `∂ρ/∂x`, so the buoyancy torque vanishes and the equilibrium is linearly unstable only to perturbations. Non-zero perturbations seed growing modes of different wavenumbers; the fastest-growing modes select the finger wavelength, and pointer clicks inject localized density inversions plus vorticity that nucleate new bubbles/spikes.
 - **Follow-up Question**: Why does a perfectly flat heavy-over-light interface remain stationary in the discrete equations until a perturbation or pointer click breaks the symmetry?
+
+---
+
+## 68. 2D Maxwell FDTD (`maxwell_2d`)
+
+### Experiment 142: Double-Slit Diffraction and Frequency Scaling
+- **Simulation / Preset**: `maxwell_2d` — Double Slit Interference (`double_slit`)
+- **Parameters to Change**: `frequency` (Source Frequency), `source_mode` (Source Mode), `view_mode` (View Mode), `time_scale`
+- **Procedure**:
+  1. Load `double_slit` (`frequency = 12.0`, `source_mode = cw`, `view_mode = ez`) and observe plane waves diffracting through the two slits at `GY/2 ± 8`.
+  2. Raise `frequency` from `6.0` to `30.0` in steps, letting the interference fringes settle at each value.
+  3. Switch `source_mode` to `pulse` and send a single Gaussian wavepacket through the slits.
+  4. Switch `view_mode` to `hy` and `energy` to compare magnetic and energy-density fringes.
+- **What to Measure / Observe**: `Field Energy` (primary metric), `Max |Ez|`, and angular spacing of interference lobes behind the barrier.
+- **Physics / Math**: In 2D TMz FDTD, the two slits act as coherent secondary sources separated by `d`. Constructive interference occurs at `d sin θ = m λ`; raising `frequency` shortens `λ` and narrows fringe spacing. With `source_mode = pulse`, finite-duration waves separate temporally into distinct wavefronts.
+- **Follow-up Question**: Does doubling `frequency` roughly halve the angular spacing between adjacent bright lobes, and how does `view_mode = energy` (`Ez^2`) differ from `ez` in nodal contrast?
+
+### Experiment 143: Dielectric Lens Focusing and Wavefront Refraction
+- **Simulation / Preset**: `maxwell_2d` — Dielectric Lens (`lens`), Scattering (`scattering`)
+- **Parameters to Change**: `epsilon_obs` (Obstacle εr), `epsilon_bg` (Background εr), `source_mode`, pointer right-drag
+- **Procedure**:
+  1. Load `lens` (`epsilon_bg = 1.0`, `epsilon_obs = 4.0`, `source_mode = pulse`) and place a source on the left (`source_x = 0.2`).
+  2. Right-drag a biconvex lens profile in the middle of the grid using `epsilon_obs = 4.0`, then reset and test `epsilon_obs = 10.0`.
+  3. Observe how the transmitted wavefront slows and bends inside the lens and converges to a focal region.
+  4. Load `scattering` and right-drag a small cylinder; observe forward diffraction and shadow behind it.
+- **What to Measure / Observe**: Focal convergence distance, `Field Energy`, and wavefront curvature before and after the dielectric.
+- **Physics / Math**: In dielectric media, wave phase speed scales as `v = c / sqrt(εr)`, giving refractive index `n = sqrt(εr)`. A convex lens with `ε_obs > ε_bg` has longer optical path length at its center, bending plane wavefronts inward toward a focus according to Snell's law; higher `epsilon_obs` increases refraction.
+- **Follow-up Question**: How does focal distance change when `epsilon_obs` increases from `4.0` to `10.0`, and how does that compare to `n = sqrt(εr)` lensmaker scaling?
+
+### Experiment 144: Guided Modes and Resonant Cavity Energy Buildup
+- **Simulation / Preset**: `maxwell_2d` — Waveguide (`waveguide`), Resonant Cavity (`cavity`)
+- **Parameters to Change**: `frequency`, `source_x`, `source_mode`, `view_mode`, `time_scale`
+- **Procedure**:
+  1. Load `waveguide` (`cw` source) and watch the guided TMz mode propagate between the high-`ε` top/bottom walls.
+  2. Sweep `frequency` to locate frequencies where the mode is cleanly guided versus cut off or radiating.
+  3. Load `cavity` and observe waves reflecting off the walls and exiting through the central aperture; track `Field Energy` as resonances build.
+  4. Switch `view_mode` to `energy` and `hy` and adjust `source_x` to drive the cavity from inside versus outside.
+- **What to Measure / Observe**: `Field Energy`, `Max |Ez|`, standing-wave node patterns, and leakage through the cavity aperture.
+- **Physics / Math**: High-`ε` walls (`ε = 20`) reflect incident waves strongly due to impedance mismatch. In the waveguide, transverse boundary conditions quantize allowed modes at discrete cutoff frequencies; in the cavity, reflections interfere constructively at resonant frequencies, producing sharp `Field Energy` peaks and standing-wave patterns.
+- **Follow-up Question**: Why does `Field Energy` oscillate or grow sharply at certain `frequency` values in `cavity`, and how does placing `source_x` inside the cavity change energy buildup?
+
+---
+
+## 69. Orbital Resonances (Restricted 3-Body) (`orbital_resonance`)
+
+### Experiment 145: Kirkwood Gap Formation vs Planet Mass
+- **Simulation / Preset**: `orbital_resonance` — Kirkwood Gaps (`kirkwood`)
+- **Parameters to Change**: `planet_mass` (Planet Mass), `asteroids` (Asteroids), `time_scale`, `trail_length`
+- **Procedure**:
+  1. Load `kirkwood` (`asteroids = 300`, `planet_mass = 0.001`, `planet_radius = 2.5`) and run long enough for asteroids to complete many orbits.
+  2. Observe cleared annular gaps at the 2:1, 3:2, and 3:1 mean-motion resonances with the planet.
+  3. Lower `planet_mass` to `0.0005`, then raise it to `0.01` and compare gap width and clearing timescale.
+  4. Record `Mean Radius` and `Resonant Fraction` over time.
+- **What to Measure / Observe**: `Mean Radius` (primary metric), `Resonant Fraction`, and width of cleared resonance gaps.
+- **Physics / Math**: The restricted three-body acceleration includes direct and indirect planetary perturbations of strength `GM_p`. Asteroids near rational period ratios `R_p / r = p / q` experience repeated conjunctions at the same orbital phase, pumping eccentricity until they cross neighbouring orbits or scatter. Stronger `planet_mass` widens the chaotic resonance zones and clears gaps faster.
+- **Follow-up Question**: How does doubling `planet_mass` affect the width of the 2:1 and 3:1 gaps and the time needed for `Resonant Fraction` to drop?
+
+### Experiment 146: Trojan Libration at L4/L5
+- **Simulation / Preset**: `orbital_resonance` — Trojan Clouds (`trojan`), Plutinos (3:2) (`plutinos`)
+- **Parameters to Change**: `planet_mass`, `planet_radius`, `trail_length`, `time_scale`
+- **Procedure**:
+  1. Load `trojan` (`r ≈ planet_radius`, initial angles near `60°`) and observe asteroids librating around the triangular Lagrange point `L4`.
+  2. Raise `planet_mass` from `0.0005` to `0.01` and observe whether the Trojan cloud stays coherent or destabilizes.
+  3. Switch to `plutinos` (`r ≈ 3.9`, 3:2 resonance) and watch resonant orbits trace looping trajectories.
+  4. Left-click at different radii to move the planet and compare `Mean Radius` and `Resonant Fraction`.
+- **What to Measure / Observe**: `Mean Radius`, `Resonant Fraction`, and angular/radial spread of the trailing `60°` cluster.
+- **Physics / Math**: In the circular restricted three-body problem, `L4` and `L5` are stable equilibrium points for small `planet_mass` (`GM_p << GM_sun`), trapping test particles in horseshoe/tadpole librations around `±60°`. In the 3:2 resonance (`plutinos`), each asteroid completes two orbits per planet orbit, locking conjunctions near perihelion.
+- **Follow-up Question**: Why do Trojan asteroids remain clustered near `60°` ahead of the planet at small `planet_mass`, and what happens to the cloud as `planet_mass` grows?
+
+### Experiment 147: Chaotic Scattering in the Inner Belt and Scattered Disk
+- **Simulation / Preset**: `orbital_resonance` — Inner Belt (`inner_belt`), Scattered Disk (`scattered`)
+- **Parameters to Change**: `planet_mass`, `asteroids`, `trail_length`, pointer left-click
+- **Procedure**:
+  1. Load `inner_belt` (`r = 1.5..2.0`) with `planet_mass = 0.001` and observe close encounters scattering asteroids.
+  2. Load `scattered` (`r = 2.0..5.5`) and raise `planet_mass` to `0.01`: watch chaotic orbits get pumped to large radii or ejected.
+  3. Increase `trail_length` to `120` to trace the full scattering arcs of individual asteroids.
+  4. Left-click at different positions to relocate the planet's orbital radius (`1.5..4.0`) and observe how close encounters reshape the disk.
+- **What to Measure / Observe**: `Mean Radius`, `Resonant Fraction`, and fraction of high-radius/escaping trails.
+- **Physics / Math**: Outside resonant islands, close approaches with the planet exchange gravitational energy and angular momentum (`~1/|r_p - r|^3`), producing horseshoe scattering and diffusion in semi-major axis. At larger `planet_mass`, the Hill sphere expands and scattering becomes strongly chaotic.
+- **Follow-up Question**: How does increasing `planet_mass` shift `Mean Radius` in `scattered` over the same number of `Steps`, and which asteroids are most strongly scattered?
+
