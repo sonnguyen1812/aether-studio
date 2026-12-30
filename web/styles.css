@@ -541,9 +541,13 @@ input[type="checkbox"]:checked {
 }
 input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper); box-shadow: 0 0 0 2px var(--copper-glow); }
 
-.plot-header { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; margin-bottom: 4px; }
-.plot-header .plot-name { color: var(--muted); }
-.plot-header .plot-val { font-family: var(--font-mono); color: var(--cyanotype); font-variant-numeric: tabular-nums; }
+.plot-header,
+.telemetry-header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 4px 10px; font-size: 11.5px; margin-bottom: 4px; min-width: 0;
+}
+.plot-header .plot-name { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.plot-header .plot-val { font-family: var(--font-mono); color: var(--cyanotype); font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
 .plot-canvas {
   width: 100%; height: 88px; display: block; background: var(--ink);
   border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 8px;
@@ -567,6 +571,7 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 }
 .action-btn,
 .copy-url-btn,
+.copy-metrics-btn,
 .randomize-seed-btn,
 .btn-copy-url,
 .btn-randomize-seed {
@@ -580,6 +585,7 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 }
 .action-btn:hover:not(:disabled),
 .copy-url-btn:hover:not(:disabled),
+.copy-metrics-btn:hover:not(:disabled),
 .randomize-seed-btn:hover:not(:disabled),
 .btn-copy-url:hover:not(:disabled),
 .btn-randomize-seed:hover:not(:disabled) {
@@ -587,6 +593,7 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 }
 .action-btn:active:not(:disabled),
 .copy-url-btn:active:not(:disabled),
+.copy-metrics-btn:active:not(:disabled),
 .randomize-seed-btn:active:not(:disabled),
 .btn-copy-url:active:not(:disabled),
 .btn-randomize-seed:active:not(:disabled) {
@@ -594,11 +601,14 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 }
 .action-btn.copied,
 .copy-url-btn.copied,
+.copy-metrics-btn.copied,
+.copy-metrics-btn[data-copied="true"],
 .randomize-seed-btn.active {
   background: rgba(111, 179, 200, 0.12); border-color: var(--cyanotype); color: var(--cyanotype);
 }
 .action-btn:focus-visible,
 .copy-url-btn:focus-visible,
+.copy-metrics-btn:focus-visible,
 .randomize-seed-btn:focus-visible,
 .btn-copy-url:focus-visible,
 .btn-randomize-seed:focus-visible,
@@ -793,6 +803,7 @@ html[data-theme="paper"] .notebook-btn,
 html[data-theme="paper"] .notebook-actions button,
 html[data-theme="paper"] .action-btn,
 html[data-theme="paper"] .copy-url-btn,
+html[data-theme="paper"] .copy-metrics-btn,
 html[data-theme="paper"] .randomize-seed-btn,
 html[data-theme="paper"] .btn-copy-url,
 html[data-theme="paper"] .btn-randomize-seed { color: var(--text); }
@@ -816,6 +827,8 @@ html[data-theme="paper"] .notebook-btn.copied,
 html[data-theme="paper"] .notebook-actions button.copied,
 html[data-theme="paper"] .action-btn.copied,
 html[data-theme="paper"] .copy-url-btn.copied,
+html[data-theme="paper"] .copy-metrics-btn.copied,
+html[data-theme="paper"] .copy-metrics-btn[data-copied="true"],
 html[data-theme="paper"] .randomize-seed-btn.active { background: rgba(34, 108, 130, 0.10); border-color: var(--cyanotype); color: #1a5768; }
 html[data-theme="paper"] .snapshot-btn.danger,
 html[data-theme="paper"] .snapshot-btn[data-action="delete"],
@@ -932,6 +945,7 @@ html[data-theme="paper"] #record-telemetry-btn[aria-pressed="true"]:hover:not(:d
 .fav-toggle:focus-visible,
 .action-btn:focus-visible,
 .copy-url-btn:focus-visible,
+.copy-metrics-btn:focus-visible,
 .randomize-seed-btn:focus-visible,
 .btn-copy-url:focus-visible,
 .btn-randomize-seed:focus-visible,
@@ -1037,7 +1051,16 @@ html[data-theme="paper"] .rail-toggle[aria-expanded="false"]:hover:not(:disabled
   #theme-toggle-btn { width: 44px !important; height: 44px !important; }
   .sim-item { min-height: 44px; padding: 10px; }
   .preset-btn, .export-actions button, .error-retry { min-height: 44px; padding: 10px 12px; }
-  .action-btn, .copy-url-btn, .randomize-seed-btn, .btn-copy-url, .btn-randomize-seed { min-height: 44px; padding: 10px 12px; }
+  .action-btn, .copy-url-btn, .copy-metrics-btn, .randomize-seed-btn, .btn-copy-url, .btn-randomize-seed { min-height: 44px; padding: 10px 12px; }
+  .plot-header,
+  .telemetry-header {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .plot-header .plot-name { flex: 1 1 auto; min-width: 0; }
+  .plot-header .plot-val { flex: 0 1 auto; min-width: 0; }
+  .plot-header .copy-metrics-btn { flex: 0 0 auto; }
   .snapshot-btn, .notebook-btn, .notebook-actions button { min-height: 44px; padding: 10px 12px; }
   .notebook-item { align-items: center; }
   .notebook-item .notebook-actions button,
@@ -1077,6 +1100,7 @@ html[data-theme="paper"] .rail-toggle[aria-expanded="false"]:hover:not(:disabled
   .notebook-btn:active:not(:disabled),
   .notebook-actions button:active:not(:disabled),
   .action-btn:active:not(:disabled),
+  .copy-metrics-btn:active:not(:disabled),
   .help-close:active {
     transform: none;
   }

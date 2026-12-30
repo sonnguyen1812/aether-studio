@@ -1072,3 +1072,246 @@ fn elastic_beam_cantilever_sags_column_buckles_and_renders() {
     );
     assert!(metric_f64(&buckled, "Mode") >= 2.0, "buckled column should have mode >= 2");
 }
+
+#[test]
+fn spin_wave_precesses_at_larmor_frequency_damps_to_field_and_preserves_norm() {
+    use aether_core::sims::spin_wave::SpinWaveSim;
+    let mut sim = SpinWaveSim::new(800, 600, 1337);
+    sim.apply_preset("ferromagnetic_resonance");
+    sim.set_param("exchange_j", ParamValue::Float(0.0));
+    sim.set_param("anisotropy", ParamValue::Float(0.0));
+    sim.set_param("drive_amp", ParamValue::Float(0.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.set_param("field_b", ParamValue::Float(1.0));
+    sim.reset();
+
+    let spin0_x = |s: &mut SpinWaveSim| -> f64 {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        assert!(dl.segments.len() >= 16, "expected axis plus spin arrows");
+        let seg = &dl.segments[8..16];
+        let arrow_len = 600.0 * 0.22;
+        (seg[2] as f64 - seg[0] as f64) / arrow_len
+    };
+    let dt = 0.05f64;
+    let mut prev_x = spin0_x(&mut sim);
+    let mut prev_t = 0.0f64;
+    let mut crossings = Vec::new();
+    for i in 1..=120 {
+        sim.step(dt as f32);
+        let t = i as f64 * dt;
+        let x = spin0_x(&mut sim);
+        if (prev_x > 0.0 && x <= 0.0) || (prev_x < 0.0 && x >= 0.0) {
+            crossings.push(prev_t + (0.0 - prev_x) * (t - prev_t) / (x - prev_x));
+        }
+        prev_x = x;
+        prev_t = t;
+    }
+    assert!(crossings.len() >= 2, "expected two precession zero crossings, got {crossings:?}");
+    let half_period = crossings[1] - crossings[0];
+    let omega = std::f64::consts::PI / half_period;
+    assert!((omega - 1.0).abs() < 0.1, "uniform field precession omega={omega}, expected B=1");
+    let norm_err = metric_f64(&sim, "|s| norm error");
+    assert!(norm_err.is_finite() && norm_err < 1e-6, "spin norm drifted: {norm_err}");
+    assert!(metric_f64(&sim, "Total energy").is_finite());
+
+    sim.set_param("damping", ParamValue::Float(0.25));
+    sim.reset();
+    let precess0 = metric_f64(&sim, "Precession amplitude");
+    assert!(precess0.is_finite() && precess0 > 0.0);
+    for _ in 0..250 {
+        sim.step(0.05);
+    }
+    let mz = metric_f64(&sim, "Mz magnetization");
+    let precess1 = metric_f64(&sim, "Precession amplitude");
+    let norm_err1 = metric_f64(&sim, "|s| norm error");
+    assert!(mz > 0.999, "damping should align spins to field: mz={mz}");
+    assert!(precess1 < precess0 * 0.5, "precession should damp: {precess0} -> {precess1}");
+    assert!(norm_err1.is_finite() && norm_err1 < 1e-6, "spin norm drifted while damping: {norm_err1}");
+}
+
+#[test]
+fn magnetic_pendulum_damping_settles_near_magnet_and_initial_positions_differ() {
+    use aether_core::sims::magnetic_pendulum::MagneticPendulumSim;
+    let settle = |x: f64, y: f64| -> (f64, f64, String, (f64, f64)) {
+        let mut sim = MagneticPendulumSim::new(800, 600, 1337);
+        sim.apply_preset("three_magnets");
+        sim.set_param("damping", ParamValue::Float(0.45));
+        sim.set_param("initial_x", ParamValue::Float(x));
+        sim.set_param("initial_y", ParamValue::Float(y));
+        sim.reset();
+        for _ in 0..4000 {
+            sim.step(0.01);
+        }
+        let dist = metric_f64(&sim, "Distance");
+        let speed = metric_f64(&sim, "Speed");
+        let energy = metric_f64(&sim, "Energy");
+        assert!(dist.is_finite() && speed.is_finite() && energy.is_finite());
+        let nearest = sim
+            .metrics()
+            .into_iter()
+            .find_map(|(k, v)| (k == "Nearest Magnet").then_some(v))
+            .expect("nearest magnet metric");
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600));
+        assert_eq!(dl.circles.len() % 7, 0);
+        let bob = dl.circles.chunks_exact(7).last().expect("bob circle");
+        let sc = 600.0 * 0.35;
+        let pos = ((bob[0] as f64 - 400.0) / sc, (300.0 - bob[1] as f64) / sc);
+        assert!(pos.0.is_finite() && pos.1.is_finite());
+        (dist, speed, nearest, pos)
+    };
+
+    let (d_center, v_center, m_center, p_center) = settle(0.1, 0.12);
+    assert!(d_center < 0.45, "bob should settle near a magnet: d={d_center}");
+    assert!(v_center < 0.3, "settled bob should be slow: v={v_center}");
+    assert_eq!(m_center, "M1", "center start should settle near top magnet");
+    assert!((p_center.0).abs() < 0.2 && (p_center.1 - 0.7).abs() < 0.2, "center bob near M1: {p_center:?}");
+
+    let (d_left, v_left, m_left, p_left) = settle(-0.3, 0.0);
+    let (d_right, v_right, m_right, p_right) = settle(0.3, 0.0);
+    assert!(d_left < 0.45 && v_left < 0.3, "left start should settle: d={d_left}, v={v_left}");
+    assert!(d_right < 0.45 && v_right < 0.3, "right start should settle: d={d_right}, v={v_right}");
+    assert_ne!(m_left, m_right, "mirrored starts should settle near different magnets");
+    let separation = (p_left.0 - p_right.0).hypot(p_left.1 - p_right.1);
+    assert!(separation > 0.5, "settled positions should differ: sep={separation}");
+}
+
+#[test]
+fn mhd_preserves_div_b_energies_decay_with_resistivity_and_orszag_tang_evolves() {
+    use aether_core::sims::mhd::MhdSim;
+    let mut sim = MhdSim::new(800, 600, 42);
+    sim.apply_preset("orszag_tang");
+    sim.set_param("viscosity", ParamValue::Float(0.002));
+    sim.set_param("resistivity", ParamValue::Float(0.002));
+    sim.reset();
+    let div_b0 = metric_f64(&sim, "div B residual");
+    assert!(div_b0.is_finite() && div_b0 < 1e-8, "initial div B residual too large: {div_b0}");
+    let me0 = metric_f64(&sim, "Magnetic Energy");
+    let ke0 = metric_f64(&sim, "Kinetic Energy");
+    assert!(me0.is_finite() && me0 > 0.0 && me0 < 100.0, "bad initial magnetic energy: {me0}");
+    assert!(ke0.is_finite() && ke0 > 0.0 && ke0 < 100.0, "bad initial kinetic energy: {ke0}");
+
+    let (w, h) = (64u32, 64u32);
+    let mut before = vec![0u8; (w * h * 4) as usize];
+    assert!(sim.render_field(&mut before, w, h, "copper"));
+    assert!(before.chunks_exact(4).all(|p| p[3] == 255));
+    let colors: HashSet<[u8; 3]> = before.chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect();
+    assert!(colors.len() > 8, "MHD render should be non-uniform, got {} colors", colors.len());
+
+    for _ in 0..5 {
+        sim.step(0.01);
+    }
+    let mut after = vec![0u8; (w * h * 4) as usize];
+    assert!(sim.render_field(&mut after, w, h, "copper"));
+    assert_ne!(before, after, "Orszag-Tang field should evolve");
+    let div_b1 = metric_f64(&sim, "div B residual");
+    assert!(div_b1.is_finite() && div_b1 < 1e-8, "div B residual grew: {div_b1}");
+    assert!(metric_f64(&sim, "Max Current") > 0.0);
+    assert!(metric_f64(&sim, "Steps") > 0.0);
+
+    let run = |resistivity: f64| -> (f64, f64) {
+        let mut s = MhdSim::new(800, 600, 42);
+        s.apply_preset("orszag_tang");
+        s.set_param("viscosity", ParamValue::Float(0.002));
+        s.set_param("resistivity", ParamValue::Float(resistivity));
+        s.reset();
+        for _ in 0..15 {
+            s.step(0.01);
+        }
+        let me = metric_f64(&s, "Magnetic Energy");
+        let ke = metric_f64(&s, "Kinetic Energy");
+        let db = metric_f64(&s, "div B residual");
+        assert!(me.is_finite() && me > 0.0 && me < 100.0, "bad magnetic energy at eta={resistivity}: {me}");
+        assert!(ke.is_finite() && ke > 0.0 && ke < 100.0, "bad kinetic energy at eta={resistivity}: {ke}");
+        assert!(db.is_finite() && db < 1e-8, "div B residual at eta={resistivity}: {db}");
+        (me, ke)
+    };
+    let (me_low, _) = run(0.0002);
+    let (me_high, _) = run(0.05);
+    assert!(
+        me_high < me_low,
+        "higher resistivity should reduce magnetic energy: low={me_low}, high={me_high}"
+    );
+}
+
+#[test]
+fn fourier_optics_single_slit_symmetric_double_slit_scales_and_render_non_uniform() {
+    use aether_core::sims::fourier_optics::FourierOpticsSim;
+    let (w, h) = (64usize, 64usize);
+    let render = |sim: &mut FourierOpticsSim| -> Vec<u8> {
+        let mut buf = vec![0u8; w * h * 4];
+        assert!(sim.render_field(&mut buf, w as u32, h as u32, "grayscale"));
+        assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+        buf
+    };
+    let gray = |buf: &[u8], x: usize, y: usize| -> i32 {
+        let o = (y * w + x) * 4;
+        buf[o] as i32
+    };
+    let colors_of = |buf: &[u8]| -> HashSet<[u8; 3]> {
+        buf.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect()
+    };
+
+    // Single slit: symmetric central maximum.
+    let mut sim = FourierOpticsSim::new(64, 64, 42);
+    sim.apply_preset("single_slit");
+    let single = render(&mut sim);
+    let center = gray(&single, w / 2, h / 2);
+    assert_eq!(center, 255, "single slit center should be the peak");
+    for d in 1..=10 {
+        let left = gray(&single, w / 2 - d, h / 2);
+        let right = gray(&single, w / 2 + d, h / 2);
+        assert!((left - right).abs() <= 2, "single slit not symmetric at d={d}: {left} vs {right}");
+        assert!(center >= left && center >= right, "central maximum violated at d={d}");
+    }
+    assert!(colors_of(&single).len() > 8, "single slit render should be non-uniform");
+    assert!(metric_f64(&sim, "Peak Intensity") > 0.0);
+    assert!(metric_f64(&sim, "Central Width") > 0.0);
+    assert!(metric_f64(&sim, "First Minimum") > 0.0);
+    assert!(metric_f64(&sim, "Energy") > 0.0);
+
+    // Double slit (Fraunhofer): fringe spacing shrinks as slit separation grows.
+    sim.apply_preset("double_slit");
+    sim.set_param("mode", ParamValue::Str("fraunhofer".into()));
+    sim.set_param("slit_width", ParamValue::Float(0.25));
+    sim.set_param("slit_separation", ParamValue::Float(0.2));
+    let dbl_lo = render(&mut sim);
+    let first_lo = metric_f64(&sim, "First Minimum");
+    let fringes_lo = metric_f64(&sim, "Fringe Count");
+    let width_lo = metric_f64(&sim, "Central Width");
+    assert!(colors_of(&dbl_lo).len() > 8, "double slit render should be non-uniform");
+
+    sim.set_param("slit_separation", ParamValue::Float(0.8));
+    let dbl_hi = render(&mut sim);
+    let first_hi = metric_f64(&sim, "First Minimum");
+    let fringes_hi = metric_f64(&sim, "Fringe Count");
+    let width_hi = metric_f64(&sim, "Central Width");
+    assert!(first_lo > first_hi, "fringe spacing should shrink with separation: {first_lo} -> {first_hi}");
+    assert!(fringes_hi > fringes_lo, "larger separation should yield more fringes: {fringes_lo} -> {fringes_hi}");
+    assert!(width_lo > width_hi, "central width should shrink with separation: {width_lo} -> {width_hi}");
+    assert_ne!(dbl_lo, dbl_hi, "separation change should alter the diffraction pattern");
+
+    // Double slit (Fresnel): longer wavelength widens the diffraction pattern and reduces fringe count.
+    sim.apply_preset("double_slit");
+    sim.set_param("mode", ParamValue::Str("fresnel".into()));
+    sim.set_param("wavelength", ParamValue::Float(1.0));
+    sim.set_param("propagate_z", ParamValue::Float(42.0));
+    let short = render(&mut sim);
+    let width_short = metric_f64(&sim, "Central Width");
+    let fringes_short = metric_f64(&sim, "Fringe Count");
+    assert!(colors_of(&short).len() > 8, "fresnel double slit render should be non-uniform");
+
+    sim.set_param("wavelength", ParamValue::Float(2.0));
+    let long = render(&mut sim);
+    let width_long = metric_f64(&sim, "Central Width");
+    let fringes_long = metric_f64(&sim, "Fringe Count");
+    assert!(width_long > width_short, "longer wavelength should widen diffraction: {width_short} -> {width_long}");
+    assert!(fringes_long < fringes_short, "longer wavelength should reduce fringe count: {fringes_short} -> {fringes_long}");
+    assert_ne!(short, long, "wavelength change should alter the Fresnel pattern");
+
+    // Fresnel kernel scales with wavelength * propagation distance (1.0*42 == 2.0*21).
+    sim.set_param("propagate_z", ParamValue::Float(21.0));
+    let equivalent = render(&mut sim);
+    assert_eq!(short, equivalent, "Fresnel pattern should depend only on wavelength*propagate_z");
+}

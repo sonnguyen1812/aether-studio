@@ -142,6 +142,21 @@ const result = await page.evaluate(async () => {
     }
   }
 
+  // Copy Metrics CSV button smoke check (added dynamically in the Telemetry section).
+  const copyMetricsBtn =
+    document.getElementById("copy-metrics-btn") ||
+    document.querySelector(".copy-metrics-btn") ||
+    Array.from(document.querySelectorAll("button")).find((b) => /copy\s*metrics/i.test((b.textContent || "").trim()));
+  if (!copyMetricsBtn) fail("missing Copy Metrics button");
+  else {
+    try {
+      copyMetricsBtn.click();
+      await sleep(20);
+    } catch (err) {
+      fail("Copy Metrics button threw on click: " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
   // Wave 9/10 UI smoke checks: favorites, theme, recording, mobile rail toggles, FPS badge.
   const favBtn = document.getElementById("fav-toggle-btn");
   if (!favBtn) fail("missing #fav-toggle-btn");

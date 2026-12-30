@@ -22,25 +22,25 @@
       </div>
       <div class="topbar-right">
         <div class="mobile-rail-toggles" role="group" aria-label="Panel toggles">
-          <button id="btn-toggle-sims" class="preset-btn rail-toggle" type="button" data-rail-target="rail-left" aria-controls="rail-left" aria-expanded="true" title="Toggle simulations panel">Simulations</button>
-          <button id="btn-toggle-controls" class="preset-btn rail-toggle" type="button" data-rail-target="rail-right" aria-controls="rail-right" aria-expanded="true" title="Toggle controls panel">Controls</button>
+          <button id="btn-toggle-sims" class="preset-btn rail-toggle" type="button" data-rail-target="rail-left" aria-controls="rail-left" aria-expanded="true" aria-label="Toggle simulations panel" title="Toggle simulations panel">Simulations</button>
+          <button id="btn-toggle-controls" class="preset-btn rail-toggle" type="button" data-rail-target="rail-right" aria-controls="rail-right" aria-expanded="true" aria-label="Toggle controls panel" title="Toggle controls panel">Controls</button>
         </div>
-        <div id="fps-badge" class="credit-readout fps-badge" role="status" aria-live="off" title="Frames per second"><span id="fps-val">60</span> FPS</div>
-        <div id="credit-badge" class="credit-readout" role="status" aria-live="polite" title="Delify GOAT credit monitor">
+        <div id="fps-badge" class="credit-readout fps-badge" role="status" aria-live="off" aria-label="Frames per second" title="Frames per second"><span id="fps-val">60</span> FPS</div>
+        <div id="credit-badge" class="credit-readout" role="status" aria-live="polite" aria-label="Credit monitor" title="Delify GOAT credit monitor">
           <span id="credit-text">Credit —</span>
         </div>
         <div class="transport" role="group" aria-label="Simulation transport">
-          <button id="btn-step" class="icon-btn" title="Single step (.)" aria-label="Single step">
+          <button id="btn-step" class="icon-btn" type="button" title="Single step (.)" aria-label="Single step">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
           </button>
-          <button id="btn-play" class="icon-btn primary" title="Play / Pause (Space)" aria-label="Pause or play">
+          <button id="btn-play" class="icon-btn primary" type="button" title="Play / Pause (Space)" aria-label="Pause or play">
             <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
             <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
           </button>
-          <button id="btn-reset" class="icon-btn" title="Reset (R)" aria-label="Reset simulation">
+          <button id="btn-reset" class="icon-btn" type="button" title="Reset (R)" aria-label="Reset simulation">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
           </button>
-          <button id="btn-fullscreen" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">
+          <button id="btn-fullscreen" class="icon-btn" type="button" title="Fullscreen (F)" aria-label="Toggle fullscreen">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           </button>
         </div>
@@ -61,12 +61,12 @@
 
       <main class="stage-column">
         <div id="stage" class="stage">
-          <canvas id="sim-canvas" tabindex="0" aria-label="Simulation canvas"></canvas>
+          <canvas id="sim-canvas" tabindex="0" role="img" aria-label="Simulation canvas"></canvas>
           <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">Initializing engine…</div>
         </div>
         <div class="stage-strip">
-          <div id="equation" class="equation"></div>
-          <div id="metric-strip" class="metric-strip" aria-live="polite"></div>
+          <div id="equation" class="equation" aria-label="Governing equation"></div>
+          <div id="metric-strip" class="metric-strip" aria-live="polite" aria-label="Live metrics"></div>
         </div>
       </main>
 
@@ -83,7 +83,7 @@
           <div class="block-title">Palette</div>
           <label class="select-row">
             <span>Field colormap</span>
-            <select id="colormap-select"></select>
+            <select id="colormap-select" aria-label="Field colormap"></select>
           </label>
         </section>
         <section class="panel-block">
@@ -102,12 +102,12 @@
     <div class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
       <button class="help-close" type="button" aria-label="Close help" title="Close (Esc)" data-help-close>&times;</button>
       <h2 id="help-title">Aether Help &amp; Shortcuts</h2>
-      <p>49 computational physics simulations across disciplines. Choose a simulation from the top selector or the left rail, then adjust presets, parameters, and palette in the right rail.</p>
+      <p>53 computational physics simulations across disciplines. Choose a simulation from the top selector or the left rail, then adjust presets, parameters, and palette in the right rail.</p>
 
       <h3>Discover &amp; organize</h3>
       <ul>
         <li><span>Search</span><span>Filter the simulation list by name, category, or ID</span></li>
-        <li><span>Favorites</span><span>Star a simulation to pin it in the Favorites group</span></li>
+        <li><span>Favorites</span><span>Star a simulation to pin it in the Favorites group, or press <kbd>S</kbd></span></li>
         <li><span>Recents</span><span>Recently opened simulations appear at the top</span></li>
         <li><span>Presets</span><span>Load a saved starting point, or cycle with <kbd>[</kbd> and <kbd>]</kbd></span></li>
       </ul>
@@ -125,13 +125,14 @@
       <ul>
         <li><span>Telemetry plot</span><span>Live trace of the active metric with current readouts</span></li>
         <li><span>Export PNG / CSV</span><span>Download the current frame or telemetry history</span></li>
+        <li><span>Copy Metrics CSV</span><span>Copy the current metrics table to the clipboard as CSV</span></li>
         <li><span>Record</span><span>Capture telemetry samples to a CSV file; click again to stop</span></li>
         <li><span>Lab Notebook</span><span>Save, restore, and export JSON snapshots of parameters and metrics</span></li>
       </ul>
 
       <h3>Display &amp; layout</h3>
       <ul>
-        <li><span>Theme toggle</span><span>Switch between dark and paper themes</span></li>
+        <li><span>Theme toggle</span><span>Switch between dark and paper themes, or press <kbd>T</kbd></span></li>
         <li><span>FPS badge</span><span>Live frame-rate readout</span></li>
         <li><span>Simulations / Controls</span><span>Toggle the left and right panels on mobile</span></li>
       </ul>
@@ -142,6 +143,8 @@
         <li><kbd>R</kbd><span>Reset simulation</span></li>
         <li><kbd>.</kbd><span>Step one frame</span></li>
         <li><kbd>F</kbd><span>Toggle fullscreen</span></li>
+        <li><kbd>T</kbd><span>Toggle theme</span></li>
+        <li><kbd>S</kbd><span>Toggle favorite</span></li>
         <li><kbd>?</kbd><span>Open or close help</span></li>
         <li><kbd>Escape</kbd><span>Close help</span></li>
         <li><span><kbd>1</kbd>–<kbd>9</kbd></span><span>Select a simulation</span></li>

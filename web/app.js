@@ -336,6 +336,46 @@ async function copyURL() {
   const label = $("copy-url-btn")?.querySelector("span");
   if (label) { const prev = label.textContent; label.textContent = ok ? "Copied!" : "Copy failed"; setTimeout(() => { label.textContent = prev; }, 1400); }
 }
+let toastNode = null, toastTimer = null;
+function showToast(msg, isError = false) {
+  if (!toastNode) {
+    toastNode = el("div", { id: "aether-toast", className: "toast", attrs: { role: "status", "aria-live": "polite" },
+      style: "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;padding:8px 14px;border-radius:var(--radius,6px);background:var(--surface,#14181c);border:1px solid var(--line-strong,#333);color:var(--text,#eee);font-family:var(--font-sans,sans-serif);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;transition:opacity .2s;opacity:0;" });
+    document.body.appendChild(toastNode);
+  }
+  toastNode.textContent = msg;
+  toastNode.style.borderColor = isError ? "var(--terracotta,#c8553d)" : "var(--copper,#e0a458)";
+  toastNode.style.opacity = "1";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { if (toastNode) toastNode.style.opacity = "0"; }, 1800);
+}
+function buildCopyMetricsButton() {
+  if ($("copy-metrics-btn") || !els.plotHeader?.parentNode) return;
+  const btn = el("button", { id: "copy-metrics-btn", type: "button", className: "preset-btn",
+    attrs: { title: "Copy current metrics as CSV", "aria-label": "Copy current metrics as CSV" },
+    style: "display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;padding:4px 8px;margin:0 0 6px;align-self:flex-start;" },
+    el("span", { text: "Copy Metrics" }));
+  btn.addEventListener("click", copyMetricsCsv);
+  els.plotHeader.insertAdjacentElement("afterend", btn);
+}
+async function copyMetricsCsv() {
+  if (wasm) updateMetrics(true);
+  const esc = (x) => { const s = String(x); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = lastMetrics.map(([k, v]) => `${esc(k)},${esc(v)}`).join("\n");
+  if (!csv) { showToast("No metrics to copy", true); return false; }
+  let ok = false;
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(csv); ok = true; } } catch {}
+  if (!ok) {
+    const ta = el("textarea", { style: "position:fixed;left:-9999px;top:0;" });
+    ta.value = csv; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  showToast(ok ? "Metrics copied as CSV" : "Copy failed", !ok);
+  const label = $("copy-metrics-btn")?.querySelector("span");
+  if (label) { const prev = label.textContent; label.textContent = ok ? "Copied!" : "Copy failed"; setTimeout(() => { label.textContent = prev; }, 1400); }
+  return ok;
+}
 function randomizeSeed() {
   if (!wasm || !currentMeta) return;
   const c = (currentMeta.controls || []).find((x) => x.key === "seed");
@@ -924,7 +964,7 @@ function exposeDebugApi() {
     selectSim, stepOnce, resetSim, togglePlay,
     get running() { return running; }, get fps() { return fps; },
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
-    copyURL, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
+    copyURL, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
     toggleRecording, get recording() { return recording; },
@@ -943,7 +983,7 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
   applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }

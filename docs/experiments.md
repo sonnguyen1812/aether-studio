@@ -377,3 +377,291 @@ Notes on current build status:
 - **What to Measure / Observe**: Specific orbital energy `ε = v²/2 - μ/r`, semi-major axis `a`, eccentricity `e`, angular momentum `h = |r × v|`, and total `Δv`.
 - **Physics / Math**: Two-body gravity `d²r/dt² = -μ r / |r|³` conserves `ε` and `h`. Vis-viva gives `v = sqrt(μ(2/r - 1/a))`; a Hohmann transfer between circular orbits `r1 < r2` uses transfer semi-major axis `a_t = (r1 + r2)/2` with total `Δv = sqrt(μ/r1)(sqrt(2 r2/(r1+r2)) - 1) + sqrt(μ/r2)(1 - sqrt(2 r1/(r1+r2)))` and transfer time `t = π sqrt(a_t³ / μ)`.
 - **Follow-up Question**: For a given ratio `r2 / r1`, how close is the Hohmann `Δv` to the theoretical optimum among two-impulse coplanar transfers, and what extra `Δv` is required to add a plane change `Δi` at apoapsis vs periapsis?
+
+---
+
+## 18. Soliton Dynamics (`soliton`)
+
+### Experiment 26: Solitary Wave Shape, Speed, and Elastic Collision
+- **Simulation / Preset**: `soliton` — default KdV / solitary-wave preset
+- **Parameters to Change**: amplitude / initial pulse height, nonlinearity / dispersion coefficient, damping
+- **Procedure**:
+  1. Load the default soliton preset and observe a single localized pulse propagating without dispersing.
+  2. Vary the initial amplitude to compare peak speed, width, and amplitude.
+  3. Reset to launch two pulses toward each other and track their interaction.
+  4. Turn damping on and measure amplitude decay.
+- **What to Measure / Observe**: Peak height, propagation speed, pulse width, and post-collision phase shift.
+- **Physics / Math**: In the Korteweg-de Vries (KdV) equation `u_t + 6 u u_x + u_xxx = 0`, nonlinear steepening balances dispersion to produce a sech² solitary wave with amplitude `A`, width `~ 1/sqrt(A)`, and speed `c = 4A`. Collisions between solitons are elastic up to a spatial phase shift.
+- **Follow-up Question**: How does soliton speed scale with peak amplitude, and does the larger pulse survive a head-on collision with the same amplitude?
+
+---
+
+## 19. Electromagnetic Waves (`em_wave`)
+
+### Experiment 27: Wave Propagation, Polarization, and Dielectric Reflection
+- **Simulation / Preset**: `em_wave` — default plane-wave / FDTD preset
+- **Parameters to Change**: wave speed / `c` (or permittivity/permeability), frequency, polarization angle, boundary/damping
+- **Procedure**:
+  1. Load the default preset and observe `E` and `B` oscillating orthogonally in phase.
+  2. Sweep source frequency and measure wavelength relative to phase speed.
+  3. Rotate polarization and inspect the field component ratios.
+  4. Introduce an impedance/dielectric discontinuity or absorbing boundary and compare transmitted and reflected amplitudes.
+- **What to Measure / Observe**: Wavelength `λ`, field ratio `|E| / |B|`, polarization orientation, and Poynting flux / energy density.
+- **Physics / Math**: Maxwell's curl equations in 1D/2D FDTD (`∂E/∂t = (1/ε) ∇×B`, `∂B/∂t = -∇×E`) yield transverse waves with `c = 1/sqrt(ε μ)`, `E ⊥ B ⊥ k`, and impedance `Z = |E|/|B| = sqrt(μ/ε)`. Yee-grid staggering keeps divergence constraints satisfied and energy bounded.
+- **Follow-up Question**: At a dielectric interface with refractive index `n = sqrt(ε_r)`, does the observed reflection coefficient match the Fresnel impedance ratio `(Z2 - Z1)/(Z2 + Z1)`?
+
+---
+
+## 20. Hydrogen Atom (`hydrogen`)
+
+### Experiment 28: Radial Nodes and Orbital Angular Structure
+- **Simulation / Preset**: `hydrogen` — ground state (`1s`) / excited state presets
+- **Parameters to Change**: quantum numbers `n`, `l`, `m` (or preset selector), slice plane / view mode, time evolution
+- **Procedure**:
+  1. Load the `1s` ground state and verify the spherical density peak at the Bohr radius `a₀`.
+  2. Switch to `2s`, `2p`, and `3d` states and count radial and angular nodes in the slice view.
+  3. Toggle complex phase / real-imaginary color mode to inspect nodal planes and phase winding.
+  4. Evolve in time and confirm stationary states keep a fixed probability density.
+- **What to Measure / Observe**: Probability density `|ψ|²`, radial/angular node counts `n - l - 1` and `l`, expectation radius `⟨r⟩`, and energy eigenvalue `E_n`.
+- **Physics / Math**: Eigenstates of `H = -ħ²/(2m) ∇² - e²/(4π ε₀ r)` have energy `E_n = -13.6 eV / n²` and probability density `|ψ_{nlm}|² = |R_{nl}(r) Y_l^m(θ, φ)|²`. Stationary states evolve with pure phase `exp(-i E_n t / ħ)`, leaving density invariant.
+- **Follow-up Question**: How do the node counts and mean radius change as `n` increases at fixed `l`, and how does `E_n` converge toward the continuum?
+
+---
+
+## 21. Brownian Motion (`brownian`)
+
+### Experiment 29: Diffusive Mean-Squared Displacement vs Temperature and Drag
+- **Simulation / Preset**: `brownian` — single/tagged tracer or many-particle cloud preset
+- **Parameters to Change**: temperature `T`, drag / friction `γ`, particle mass, particle count, `dt`
+- **Procedure**:
+  1. Load the default preset and record trajectories of tagged particles.
+  2. Measure mean-squared displacement `⟨r²(t)⟩` over several time windows.
+  3. Double temperature `T` and compare diffusion slope; then double drag `γ`.
+  4. Check velocity autocorrelation / equipartition as `dt` is varied.
+- **What to Measure / Observe**: Mean-squared displacement `⟨r²⟩`, diffusion coefficient `D`, mean speed, and kinetic temperature.
+- **Physics / Math**: Langevin dynamics `m dv = -γ v dt + sqrt(2 γ k_B T) dW` balances friction and stochastic forcing. In the overdamped/diffusive limit, `⟨r²(t)⟩ = 2 d D t` with `D = k_B T / γ` (Einstein relation), and stationary kinetic energy satisfies equipartition `⟨(1/2)m v²⟩ = (d/2) k_B T`.
+- **Follow-up Question**: Does doubling `T` double `D` while doubling `γ` halves it, and why does the ballistic-to-diffusive crossover time depend on `m / γ`?
+
+---
+
+## 22. Crystal Growth (`crystal_growth`)
+
+### Experiment 30: Undercooling, Dendrite Tip Speed, and Anisotropy
+- **Simulation / Preset**: `crystal_growth` — default dendrite / solidification preset
+- **Parameters to Change**: undercooling / driving temperature, anisotropy strength, interface mobility, noise/seed shape
+- **Procedure**:
+  1. Load the default preset with a small central seed and observe branch formation.
+  2. Raise undercooling and measure dendrite tip velocity and branch spacing.
+  3. Vary anisotropy strength and compare tip sharpness and side-branch regularity.
+  4. Add thermal/noise perturbation or multiple seeds and observe competitive growth.
+- **What to Measure / Observe**: Solid fraction, tip speed, primary/secondary branch spacing, and interface curvature.
+- **Physics / Math**: Phase-field or diffusion-limited solidification couples a non-conserved order parameter `φ` (driven by chemical potential / undercooling) to solute or thermal diffusion `∂c/∂t = D ∇²c`. Four-fold crystal anisotropy `1 + ε₄ cos(4θ)` breaks tip symmetry, yielding Mullins-Sekerka instabilities and dendritic trees whose growth speed scales with undercooling.
+- **Follow-up Question**: Why do faster-growing dendrite tips outcompete slower neighbors during competitive solidification, and how does anisotropy control side-branching?
+
+---
+
+## 23. Seismic Waves (`seismic`)
+
+### Experiment 31: P-Wave, S-Wave, and Surface-Wave Arrival and Attenuation
+- **Simulation / Preset**: `seismic` — layered half-space / point-source preset
+- **Parameters to Change**: source frequency / pulse width, layer velocity contrast, damping / attenuation, source depth
+- **Procedure**:
+  1. Trigger a localized impulse at the surface or subsurface and observe expanding wavefronts.
+  2. Identify fast compressional (P) and slower shear (S) arrivals at surface receivers.
+  3. Change layer stiffness/velocity and compare arrival times and refraction/reflection paths.
+  4. Increase damping and measure amplitude decay with distance.
+- **What to Measure / Observe**: Arrival time vs distance, `v_P / v_S` ratio, reflected/refracted ray paths, and wavefront amplitude.
+- **Physics / Math**: In an elastic medium, `∂²u/∂t² = (λ + μ)/ρ ∇(∇·u) + μ/ρ ∇²u`. Compressional P-waves travel at `v_P = sqrt((λ + 2μ)/ρ)` and shear S-waves at `v_S = sqrt(μ/ρ)`, giving `v_P / v_S > 1`. Velocity contrasts at interfaces produce Snell refraction and reflection, while damping attenuates amplitudes geometrically and exponentially.
+- **Follow-up Question**: How does the observed P–S arrival-time difference at two offsets estimate source distance, and what happens to energy partitioning when the shear modulus `μ` approaches zero?
+
+---
+
+## 24. Rigid-Body Mechanics (`rigid_body`)
+
+### Experiment 32: Torque-Free Precession, Nutation, and Gyroscopic Stability
+- **Simulation / Preset**: `rigid_body` — spinning top / asymmetric body preset
+- **Parameters to Change**: spin rate `ω`, principal moments `I1, I2, I3`, gravity / torque, damping
+- **Procedure**:
+  1. Load the default spinning body with `I1 ≠ I2 ≠ I3` and observe rotation about an intermediate or major axis.
+  2. Increase initial spin rate and compare precession/nutation frequencies.
+  3. Apply gravity torque to form a precessing top and vary tilt angle.
+  4. Check total angular momentum and kinetic energy conservation with damping off.
+- **What to Measure / Observe**: Angular velocity `ω`, kinetic energy, angular momentum `|L|`, precession cone angle, and stability (tumbling vs steady spin).
+- **Physics / Math**: Euler's equations `I dω/dt + ω × (I ω) = τ` govern rigid-body rotation. Torque-free motion conserves `L²` and `T = ½ ω·Iω`; the Dzhanibekov/intermediate-axis theorem makes rotation about the intermediate principal moment unstable, while fast spins about the major axis resist tipping. Quaternion integration preserves orientation orthogonality.
+- **Follow-up Question**: Why does spinning about the intermediate principal axis flip periodically while major- and minor-axis spins remain stable, and how does `ω_precession ≈ τ / (I_s ω_spin)` scale with spin rate?
+
+---
+
+## 25. Percolation (`percolation`)
+
+### Experiment 33: Site/Bond Percolation Threshold and Cluster Size Distribution
+- **Simulation / Preset**: `percolation` — 2D square lattice site/bond preset
+- **Parameters to Change**: occupation probability `p`, lattice size `L`, site vs bond mode, random seed
+- **Procedure**:
+  1. Start below threshold (`p ≈ 0.4`) and inspect isolated finite clusters.
+  2. Sweep `p` upward in steps around `0.59` and track whether a spanning cluster reaches opposite edges.
+  3. At `p_c`, record the largest-cluster fraction across several random seeds and lattice sizes.
+  4. Compare bond vs site percolation at the same `p`.
+- **What to Measure / Observe**: Largest cluster fraction `P_∞`, spanning probability, mean cluster size `S`, and correlation length behavior near `p_c`.
+- **Physics / Math**: Random site/bond occupation on a 2D square lattice exhibits a continuous geometric phase transition at `p_c ≈ 0.5927` (site) or `0.5` (bond). Near `p_c`, cluster sizes follow a power law `n_s ~ s^{-τ}` (`τ ≈ 187/91`) and correlation length diverges as `|p - p_c|^{-ν}` (`ν = 4/3`), producing self-similar clusters at criticality.
+- **Follow-up Question**: How does the sharpness of the spanning transition change when lattice size `L` doubles, and how does that reflect finite-size scaling?
+
+---
+
+## 26. Gross-Pitaevskii Equation (`gpe`)
+
+### Experiment 34: Bose-Einstein Condensate Vortex Formation and Interaction Balance
+- **Simulation / Preset**: `gpe` — trapped condensate / rotating or stirred preset
+- **Parameters to Change**: nonlinear interaction `g`, trap frequency / potential depth, rotation / stirring rate, `dt`
+- **Procedure**:
+  1. Load the default trapped condensate and observe ground-state density profile.
+  2. Increase repulsive interaction `g` and measure condensate broadening and peak density drop.
+  3. Switch to attractive `g < 0` and watch for collapse / soliton formation.
+  4. Stir or rotate the trap above threshold and observe quantized vortex nucleation.
+- **What to Measure / Observe**: Condensate peak density, `Norm ⟨ψ|ψ⟩`, `Energy ⟨H⟩`, radius, and vortex core phase winding.
+- **Physics / Math**: The Gross-Pitaevskii equation `iħ ∂ψ/∂t = [-(ħ²/2m)∇² + V_trap + g|ψ|²] ψ` is a nonlinear Schrödinger equation with mean-field contact interaction. Thomas-Fermi balance gives radius `R ∝ (g N)^{1/(d+2)}`; superfluid vortices carry quantized circulation `∮ v·dl = 2π ħ m / m`, visible as density zeroes with `2π` phase winding.
+- **Follow-up Question**: How does the onset of visible vortex cores relate to the Landau critical velocity, and why does `g < 0` lead to blow-up without stabilization?
+
+---
+
+## 27. Elastic Beam (`elastic_beam`)
+
+### Experiment 35: Flexural Modes, Boundary Conditions, and Deflection
+- **Simulation / Preset**: `elastic_beam` — cantilever / clamped-clamped preset
+- **Parameters to Change**: stiffness / Young's modulus `E`, moment of inertia / thickness, load / initial deflection, damping, boundary condition
+- **Procedure**:
+  1. Load the default cantilever beam and pluck or load its free tip.
+  2. Measure fundamental oscillation frequency and compare across two beam thicknesses/stiffnesses.
+  3. Switch boundary conditions (e.g., simply supported vs clamped-clamped) and compare mode shapes.
+  4. Apply static or moving load and record steady deflection profile.
+- **What to Measure / Observe**: Tip displacement, modal frequency `ω₁`, damping envelope, and curvature/deflection shape.
+- **Physics / Math**: The Euler-Bernoulli beam equation `ρA ∂²w/∂t² + EI ∂⁴w/∂x⁴ = q(x,t)` yields dispersive flexural modes with `ω_n ∝ (n + α)² sqrt(EI / (ρ A L⁴))`. Static deflection scales linearly with load and inversely with `EI`; boundary constraints set the eigenvalue `β_n L` (`1.875` for cantilever, `4.730` for clamped-clamped fundamental).
+- **Follow-up Question**: How does doubling beam length or thickness change the fundamental frequency, and does it match the `L⁻²` and `h` scaling from `I ∝ h³`?
+
+---
+
+## 28. Magnetic Pendulum (`magnetic_pendulum`)
+
+### Experiment 36: Basins of Attraction and Chaotic Sensitivity
+- **Simulation / Preset**: `magnetic_pendulum` — three-magnet preset
+- **Parameters to Change**: magnet strength, damping, release height / initial offset, magnet spacing
+- **Procedure**:
+  1. Load the default preset and release the pendulum near center to watch it settle onto one of three magnets.
+  2. Release from nearby points along a line and note where final magnets differ.
+  3. Lower damping or raise release height and observe chaotic swirling before settling.
+  4. Map the boundary between basins by sampling a grid of initial positions.
+- **What to Measure / Observe**: Final magnet index, settling time, trajectory divergence from near-identical starts, and basin boundary complexity.
+- **Physics / Math**: The bob experiences gravity plus softened inverse-distance attraction from `N` magnets, `a = -g ẑ + Σ k_i (r_i - r) / (|r_i - r|² + d²)^{3/2} - c v`, integrated via RK4. Multiple competing equilibria create fractal basin boundaries and sensitive dependence on initial conditions, while damping selects a unique attractor.
+- **Follow-up Question**: As damping decreases, how do the fractal basin boundaries sharpen, and what does that imply about predictability near the separatrix?
+
+---
+
+## 29. Spin Waves (`spin_wave`)
+
+### Experiment 37: Magnon Dispersion, Exchange, and Damping in a Spin Chain
+- **Simulation / Preset**: `spin_wave` — ferromagnetic spin chain preset
+- **Parameters to Change**: exchange coupling `J`, external field `B`, damping (Gilbert `α`), anisotropy
+- **Procedure**:
+  1. Load the default ferromagnetic chain aligned along `+z` with a localized spin tilt.
+  2. Observe the perturbation propagate as a spin wave along the chain.
+  3. Increase exchange `J` and measure group/phase velocity; vary field `B` and check precession frequency.
+  4. Turn damping on and measure envelope decay.
+- **What to Measure / Observe**: Precession frequency `ω(k)`, wavelength, spin-flip amplitude, magnetization `M_z`, and decay rate.
+- **Physics / Math**: Spins evolve under the Landau-Lifshitz-Gilbert equation `dS_i/dt = -γ S_i × H_eff - α γ S_i × (S_i × H_eff)` with `H_eff` from exchange `J Σ S_j`, Zeeman field `B`, and anisotropy. Linearizing around ferromagnetic alignment gives magnon dispersion `ω(k) = γ (B + J z (1 - cos k))`; exchange stiffens short wavelengths while Gilbert damping dissipates amplitude.
+- **Follow-up Question**: For small `k`, does `ω(k)` scale quadratically with `k`, and how does doubling `B` shift the `k = 0` precession frequency?
+
+---
+
+## 30. Magnetohydrodynamics (`mhd`)
+
+### Experiment 38: Alfvén Waves, Magnetic Reconnection, and Current Sheets
+- **Simulation / Preset**: `mhd` — Orszag-Tang / Alfvén wave preset
+- **Parameters to Change**: resistivity `η`, viscosity `ν`, initial magnetic field strength / guide field, resolution
+- **Procedure**:
+  1. Load the default preset and observe coupled velocity and magnetic-field structures.
+  2. Vary resistivity `η` and watch current sheets sharpen or diffuse.
+  3. Measure wave propagation speed along `B` and compare with `v_A`.
+  4. Track magnetic energy, kinetic energy, and enstrophy over time.
+- **What to Measure / Observe**: Magnetic energy, kinetic energy, magnetic Reynolds number `R_m`, current density peaks, and energy dissipation rate.
+- **Physics / Math**: Resistive MHD combines momentum and induction equations: `ρ(∂v/∂t + v·∇v) = -∇p + J × B + ν∇²v` and `∂B/∂t = ∇ × (v × B) + η∇²B`, with `J = (∇×B)/μ₀`. Ideal (`η = 0`) Alfvén waves travel at `v_A = B / sqrt(μ₀ ρ)`; finite `η` permits magnetic reconnection and Joule dissipation in thin current sheets when `R_m = v L / η ≫ 1`.
+- **Follow-up Question**: How does lowering `η` change the peak current density and dissipation timescale, and why do sharper current sheets accelerate reconnection?
+
+---
+
+## 31. Fourier Optics (`fourier_optics`)
+
+### Experiment 39: Fresnel Diffraction, Aperture Size, and Lens Focusing
+- **Simulation / Preset**: `fourier_optics` — single slit / circular aperture / double-slit preset
+- **Parameters to Change**: aperture width/radius, wavelength `λ`, propagation distance `z`, lens focal length
+- **Procedure**:
+  1. Load a single slit or circular aperture preset and observe the near-to-far-field diffraction pattern.
+  2. Decrease aperture width and observe broadening of the central diffraction lobe.
+  3. Vary wavelength `λ` and compare lobe spacing.
+  4. Add a converging lens and confirm the focal-plane pattern matches the aperture Fourier transform.
+- **What to Measure / Observe**: Central lobe width, fringe spacing, diffraction efficiency, and focal-plane intensity profile.
+- **Physics / Math**: Paraxial propagation solves the Fresnel diffraction integral `U(x, y, z) = e^{ikz}/(iλz) ∬ U₀(x', y') exp[ik((x-x')² + (y-y')²)/(2z)] dx'dy'`, implemented via angular-spectrum or Fresnel FFT. Far-field intensity is the squared modulus of the aperture's Fourier transform; a slit of width `a` gives first zero at `sin θ = λ / a`, and a lens places the Fourier transform at its back focal plane.
+- **Follow-up Question**: How does halving aperture width `a` alter the first-minimum angle, and how does the Airy-disk radius for a circular aperture compare with the slit scaling?
+
+---
+
+## 32. Molecular Dynamics (`molecular_dynamics`)
+
+### Experiment 40: Lennard-Jones Phase Behavior, Temperature, and Conservation
+- **Simulation / Preset**: `molecular_dynamics` — 2D/3D Lennard-Jones gas/liquid/solid preset
+- **Parameters to Change**: temperature `T`, density / box size, time step `dt`, thermostat coupling, particle count
+- **Procedure**:
+  1. Load a crystalline or liquid preset and let the system equilibrate with thermostat on.
+  2. Record potential energy, kinetic energy, and radial distribution function / pressure.
+  3. Raise `T` through melting/vaporization and observe structural disorder and diffusion.
+  4. Turn thermostat off and check total energy conservation at two different `dt` values.
+- **What to Measure / Observe**: Temperature `T`, potential and kinetic energy, total energy drift, pressure/virial, and diffusion / structure.
+- **Physics / Math**: Particles interact via the Lennard-Jones potential `V(r) = 4ε[(σ/r)¹² - (σ/r)⁶]`, whose steep `r⁻¹²` core prevents overlap and `r⁻⁶` tail provides cohesion. Velocity-Verlet integration is symplectic and time-reversible, conserving energy in NVE runs; Nosé-Hoover or Langevin thermostats regulate `⟨K⟩` in NVT ensembles.
+- **Follow-up Question**: How does total energy drift scale with `dt` in the NVE run, and what happens to the pair distribution function `g(r)` when the system crosses the melting temperature?
+
+---
+
+## 33. Particle-in-Cell Plasma (`plasma_pic`)
+
+### Experiment 41: Langmuir Oscillations and Two-Stream Instability
+- **Simulation / Preset**: `plasma_pic` — two-stream / warm plasma preset
+- **Parameters to Change**: drift velocity / beam speed, plasma frequency / density, grid resolution, `dt`, temperature
+- **Procedure**:
+  1. Load the two-stream preset with counter-streaming electron beams and observe phase-space evolution.
+  2. Measure the linear growth of the electrostatic field before nonlinear saturation.
+  3. Vary beam drift speed or temperature and compare growth rate and saturation amplitude.
+  4. Inspect phase-space vortices and field energy oscillations.
+- **What to Measure / Observe**: Electric-field energy `E_field`, kinetic energy, growth rate `γ`, phase-space hole formation, and plasma frequency `ω_p`.
+- **Physics / Math**: The Vlasov-Poisson system (`∂f/∂t + v·∂f/∂x + (qE/m)·∂f/∂v = 0`, `∂E/∂x = ρ/ε₀`) is discretized with macroparticles deposited to a grid and interpolated fields pushed via Boris/leapfrog. Counter-streaming beams satisfy `k v_d < ω_p` and drive the two-stream instability with `γ ≈ (sqrt(3)/2) ω_p (1/2)^{1/3}` near peak growth, saturating via trapping into phase-space vortices.
+- **Follow-up Question**: How does increasing electron thermal spread suppress the instability, and does the saturated field energy depend on initial noise level?
+
+---
+
+## 34. Quasicrystal (`quasicrystal`)
+
+### Experiment 42: Aperiodic Tiling Symmetry and Diffraction Peaks
+- **Simulation / Preset**: `quasicrystal` — Penrose / 5-fold or 8-fold tiling preset
+- **Parameters to Change**: generation depth / patch radius, symmetry order (`n`-fold), inflation/deflation scale, diffraction cutoff
+- **Procedure**:
+  1. Load the default Penrose or `n`-fold quasicrystal preset and inspect the long-range order.
+  2. Check for forbidden rotational symmetries (e.g., 5-fold or 8-fold) and absence of translational periodicity.
+  3. Vary patch size / generation depth and observe how diffraction spots sharpen into a dense set.
+  4. Compare symmetry orders and check self-similarity under inflation.
+- **What to Measure / Observe**: Rotational symmetry order, radial distribution peaks, diffraction spot positions, and tiling gap/tile ratios.
+- **Physics / Math**: Quasicrystals arise from quasiperiodic projections or cut-and-project sets from higher-dimensional lattices, or from inflation rules with irrational scale `φ = (1 + √5)/2` (Penrose) or `1 + √2` (Ammann-Beenker). Bragg diffraction yields sharp spots whose angular order `n` violates crystallographic restriction (`n ∉ {1,2,3,4,6}`) while exhibiting hierarchical self-similarity.
+- **Follow-up Question**: Why do 5-fold quasicrystals show sharp diffraction peaks despite having no translational lattice, and how does the golden ratio `φ` appear in the peak positions?
+
+---
+
+## 35. Airfoil Aerodynamics (`airfoil`)
+
+### Experiment 43: Angle of Attack, Circulation, and Lift Generation
+- **Simulation / Preset**: `airfoil` — symmetric / cambered NACA airfoil preset
+- **Parameters to Change**: angle of attack `α`, flow speed / Reynolds number, camber / thickness, viscosity / relaxation parameter
+- **Procedure**:
+  1. Load the default airfoil at `α = 0°` and observe symmetric or cambered streamlines and pressure distribution.
+  2. Increase angle of attack through `5°` and `10°` and record lift and drag coefficients.
+  3. Inspect upper-surface suction peak and wake vorticity in `curl`/vorticity view.
+  4. Push `α` toward `15°–20°` and watch boundary-layer separation and stall.
+- **What to Measure / Observe**: Lift coefficient `C_L`, drag coefficient `C_D`, `L/D`, stagnation point, circulation `Γ`, and separation point.
+- **Physics / Math**: In incompressible flow, the Kutta condition fixes circulation `Γ` so flow leaves smoothly at the trailing edge, yielding Kutta-Joukowski lift `L' = ρ U Γ` and thin-airfoil lift slope `dC_L/dα ≈ 2π` per radian (until viscous stall). In viscous/lattice-Boltzmann or potential-flow solvers, camber adds zero-angle lift while increasing `α` shifts the stagnation point down and strengthens upper-surface suction until separation destroys lift.
+- **Follow-up Question**: How does adding camber change the zero-lift angle of attack, and why does `C_D` rise sharply past the critical stall angle even as `α` increases?

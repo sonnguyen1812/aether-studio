@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (49 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`) and the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (53 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), and the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -1978,72 +1978,81 @@ Changing `seed` updates the RNG stream; changing `view_mode` switches between de
 ## 31. Magnetic Pendulum Chaos (`magnetic_pendulum`)
 
 - **Category**: Chaos
-- **Render mode**: DrawList (glowing magnet circles, bob, long fading trail, optional precomputed fractal basin background)
+- **Render mode**: DrawList (magnet circles, bob, fading trail, optional 24x18 precomputed fractal basin map)
 
 ### Governing Equations
 
 ```text
 2D damped magnetic pendulum (bob position r, velocity v):
   dr/dt = v
-  dv/dt = -gamma v - k_pull (r - r0) + sum_i F_i(r) + F_drive(t)
-Inverse-cube attraction from magnet i at r_i:
-  F_i(r) = -magnet_strength * (r - r_i) / (|r - r_i|^2 + magnet_radius^2)^(3/2)
-Energy:
-  E = 0.5 |v|^2 + 0.5 k_pull |r - r0|^2
-      - sum_i magnet_strength / sqrt(|r - r_i|^2 + magnet_radius^2)
+  dv/dt = -damping * v - gravity_pull * r
+          + sum_i magnet_strength * (r_i - r) / (|r_i - r|^2 + eps^2)^(3/2)
+          + driven_swirl
+
+Softening: eps^2 = 0.015 (fixed E2)
+Driven swirl (driven_swirl preset):
+  s(t) = 0.9 * sin(1.8 * t)
+  a_swirl = (-s * r_y, s * r_x)
+
+Energy diagnostic:
+  E = 0.5 |v|^2 + 0.5 * gravity_pull * |r|^2
+      - sum_i magnet_strength / sqrt(|r_i - r|^2 + eps^2)
+
+Magnet layout:
+  three_magnets (default): 3 magnets at radius magnet_radius,
+    angles pi/2 + i * 2 pi / 3 (i = 0, 1, 2)
+  two_magnets: 2 magnets at (0, +magnet_radius) and (0, -magnet_radius)
 ```
 
 ### Numerical Method
 
-- **Integrator**: RK4 on the 2D state `(r, v)` with substepping scaled by `time_scale`; spins are normalized and the bob is drawn at its projected position.
-- **Magnets & presets**: Three magnets in an equilateral triangle for the default configuration; two-magnet and driven/swirl variants are provided by presets. The **Driven Swirl** preset adds a periodic/swirling forcing term; **Chaotic Swarm** evolves multiple seeded initial conditions.
-- **Fractal basins**: On reset (when `show_basins` is enabled), a coarse grid of starting points is iterated to determine which magnet captures each point; the resulting basin map is drawn as colored segments behind the pendulum.
-- **Trails**: Ring buffer of up to `trail_length` bob positions, rendered as fading segments.
+- **Integrator**: Classical RK4 on the 2D state `(r, v)` with time substepping: `h = dt * time_scale`, `sub = clamp(ceil(h / 0.004), 1, 8)`, `sdt = h / sub`.
+- **Fractal basins**: When `show_basins` is enabled, a `24 x 18` (432-cell) grid over `[-1.5, 1.5] x [-1.125, 1.125]` is integrated from rest for 90 explicit Euler steps (`dt = 0.02`) and each cell is colored by its nearest magnet; drawn as semi-transparent circles (`alpha = 0.28`) behind the bob.
+- **Trails**: Ring buffer of up to `trail_length` bob positions rendered as fading segments (`[0.95, 0.82, 0.45]`, `alpha = 0.85`).
+- **Stability & accuracy**: Softening `eps^2 = 0.015` regularizes the inverse-cube singularity; unit tests verify damped capture near a magnet, sensitive divergence for nearby initial positions, and finite DrawList output across all presets.
 
 ### Controls
 
-| Key | Label | Role |
-|---|---|---|
-| `magnet_strength` | Magnet Strength | Strength of the inverse-cube magnet attraction |
-| `magnet_radius` | Magnet Radius | Softening/core radius of each magnet and its drawn size |
-| `damping` | Damping | Velocity damping coefficient `gamma` |
-| `gravity_pull` | Gravity Pull | Linear restoring pull `k_pull` toward the center |
-| `initial_x` | Initial X | Initial bob x position |
-| `initial_y` | Initial Y | Initial bob y position |
-| `trail_length` | Trail Length | Number of trail points retained |
-| `time_scale` | Time Scale | Simulation speed multiplier |
-| `show_basins` | Show Basins | Toggles the fractal basin background |
-| `seed` | Seed | Seed for swarm/basin sampling |
-
-Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `magnet_strength` | Magnet Strength | 0.5..12.0 (step 0.1) | 4.0 | — |
+| `magnet_radius` | Magnet Radius | 0.2..1.2 (step 0.02) | 0.7 | — |
+| `damping` | Damping | 0.0..1.0 (step 0.01) | 0.12 | 1/s |
+| `gravity_pull` | Gravity Pull | 0.0..2.0 (step 0.02) | 0.35 | — |
+| `initial_x` | Initial X | -1.2..1.2 (step 0.01) | 0.08 | — |
+| `initial_y` | Initial Y | -1.2..1.2 (step 0.01) | 0.0 | — |
+| `trail_length` | Trail Length | 50..1000 (step 10) | 320 | points |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.05) | 1.0 | — |
+| `show_basins` | Show Basins | toggle | false | — |
+| `seed` | Seed | 0..9999 (step 1) | 1337 | — |
 
 ### Presets
 
-- **Three Magnets** (`three_magnets`): Classic three-magnet equilateral arrangement with long trails; sensitive dependence on initial conditions.
-- **Fractal Basins** (`fractal_basins`): Three magnets with the fractal basin background enabled, coloring each starting region by its capturing magnet.
-- **Two Magnets** (`two_magnets`): Two-magnet variant with a symmetric dividing boundary.
-- **Driven Swirl** (`driven_swirl`): Periodic/swirling drive forcing continuous chaotic motion.
-- **Chaotic Swarm** (`chaotic_swarm`): Multiple seeded trajectories diverging from nearby initial conditions.
+- **Three Magnets** (`three_magnets`): Default equilateral 3-magnet layout (`magnet_strength = 4.0, magnet_radius = 0.7, damping = 0.12, gravity_pull = 0.35, initial_x = 0.08, initial_y = 0.0, trail = 320`). Demonstrates sensitive dependence on initial conditions.
+- **Fractal Basins** (`fractal_basins`): Three magnets with `show_basins = true`, low damping `0.02`, `magnet_strength = 5.0`, `trail = 500`; colors each starting region by its capturing magnet.
+- **Two Magnets** (`two_magnets`): Vertical two-magnet layout (`magnet_strength = 4.5, magnet_radius = 0.65, damping = 0.14, initial_x = 0.12`), symmetric dividing boundary.
+- **Driven Swirl** (`driven_swirl`): Three magnets with periodic rotational forcing `0.9 sin(1.8 t)` (`magnet_strength = 3.5, magnet_radius = 0.75, damping = 0.06, gravity_pull = 0.25, initial_x = 0.3, time_scale = 1.2`).
+- **Chaotic Swarm** (`chaotic_swarm`): Strong weak-damping regime (`magnet_strength = 6.0, damping = 0.02, initial_x = 0.01, trail = 600`) sustaining long chaotic transients.
 
 ### Metrics
 
-- **Speed**: Bob speed `|v|`.
-- **Energy**: Mechanical plus magnetic potential energy `E`.
-- **Nearest Magnet**: Index (`1`, `2`, or `3`) of the closest magnet.
-- **Distance to Nearest Magnet**: Distance from the bob to the closest magnet.
-- **Trail Length**: Number of retained trail points.
-- **Steps**: Integration frames stepped.
+- **Speed**: Bob speed `|v|` (primary metric).
+- **Energy**: `0.5 |v|^2 + 0.5 * gravity_pull * |r|^2 - sum_i magnet_strength / sqrt(|r_i - r|^2 + eps^2)`.
+- **Nearest Magnet**: Closest magnet label (`M1`, `M2`, or `M3`).
+- **Distance**: Distance from the bob to the nearest magnet.
+- **Trail**: Number of retained trail points.
+- **Steps**: RK4 substeps executed.
 
 ### Interaction Tips
 
-- **Left-click / drag**: Sets or drags the bob position (releasing starts a new trajectory from the cursor).
+- **Left-click / drag**: Places the bob at the cursor (clearing the trail) and drags it with velocity `(p - pos) * 8.0`; releasing starts a new trajectory.
 - **Mouse wheel**: Unused.
 
 ### Experiments
 
 - Start two nearby initial positions and watch them settle on different magnets: measure how quickly the trajectories separate.
 - Enable **Fractal Basins** and compare the basin boundaries with the trajectories; the boundaries are fractal and densely intertwined.
-- Increase `damping` and observe the bob settle into one magnet; set `damping = 0` to keep energy high and motion chaotic.
+- Increase `damping` and observe the bob settle into one magnet; lower `damping` to keep energy high and motion chaotic.
 - In **Driven Swirl**, sweep `magnet_strength` and `gravity_pull` to find where the driven motion becomes periodic.
 
 ---
@@ -2051,66 +2060,72 @@ Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
 ## 32. Spin Waves & Magnons (`spin_wave`)
 
 - **Category**: Magnetism
-- **Render mode**: DrawList (projected 3D spin arrows/lines along a 1D chain colored by `S_z`/phase, base line, magnetization bar)
+- **Render mode**: DrawList (56 projected spin arrows along a 1D chain colored by `S_z`/phase, base line, top-left magnetization bar)
 
 ### Governing Equations
 
 ```text
-1D classical Heisenberg spin chain (N = 48..64 unit vectors s_i):
-  ds_i/dt = -s_i x H_eff - alpha s_i x (s_i x H_eff)
-  H_eff = J (s_{i-1} + s_{i+1}) + B z_hat
-          + K (s_i . e_axis) e_axis + drive_i(t)
-  |s_i| = 1 renormalized each step
+1D classical Heisenberg spin chain (N = 56 unit vectors s_i):
+  ds_i/dt = -s_i x H_eff - alpha * s_i x (s_i x H_eff)
+  H_eff = J_{i-1} s_{i-1} + J_i s_{i+1} + (B + K s_{i,z}) z_hat + h_drive(t) x_hat
+  h_drive(t) = drive_amp * sin(drive_freq * t)
+  |s_i| = 1 renormalized after every substep
+
+Energy diagnostic:
+  E = -0.5 * sum_i s_i . H_eff(i)
+
+Magnetization and precession:
+  M_z = (1/N) sum_i s_{i,z}
+  Precession = (1/N) sum_i |s_i x H_eff(i)|
 ```
 
 ### Numerical Method
 
-- **Integrator**: Explicit Landau-Lifshitz-Gilbert (LLG) update with exchange coupling `J`, external field `B`, easy-axis anisotropy `K`, damping `alpha`, and a time-dependent drive (`drive_freq`, `drive_amp`). Spins are normalized to unit length after each step.
-- **Initialization**: Presets set uniform, twisted (domain wall), alternating (antiferromagnetic), wave-packet, or seeded random (spin glass) configurations. `twist_angle` controls the imposed chain twist.
-- **Rendering**: The 1D chain is projected into 3D as arrows/lines; color encodes `S_z`/phase, with a base line and a magnetization bar showing `M_z`.
+- **Integrator**: Explicit Landau-Lifshitz-Gilbert (LLG) step with normalization after each substep: `pre = s x H_eff`, `damp = s x pre`, `ds = -pre - alpha * damp`, `s <- normalize(s + h * ds)`. Substepping: `total = clamp(dt, 0, 0.05) * time_scale`, `sub = clamp(ceil(total / 0.008), 1, 16)`, `h = total / sub`.
+- **Initialization & bonds**: Presets set wave-packet (`Packet`), domain-wall (`DomainWall`), uniform precessing (`Fmr`), alternating (`Afm`), or seeded random (`Glass`) spin states. In `spin_glass`, bonds `J_i = exchange_j * (±1) * (0.7 + 0.6 * rand)`; other presets use uniform `J_i = exchange_j`.
+- **Diagnostics**: `Domain wall width` is `count / sum(theta_i)` over adjacent pairs with angle `> 0.05 rad` (or `0` if uniform); `|s| norm error` tracks the maximum deviation from unit length.
+- **Stability & accuracy**: Unit tests verify Larmor precession frequency `omega ≈ B` within `0.2`, damping alignment to `+z` (`M_z > 0.999`), magnon propagation along the chain, and norm error `< 1e-6`.
 
 ### Controls
 
-| Key | Label | Role |
-|---|---|---|
-| `exchange_j` | Exchange J | Nearest-neighbor exchange coupling |
-| `field_b` | Field B | Uniform field along `z_hat` |
-| `anisotropy` | Anisotropy | Easy-axis anisotropy strength `K` |
-| `damping` | Damping | Gilbert damping `alpha` |
-| `twist_angle` | Twist Angle | Initial spin-chain twist (domain wall width) |
-| `drive_freq` | Drive Freq | Frequency of the applied spin drive |
-| `drive_amp` | Drive Amp | Amplitude of the applied spin drive |
-| `time_scale` | Time Scale | Simulation speed multiplier |
-| `seed` | Seed | Seed for spin-glass / noisy configurations |
-
-Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `exchange_j` | Exchange J | 0.0..2.0 (step 0.02) | 1.0 | J |
+| `field_b` | Field B | 0.0..2.0 (step 0.02) | 0.5 | B |
+| `anisotropy` | Anisotropy K | 0.0..1.5 (step 0.02) | 0.2 | K |
+| `damping` | Damping α | 0.0..0.3 (step 0.005) | 0.02 | α |
+| `twist_angle` | Twist Angle | -3.14..3.14 (step 0.05) | 0.0 | rad |
+| `drive_freq` | Drive Freq | 0.0..4.0 (step 0.02) | 0.8 | ω |
+| `drive_amp` | Drive Amp | 0.0..2.0 (step 0.02) | 0.0 | h |
+| `time_scale` | Time Scale | 0.05..4.0 (step 0.05) | 1.0 | x |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
 
 ### Presets
 
-- **Spin Wave Packet** (`spin_wave_packet`): Localized transverse perturbation propagates along the chain as a magnon packet.
-- **Domain Wall** (`domain_wall`): Twisted chain connecting opposite `±z` domains; shows a localized domain wall.
-- **Ferromagnetic Resonance** (`ferromagnetic_resonance`): Uniform chain driven near the Larmor frequency; coherent precession of all spins.
-- **Antiferromagnetic Chain** (`antiferromagnetic_chain`): Alternating spin orientation with optical/antiferromagnetic magnon modes.
-- **Spin Glass** (`spin_glass`): Seeded disordered initial spins with competing interactions and slow relaxation.
+- **Spin Wave Packet** (`packet`): Localized transverse Gaussian-enveloped perturbation (`0.35 exp(-((u - 0.5)/0.12)^2) cos(6 pi u)`), `J = 1.0, B = 0.5, K = 0.2, α = 0.02`; propagates along the chain as a magnon packet.
+- **Domain Wall** (`domain_wall`): Twisted chain `theta = 2 atan(12 (u - 0.5))` connecting `±z` domains; `J = 1.0, B = 0.05, K = 0.35, α = 0.03`.
+- **Ferromagnetic Resonance** (`ferromagnetic_resonance`): Uniform tilted chain (`(0.15, 0, 0.9887)`) driven at `drive_freq = 1.0, drive_amp = 0.35`; `J = 0.4, B = 1.0, K = 0.1, α = 0.01`.
+- **Antiferromagnetic Chain** (`antiferromagnetic`): Alternating `+z / -z` spins with antiferromagnetic exchange `J = -1.0, B = 0.3, K = 0.0, α = 0.02`.
+- **Spin Glass** (`spin_glass`): Seeded random unit spins with frustrated random bonds; `J = 1.0, B = 0.4, K = 0.15, α = 0.04`.
 
 ### Metrics
 
-- **Mz Magnetization**: Mean `S_z` magnetization of the chain.
-- **Total Energy**: Exchange + Zeeman + anisotropy energy.
-- **Precession Amplitude**: Transverse precession amplitude of the spins.
-- **Domain Wall Width**: Width of the transition region between opposite domains.
-- **|s| Norm Error**: Maximum deviation of `|s_i|` from 1 (normalization drift).
-- **Steps**: Frames stepped.
+- **Mz magnetization**: Mean `S_z` magnetization of the chain (primary metric).
+- **Total energy**: `-0.5 sum_i s_i . H_eff(i)` (exchange + Zeeman + anisotropy energy).
+- **Precession amplitude**: Mean `|s_i x H_eff(i)|` across sites.
+- **Domain wall width**: Effective width `count / sum(theta_i)` over spin pairs with angle `> 0.05 rad`.
+- **|s| norm error**: Maximum deviation of `|s_i|` from 1.
+- **Steps**: Substeps executed.
 
 ### Interaction Tips
 
-- **Left-click / drag**: Twists or flips spins in a local neighborhood along the chain.
-- **Mouse wheel**: Unused.
+- **Left-click / drag**: Twists spins within 6 sites of the cursor by a Gaussian angle profile `twist_angle * exp(-d^2 / 10)`; releasing flips the affected spins by `pi`.
+- **Mouse wheel**: Adjusts `field_b` by `±0.1` (clamped `0..2`).
 
 ### Experiments
 
 - On **Ferromagnetic Resonance**, sweep `field_b` and check that the precession frequency follows the Larmor relation `omega = B`.
-- Increase `damping` and watch all spins relax toward the field axis while `Total Energy` decays.
+- Increase `damping` and watch all spins relax toward the field axis while `Total energy` decays.
 - On **Spin Wave Packet**, compare propagation speed for `exchange_j = 1` vs `2`; higher exchange stiffens the magnon dispersion.
 - On **Domain Wall**, vary `twist_angle` and `anisotropy` to see how the domain wall width changes.
 
@@ -2119,74 +2134,74 @@ Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
 ## 33. Magnetohydrodynamics (`mhd`)
 
 - **Category**: Plasma
-- **Render mode**: Field (`64 x 64` periodic grid; selectable view of current density, vorticity, or `|B|`; copper colormap)
+- **Render mode**: Field (`64 x 64` periodic grid bilinearly resampled to viewport; selectable view of current density `j`, vorticity `ω`, or `|B|`; copper colormap)
 
 ### Governing Equations
 
 ```text
 2D incompressible resistive MHD (vorticity-streamfunction + vector potential):
-  ∂ω/∂t + {ψ, ω} = {A, j} + ν ∇²ω
+  ∂ω/∂t + {ψ, ω} = {A, j} * alfven + ν ∇²ω
   ∂A/∂t + {ψ, A} = η ∇²A
-  B = (∂A/∂y, -∂A/∂x),   v = (∂ψ/∂y, -∂ψ/∂x)
+  B = (alfven ∂A/∂y, -alfven ∂A/∂x),   v = (∂ψ/∂y, -∂ψ/∂x)
   ω = -∇²ψ,   j = -∇²A
   {f, g} = ∂f/∂x ∂g/∂y - ∂f/∂y ∂g/∂x
 ```
 
 ### Numerical Method
 
-- **Grid**: Fixed `64 x 64` periodic grid; fields are represented by vorticity `ω` and magnetic vector potential `A`, so `B` is divergence-free by construction.
-- **Poisson solves & derivatives**: `crate::math::fft::fft2d` provides spectral derivatives and solves `∇²ψ = -ω`, `∇²A = -j`; the Poisson brackets `{ψ, ω}` and `{ψ, A}` couple velocity and magnetic field.
-- **Dissipation**: Viscosity `ν` and resistivity `η` damp `ω` and `A`; `alfven_speed` scales the magnetic coupling; `dt` and `time_scale` control stepping.
-- **Diagnostics**: Magnetic energy `0.5 ∫|B|²`, kinetic energy `0.5 ∫|v|²`, peak current `max |j|`, and `div B` residual (near zero in the vector-potential formulation).
+- **Grid & Poisson solves**: Fixed `64 x 64` periodic grid (`DX = 2 pi / 64`); `crate::math::fft::fft2d` solves `psi = (-∇²)^{-1} ω` and `j = (-∇²)^{-1} A` in Fourier space (`k^2` division with zero-mean `k = 0` mode), keeping `B` divergence-free by construction.
+- **Time integration**: Explicit midpoint (RK2) with CFL and viscous limits: `cfl = 0.2 DX / (vmax + alfven + 1.0)`, `visc = 0.1 DX^2 / max(nu + eta, 1e-9)`, `hmax = max(min(dt, min(cfl, visc)), 1e-5)`, up to 8 substeps per frame scaled by `time_scale`.
+- **Derivatives**: Periodic central differences for `∂x`, `∂y`, and 5-point Laplacian; `refresh()` recomputes `psi, j, bx, by` after every frame.
+- **Diagnostics**: Magnetic energy `0.5 * mean(bx^2 + by^2)`, kinetic energy `0.5 * mean(vx^2 + vy^2)`, peak current `max |j|`, and RMS `div B` residual `sqrt(mean((∂x bx + ∂y by)^2))`.
+- **Accuracy**: Unit tests verify `div B residual < 1e-8`, bounded finite energies, and Orszag-Tang evolution with non-uniform rendering.
 
 ### Controls
 
-| Key | Label | Role |
-|---|---|---|
-| `resistivity` | Resistivity | Magnetic diffusivity `eta` |
-| `viscosity` | Viscosity | Kinematic viscosity `nu` |
-| `alfven_speed` | Alfven Speed | Magnetic/velocity coupling strength |
-| `dt` | Time Step | Integration time step |
-| `time_scale` | Time Scale | Simulation speed multiplier |
-| `view_mode` | View Mode | Selects current, vorticity, or magnetic field magnitude |
-| `seed` | Seed | Seed for initial perturbations |
-
-Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `resistivity` | Resistivity η | 0.0002..0.05 (step 0.0002) | 0.002 | — |
+| `viscosity` | Viscosity ν | 0.0002..0.05 (step 0.0002) | 0.002 | — |
+| `alfven_speed` | Alfven Speed | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `dt` | Time Step | 0.001..0.02 (step 0.001) | 0.01 | — |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View | current, vorticity, bmag | current | — |
+| `seed` | Seed | 1..9999 (step 1) | 42 | — |
 
 ### Presets
 
-- **Orszag-Tang Vortex** (`orszag_tang`): Classic doubly periodic vortex/current-sheet benchmark developing MHD turbulence.
-- **Current Sheet Reconnection** (`current_sheet`): Thin current sheet that tears and reconnects, forming magnetic islands.
-- **Kelvin-Helmholtz** (`kelvin_helmholtz`): Sheared velocity layer rolling up with magnetic field lines.
-- **Magnetosonic Wave** (`magnetosonic_wave`): Propagating fast/slow magnetosonic perturbation.
-- **Taylor-Green** (`taylor_green`): Decaying vortical array coupled to a seed magnetic field.
+- **Orszag-Tang Vortex** (`orszag_tang`): `ω = cos x + cos y`, `A = cos y + 0.5 cos(2x)`; classic doubly periodic vortex/current-sheet benchmark developing MHD turbulence.
+- **Current Sheet** (`current_sheet`): `ω = 0.08 sin(x + ph) cos(y - pi)`, `A = 0.4 ln(cosh((y - pi)/0.4)) + 0.04 cos(x + ph) cos(y - pi)`; thin current sheet that tears and reconnects into magnetic islands.
+- **Kelvin-Helmholtz** (`kelvin_helmholtz`): Sheared vorticity layer `ω = -0.5/0.35 sech^2((y - pi)/0.35) + ...` rolling up with magnetic field lines.
+- **Magnetosonic Pulse** (`magnetosonic`): Localized Gaussian pulse `g = exp(-((x - pi)/0.45)^2)` in `ω` and `A`; propagating fast/slow magnetosonic perturbation.
+- **Taylor-Green MHD** (`taylor_green`): Periodic vortical array `ω = 2 sin(x + p) sin(y + p)`, `A = 0.25 (cos(x + p) + cos(y + p))`; decaying vortices coupled to a seed magnetic field.
 
 ### Metrics
 
-- **Magnetic Energy**: `0.5 ∫|B|²`.
-- **Kinetic Energy**: `0.5 ∫|v|²`.
+- **Magnetic Energy**: `0.5 * mean(bx^2 + by^2)` (primary metric).
+- **Kinetic Energy**: `0.5 * mean(vx^2 + vy^2)`.
 - **Max Current**: Peak current density `|j|`.
-- **Div B Residual**: Divergence-of-B diagnostic (near zero).
-- **Steps**: Frames stepped.
+- **div B residual**: RMS divergence `sqrt(mean((∂x bx + ∂y by)^2))` (near zero).
+- **Steps**: RK2 substeps executed.
 
 ### Interaction Tips
 
-- **Left-click / drag**: Injects a localized vortex/current pulse into `ω` and `A` at the cursor.
+- **Left-click / drag**: Injects a localized Gaussian vortex/current pulse (`ω += 4 g`, `A += 1.5 g`, width `0.35`) at the cursor.
+- **Right-click / right-drag**: Injects the opposite-sign pulse (`buttons == 2`).
 - **Mouse wheel**: Unused.
 
 ### Experiments
 
 - Run **Orszag-Tang Vortex** and watch magnetic and kinetic energy exchange while total energy decays only through resistivity/viscosity.
-- Increase `resistivity` on **Current Sheet Reconnection**: magnetic islands form and merge faster.
-- On **Kelvin-Helmholtz**, compare `alfven_speed = 0` (hydrodynamic roll-up) with strong field (suppressed instability).
-- Switch `view_mode` between current, vorticity, and magnetic to compare the structures of `j`, `ω`, and `|B|`.
+- Increase `resistivity` on **Current Sheet**: magnetic islands form and merge faster.
+- On **Kelvin-Helmholtz**, compare `alfven_speed = 0.1` (weak field, hydrodynamic-like roll-up) with `3.0` (suppressed instability).
+- Switch `view_mode` between `current`, `vorticity`, and `bmag` to compare the structures of `j`, `ω`, and `|B|`.
 
 ---
 
 ## 34. Fourier Optics & Diffraction (`fourier_optics`)
 
 - **Category**: Optics
-- **Render mode**: Field (`64 x 64` FFT grid; log-scaled intensity `|E|²` with `log_gain`; copper colormap)
+- **Render mode**: Field (`64 x 64` FFT grid resampled to viewport; log-scaled intensity `|E|²` with `log_gain`; copper colormap)
 
 ### Governing Equations
 
@@ -2194,52 +2209,57 @@ Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
 2D scalar diffraction from an aperture transmission A(x, y) under plane-wave illumination:
   Fraunhofer (far field): E(fx, fy) = F{ A(x, y) }
   Fresnel (near field):   E(x, y, z) = F^{-1}{ F{A} * exp(-i pi lambda z (fx^2 + fy^2)) }
-  Intensity: I = |E|^2,  displayed as log(1 + log_gain * I)
+  Intensity: I = |E|^2,  displayed as ln(1 + log_gain * I) / ln(1 + log_gain * max I)
+
+Aperture definitions (w = max(32 * slit_width, 0.8), d = max(32 * slit_separation, 1.5)):
+  single_slit:  |dx| <= w/2 and |dy| <= 16
+  double_slit:  ||dx| - d/2| <= w * 0.35 and |dy| <= 16
+  circular:     dx^2 + dy^2 <= (1.2 w)^2
+  hexagonal:    ax <= 0.866 r, ay <= r, 0.5 ax + 0.866 ay <= 0.866 r, r = 1.2 w
+  grating:      pitch = max(1.6 w, 3.0), |dx - round(dx/pitch) pitch| <= 0.25 w, |k| <= 4
 ```
 
 ### Numerical Method
 
-- **Grid & FFT**: `64 x 64` (or `128 x 128`) grid; aperture masks are built analytically and transformed with `crate::math::fft::fft2d`.
-- **Apertures**: Single slit, double slit, circular aperture (Airy disk), hexagonal aperture, diffraction grating, and obstacle.
-- **Propagation**: `fraunhofer` computes the far-field FFT directly; `fresnel` applies the quadratic transfer function `exp(-i π λ z (fx² + fy²))` before the inverse FFT.
-- **Diagnostics**: Peak intensity, central fringe width, first-minimum angle, fringe count, and total energy.
+- **Grid & FFT**: Fixed `64 x 64` grid; aperture masks are built analytically around `(31.5 + cx * 32, 31.5 + cy * 32)` and transformed with `crate::math::fft::fft2d`.
+- **Propagation**: `fraunhofer` uses the direct far-field FFT; `fresnel` multiplies the spectrum by `exp(-i pi (wavelength * propagate_z * 32) (fx^2 + fy^2))` with `fx = (kx - 32)/64` before the inverse FFT. Intensity is shifted to center and mapped through log compression.
+- **Stepping & caching**: `recompute()` runs on construction, reset, and when `dirty` is set; `step()` increments `steps` and marks dirty when `time_scale > 0`.
+- **Diagnostics**: Center-row (`y = 32`) peak intensity, half-maximum central width, first minimum offset, fringe peak count above `0.1 * peak`, and total integrated intensity.
 
 ### Controls
 
-| Key | Label | Role |
-|---|---|---|
-| `wavelength` | Wavelength | Illumination wavelength `lambda` |
-| `slit_width` | Slit Width | Width of each slit/aperture feature |
-| `slit_separation` | Slit Separation | Center-to-center separation for double-slit/grating |
-| `propagate_z` | Propagate Z | Propagation distance `z` for Fresnel mode |
-| `mode` | Mode | `fraunhofer` or `fresnel` propagation |
-| `aperture` | Aperture | Selects the aperture mask |
-| `log_gain` | Log Gain | Logarithmic intensity display gain |
-| `time_scale` | Time Scale | Simulation speed / animation multiplier |
-| `seed` | Seed | Seed for aperture perturbations |
-
-Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `wavelength` | Wavelength | 0.2..4.0 (step 0.05) | 1.5 | um |
+| `slit_width` | Slit Width | 0.05..0.8 (step 0.01) | 0.25 | — |
+| `slit_separation` | Slit Separation | 0.05..0.9 (step 0.01) | 0.45 | — |
+| `propagate_z` | Propagation z | 0.0..100.0 (step 1.0) | 30.0 | — |
+| `mode` | Mode | fraunhofer, fresnel | fraunhofer | — |
+| `aperture` | Aperture | single_slit, double_slit, circular, hexagonal, grating | single_slit | — |
+| `log_gain` | Log Gain | 0.1..20.0 (step 0.1) | 4.0 | — |
+| `time_scale` | Time Scale | 0.1..4.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 42 | — |
 
 ### Presets
 
-- **Single Slit** (`single_slit`): Rectangular slit producing a central maximum with symmetric side minima.
-- **Double Slit** (`double_slit`): Two slits producing Young interference fringes modulated by the single-slit envelope.
-- **Airy Disk** (`airy_disk`): Circular aperture producing the Airy pattern with first zero at `1.22 lambda / D`.
-- **Hexagonal Aperture** (`hexagonal_aperture`): Sixfold aperture producing hexagonal diffraction spikes.
-- **Diffraction Grating** (`diffraction_grating`): Periodic slit array producing sharp grating orders.
+- **Single Slit** (`single_slit`): `aperture = single_slit, mode = fraunhofer, slit_width = 0.25`; rectangular slit producing a central maximum with symmetric side minima.
+- **Double Slit** (`double_slit`): `aperture = double_slit, mode = fresnel, slit_width = 0.25, slit_separation = 0.45, wavelength = 1.5, propagate_z = 30.0`; Young interference fringes modulated by the single-slit envelope.
+- **Airy Disk** (`airy_disk`): `aperture = circular, mode = fraunhofer, slit_width = 0.3`; circular aperture producing the Airy pattern with first zero at `1.22 lambda / D`.
+- **Hexagonal Aperture** (`hex_aperture`): `aperture = hexagonal, mode = fraunhofer, slit_width = 0.3`; sixfold aperture producing hexagonal diffraction spikes.
+- **Diffraction Grating** (`grating`): `aperture = grating, mode = fraunhofer, slit_width = 0.35`; periodic slit array producing sharp grating orders.
 
 ### Metrics
 
-- **Peak Intensity**: Maximum displayed intensity `|E|²`.
-- **Central Fringe Width**: Width of the central diffraction maximum.
-- **First Minimum Angle**: Angle to the first intensity zero.
-- **Fringe Count**: Number of detected fringes above threshold.
-- **Total Energy**: Integrated intensity over the grid.
-- **Steps**: Frames stepped.
+- **Peak Intensity**: Maximum intensity on the center row (primary metric).
+- **Central Width**: Width in pixels of the center-row region with `I >= 0.5 * peak`.
+- **First Minimum**: Pixel offset from center to the first center-row local minimum.
+- **Fringe Count**: Number of center-row local maxima with `I > 0.1 * peak`.
+- **Energy**: Total integrated intensity `sum(I)` over the `64 x 64` grid.
+- **Steps**: Frame steps executed.
 
 ### Interaction Tips
 
-- **Left-click / drag**: Drags the aperture position and/or adjusts aperture width at the cursor.
+- **Left-click / drag**: Shifts the aperture center `(cx, cy)` in normalized coordinates (`[-0.7, 0.7]`), recomputing the diffraction pattern.
 - **Mouse wheel**: Unused.
 
 ### Experiments
@@ -2247,4 +2267,289 @@ Ranges and defaults are exposed by the simulation's `CONTROLS` metadata.
 - On **Double Slit**, vary `wavelength` or `slit_separation` and verify fringe spacing scales as `lambda z / d`.
 - Compare **Single Slit** with **Double Slit**: the double-slit fringes sit inside the single-slit diffraction envelope.
 - On **Airy Disk**, vary aperture diameter (via `slit_width`) and check that the first zero moves as `1.22 lambda / D`.
-- Switch **Fresnel** mode and sweep `propagate_z` to watch the near-field pattern transition into the far-field Fraunhofer pattern.
+- Switch `Fresnel` mode and sweep `propagate_z` to watch the near-field pattern transition into the far-field Fraunhofer pattern.
+
+---
+
+## 35. Lennard-Jones Molecular Dynamics (`molecular_dynamics`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (periodic box mapped to canvas, speed-colored particles in copper/cyan, optional neighbor lines, radial distribution function `g(r)` inset, box border)
+
+### Governing Equations
+
+```text
+2D Lennard-Jones pair potential (cutoff r_c = 2.5 sigma):
+  V(r) = 4 eps [ (sigma/r)^12 - (sigma/r)^6 ]
+  F(r) = 24 eps [ 2 (sigma/r)^12 - (sigma/r)^6 ] / r^2 * (r_i - r_j)
+
+2D kinetic temperature (k_B = 1):
+  T = (1 / (2 N)) sum_i m |v_i|^2
+
+Radial distribution function:
+  g(r) = (V / N^2) * sum_{i != j} delta(r - r_ij) / (2 pi r dr)
+```
+
+### Numerical Method
+
+- **Integrator**: Velocity Verlet integration of `N` particles (default 140) in a 2D periodic box mapped to the viewport.
+- **Pair forces**: Pairwise Lennard-Jones interactions with cutoff `2.5 sigma` and force clamping/softening to prevent singular blow-up at close approach.
+- **Thermostat**: Berendsen/Langevin thermostat relaxes kinetic temperature toward the target `temperature` with coupling strength `thermostat`.
+- **Diagnostics**: Radial distribution function `g(r)` histogrammed on a radial grid and plotted as a DrawList inset when `show_gr` is enabled; particles colored by speed.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `particle_count` | Particles | Number of simulated particles (default 140) |
+| `temperature` | Temperature | Target temperature for the thermostat |
+| `density` | Density | Particle number density in the periodic box |
+| `thermostat` | Thermostat | Berendsen/Langevin thermostat coupling strength |
+| `cutoff` | Cutoff | Pair interaction cutoff (in sigma, default 2.5) |
+| `dt` | Time Step | Velocity Verlet time step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `show_gr` | Show g(r) | Toggles the radial distribution function inset |
+| `seed` | Seed | Seed for initial particle positions and velocities |
+
+### Presets
+
+- **Gas** (`gas`): Low-density disordered gas at elevated temperature; ballistic motion with rare collisions.
+- **Liquid** (`liquid`): Dense fluid state with short-range order and diffusive motion; `g(r)` shows a first coordination peak without long-range order.
+- **Crystal** (`crystal`): Ordered 2D lattice near equilibrium spacing; remains ordered under low temperature.
+- **Coexistence** (`coexistence`): Dense liquid droplet in equilibrium with surrounding vapor in the periodic box.
+- **Cluster Collapse** (`cluster_collapse`): Dispersed particles with attractive interactions collapsing cohesively into a dense cluster.
+
+### Metrics
+
+- **Temperature**: Instantaneous kinetic temperature `T`.
+- **Potential Energy**: Total Lennard-Jones pair potential energy `U`.
+- **Kinetic Energy**: Total kinetic energy `K = 0.5 sum |v_i|^2`.
+- **Total Energy**: `E = K + U`.
+- **Pressure**: Virial pressure estimate `P` in the periodic box.
+- **Steps**: Velocity Verlet steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Drags the nearest particle and/or imparts a velocity kick near the cursor.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Run **Crystal** at low `temperature` and verify the lattice remains ordered while `g(r)` displays sharp coordination peaks.
+- Heat **Liquid** toward high `temperature` and watch the first peak of `g(r)` broaden and `Pressure` rise.
+- Compare **Gas** and **Liquid** `g(r)` curves: liquid has a prominent first peak while gas approaches `g(r) -> 1`.
+- In **Cluster Collapse**, toggle `thermostat` and observe cohesive binding versus thermal evaporation.
+
+---
+
+## 36. 1D Electrostatic Plasma PIC (`plasma_pic`)
+
+- **Category**: Plasma
+- **Render mode**: DrawList (phase-space scatter `(x, v)` colored by velocity, `E(x)` field curve strip at bottom, axes)
+
+### Governing Equations
+
+```text
+1D periodic electrostatic particle-in-cell (q/m = 1, 64-cell grid):
+  dx_i/dt = v_i,   dv_i/dt = E(x_i)
+  rho_j = (1 / dx) sum_i q * W(x_i - x_j)     (CIC linear deposition)
+  E_j = cumulative sum of rho (periodic, zero mean)
+
+Diagnostics:
+  Field energy:     U_E = 0.5 * mean(E^2)
+  Kinetic energy:   K = 0.5 * sum_i v_i^2
+  Total energy:     E_tot = U_E + K
+  Momentum:         P = sum_i v_i
+```
+
+### Numerical Method
+
+- **Particles & grid**: `200..400` particles on a `64`-cell periodic grid.
+- **Field solve**: Cloud-in-cell (CIC) linear charge deposition onto grid density `rho`, followed by a periodic Poisson solve via cumulative sum enforcing zero-mean electric field `E`.
+- **Integrator**: Leapfrog / velocity Verlet particle push with `q/m = 1`.
+- **Presets**: Landau damping, two-stream instability, plasma oscillation, bump-on-tail, and ion sheath initial distributions.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `particle_count` | Particles | Number of simulation particles (`200..400` on 64-cell grid) |
+| `temperature` | Temperature | Initial velocity spread / thermal speed |
+| `drift` | Drift | Mean bulk drift velocity |
+| `beam_fraction` | Beam Fraction | Fraction of particles in a secondary counter-streaming/beam population |
+| `dt` | Time Step | Leapfrog time step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `seed` | Seed | Seed for initial particle loading |
+
+### Presets
+
+- **Landau Damping** (`landau_damping`): Small-amplitude sinusoidal density perturbation in a Maxwellian plasma; field energy decays exponentially via phase mixing.
+- **Two-Stream Instability** (`two_stream`): Two counter-streaming beams (`beam_fraction` split) that destabilize and grow electrostatic field energy.
+- **Plasma Oscillation** (`plasma_oscillation`): Uniform density displaced slightly from neutrality, oscillating at the plasma frequency `omega_p`.
+- **Bump-on-Tail** (`bump_on_tail`): Maxwellian core plus a high-velocity tail beam, driving wave growth near resonance.
+- **Ion Sheath** (`ion_sheath`): Charge-separated sheath region with strong localized electric field.
+
+### Metrics
+
+- **Field Energy**: `0.5 * mean(E^2)` (electrostatic energy).
+- **Kinetic Energy**: `0.5 * sum_i v_i^2`.
+- **Total Energy**: `Field Energy + Kinetic Energy`.
+- **Momentum**: Total particle momentum `sum_i v_i`.
+- **Field Peak**: Maximum `|E|` on the grid.
+- **Steps**: Leapfrog steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a localized velocity kick/pulse at the cursor's `x` position.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Run **Plasma Oscillation** and verify the field energy oscillates at `omega_p` while total energy stays nearly conserved.
+- Run **Landau Damping** and observe `Field Energy` decay exponentially before numerical noise floors.
+- Compare **Landau Damping** with **Two-Stream Instability**: in two-stream, `Field Energy` grows until nonlinear saturation.
+- In **Bump-on-Tail**, vary `beam_fraction` and `drift` to track the onset of the resonant instability.
+
+---
+
+## 37. Quasicrystal & Diffraction (`quasicrystal`)
+
+- **Category**: Patterns
+- **Render mode**: Field (`64 x 64` or `96 x 96` grid resampled to viewport; copper colormap; real-space pattern or log-scaled FFT diffraction intensity)
+
+### Governing Equations
+
+```text
+Quasiperiodic n-fold plane-wave superposition:
+  psi(x, y) = sum_{k=0}^{n-1} A_k cos( k_i . r + phase_k )
+  k_i = wave_number * (cos(2 pi k / n + theta), sin(2 pi k / n + theta))
+  A_k = 1 + amplitude_mod * cos(2 pi m k / n + phason)
+
+FFT diffraction pattern:
+  I(q) = |FFT2D(psi)(q)|^2,  displayed as log(1 + gain * I)
+```
+
+### Numerical Method
+
+- **Grid & superposition**: Evaluated on a `64 x 64` or `96 x 96` grid as a sum of `n`-fold plane waves (`n = 5, 7, 8, 10, 12`) with wavevectors spaced by `2 pi / n` and optional amplitude modulation / phason shift.
+- **Diffraction**: In `diffraction` mode, `crate::math::fft::fft2d` computes the 2D Fourier transform and displays log-scaled intensity, revealing sharp Bragg-like peaks with `n`-fold rotational symmetry.
+- **Pointer**: Shifts the pattern center / phase.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `fold` | Fold | Rotational symmetry order `n` (`5, 7, 8, 10, 12`) |
+| `wave_number` | Wave Number | Magnitude of primary wavevector `|k|` |
+| `amplitude_mod` | Amplitude Mod | Amplitude modulation depth across plane waves |
+| `phason` | Phason | Phason phase shift controlling local tile flips / pattern translation |
+| `mode` | Mode | `real` (real-space pattern) or `diffraction` (FFT intensity) |
+| `resolution` | Resolution | Grid resolution (`64` or `96`) |
+| `time_scale` | Time Scale | Animation speed multiplier |
+| `seed` | Seed | Seed for initial phase offsets |
+
+### Presets
+
+- **Five-Fold** (`five_fold`): `n = 5` Penrose-like quasiperiodic pattern with five-fold rotational symmetry and no translational periodicity.
+- **Seven-Fold** (`seven_fold`): `n = 7` heptagonal quasicrystal pattern.
+- **Eight-Fold** (`eight_fold`): `n = 8` octagonal (Ammann-Beenker-like) pattern.
+- **Ten-Fold** (`ten_fold`): `n = 10` decagonal quasicrystal pattern.
+- **Diffraction** (`diffraction`): Switches to `diffraction` mode showing sharp `n`-fold FFT peaks.
+
+### Metrics
+
+- **Rotational Order**: `n`-fold rotational symmetry order metric.
+- **Peak Count**: Number of sharp Bragg-like peaks detected in diffraction (or local maxima).
+- **Contrast**: Normalized intensity/amplitude dynamic range.
+- **Entropy**: Shannon entropy of the normalized field intensity.
+- **Steps**: Frame steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Shifts the pattern center / phase (`phason`) at the cursor.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Toggle between `real` and `diffraction` modes on **Five-Fold**: sharp symmetric spots confirm long-range quasiperiodic order without periodicity.
+- Vary `phason` and observe local tile rearrangements while diffraction peak positions remain locked to `n`-fold symmetry.
+- Compare `fold = 5`, `7`, `8`, and `10` in diffraction mode: count the symmetric peak ring.
+- Increase `amplitude_mod` to see how amplitude modulation modifies peak intensities and contrast.
+
+---
+
+## 38. Joukowski Airfoil Flow (`airfoil`)
+
+- **Category**: Fluid
+- **Render mode**: Field (2D potential flow grid resampled to viewport; modes `pressure` (`C_p`), `speed` (`|V|/U`), `streamfunction` (`psi`); airfoil interior masked dark; copper colormap)
+
+### Governing Equations
+
+```text
+Conformal Joukowski map from circle plane zeta to physical plane z:
+  z = zeta + a^2 / zeta,   circle center zeta_0 = (x_0, y_0) (camber/thickness)
+  Inverse map: zeta = 0.5 (z + sqrt(z^2 - 4 a^2))
+
+Complex potential around circle with uniform flow U at angle of attack alpha and Kutta circulation Gamma:
+  w(zeta) = U (zeta e^{-i alpha} + a^2 e^{i alpha} / zeta)
+            + (i Gamma / (2 pi)) ln(zeta - zeta_0)
+  d w / d zeta = U (e^{-i alpha} - a^2 e^{i alpha} / zeta^2)
+                 + i Gamma / (2 pi (zeta - zeta_0))
+  Complex velocity: d w / d z = (d w / d zeta) / (1 - a^2 / zeta^2)
+
+Kutta condition (finite velocity at trailing edge zeta = a):
+  Gamma = 4 pi a U sin(alpha + beta)
+Pressure coefficient:
+  C_p = 1 - |V|^2 / U^2
+Lift coefficient (Kutta-Joukowski):
+  C_l = 2 Gamma / (U c)
+```
+
+### Numerical Method
+
+- **Evaluation**: Analytic complex potential evaluated on a viewport-mapped 2D grid by mapping each physical point `z` back to the `zeta` plane; points inside the airfoil circle/curve are masked dark.
+- **Views**: Selectable `pressure` (`C_p`), `speed` (`|V|/U`), and `streamfunction` (`psi`) fields.
+- **Pointer**: Vertical drag adjusts `angle_of_attack` or shifts stagnation.
+- **Accuracy**: Unit tests verify the Kutta condition gives positive lift for positive angle of attack with `Cl ~ 2 pi alpha` for a thin symmetric foil, zero lift at zero angle of attack, and finite non-uniform rendering.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `angle_of_attack` | Angle of Attack | Incoming flow angle `alpha` in degrees |
+| `camber` | Camber | Vertical offset `y_0` of the circle center controlling airfoil camber |
+| `thickness` | Thickness | Horizontal offset / radius controlling airfoil thickness |
+| `circulation_boost` | Circulation Boost | Multiplier/offset applied to Kutta circulation `Gamma` |
+| `flow_speed` | Flow Speed | Free-stream velocity `U` |
+| `view_mode` | View Mode | `pressure`, `speed`, or `streamfunction` |
+| `resolution` | Resolution | Field grid resolution |
+| `time_scale` | Time Scale | Animation/time multiplier |
+| `seed` | Seed | Seed for initial perturbation/phase |
+
+### Presets
+
+- **Symmetric Airfoil** (`symmetric_airfoil`): Zero camber, modest thickness; `C_l = 0` at `alpha = 0` and `C_l ~ 2 pi alpha` for small angles.
+- **Cambered Wing** (`cambered_wing`): Positive camber produces positive lift at zero angle of attack.
+- **High AoA** (`high_aoa`): Large angle of attack with strong suction peak (`min C_p`) on the upper surface.
+- **High Circulation** (`high_circulation`): Increased `circulation_boost` demonstrating strong lift and shifted stagnation points.
+- **Flat Plate** (`flat_plate`): Thin zero-thickness limit showing classic thin-airfoil pressure distribution.
+
+### Metrics
+
+- **Lift Coefficient Cl**: Kutta-Joukowski lift coefficient `2 Gamma / (U c)` (primary metric).
+- **Stagnation Angle**: Angular position of the front stagnation point on the circle.
+- **Max Speed**: Peak velocity ratio `|V| / U` on the grid.
+- **Min Cp**: Minimum pressure coefficient `C_p` (suction peak).
+- **Steps**: Frame steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Vertically drags to adjust `angle_of_attack` (and shifts stagnation point).
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Run **Symmetric Airfoil** at `alpha = 0` and verify `Cl ≈ 0` and symmetric pressure contours; increase `alpha` and confirm `Cl` rises linearly with slope `~ 2 pi`.
+- Switch to **Cambered Wing** at `alpha = 0` and observe positive lift from camber alone.
+- Raise `angle_of_attack` in **High AoA** and watch `Min Cp` drop sharply and `Max Speed` increase over the upper surface.
+- Compare `pressure`, `speed`, and `streamfunction` views to connect the suction peak with streamfunction crowding over the upper surface.

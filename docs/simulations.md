@@ -1,6 +1,6 @@
 # Aether Simulations Reference
 
-Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 36 simulations in the 49-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
+Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 40 simulations in the 53-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
 Each section documents the governing equations, numerical scheme, stability and accuracy properties, controls (key, label, range, default, unit), presets, live metrics, pointer interactions, and suggested experiments.
 
 Units marked with `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left button, `2` = right button.
