@@ -1,10 +1,12 @@
 # Aether — Danh mục hướng dẫn mô phỏng (Tiếng Việt)
 
-Tài liệu tiếng Việt cho **83 mô phỏng** trong studio vật lý tính toán **Aether**, nhóm theo lĩnh vực. Mỗi trang mô tả hiện tượng quan sát, phương trình chủ đạo, phương pháp số, điều khiển, chỉ số đo và thí nghiệm gợi ý.
+Tài liệu tiếng Việt cho **89 mô phỏng** trong studio vật lý tính toán **Aether**, nhóm theo lĩnh vực. Mỗi trang mô tả hiện tượng quan sát, phương trình chủ đạo, phương pháp số, điều khiển, chỉ số đo và thí nghiệm gợi ý.
 
 Xem thêm:
 - [Hướng dẫn sử dụng Aether (Tiếng Việt)](../huong-dan-vi.md)
 - [Chuyên đề Nấm nhầy *Physarum polycephalum*](../slime-mold-vi.md)
+- [Chuyên đề chuỗi phi tuyến FPU](../fpu-chain-vi.md)
+- [Chuyên đề bước đi lượng tử](../quantum-walk-vi.md)
 
 ---
 
@@ -16,6 +18,7 @@ Xem thêm:
 | [coupled_pendulums](coupled_pendulums.md) | Chuỗi con lắc liên kết | Dãy con lắc nối lò xo yếu: mode chuẩn, truyền năng lượng dạng phách và gói sóng. |
 | [double_pendulum](double_pendulum.md) | Con lắc kép hỗn loạn | Hai thanh cứng theo phương trình Lagrange chính xác, bộc lộ nhạy cảm điều kiện đầu. |
 | [elastic_beam](elastic_beam.md) | Oằn dầm đàn hồi | Thanh đàn hồi biến dạng lớn (elastica): võng công-xôn, oằn Euler và vòm bật. |
+| [fpu_chain](fpu_chain.md) | Chuỗi phi tuyến FPU | Chuỗi 128 hạt lò xo phi tuyến bậc hai α và bậc bốn β: tái diễn Fermi–Pasta–Ulam và nhiệt hóa mode. |
 | [pendulum](pendulum.md) | Con lắc kép (RK4) | Con lắc kép tích phân Runge-Kutta bậc 4 với chùm quỹ đạo bóng ma quan sát phân kỳ hỗn loạn. |
 | [rigid_body](rigid_body.md) | Động lực học vật rắn | Phương trình Euler 3D quaternion không mô-men ngoài, hiệu ứng lật Dzhanibekov. |
 
@@ -29,6 +32,7 @@ Xem thêm:
 | [ocean_wave](ocean_wave.md) | Sóng biển phi tuyến | Phổ sóng biển Gerstner/Stokes có hướng với tán sắc trọng lực–mao dẫn và phao trôi. |
 | [porous_flow](porous_flow.md) | Dòng Darcy trong môi trường xốp | Dòng chảy Darcy 2D qua môi trường xốp không đồng nhất kèm vận chuyển thuốc nhuộm. |
 | [rayleigh_benard](rayleigh_benard.md) | Đối lưu Rayleigh–Bénard | Đối lưu nhiệt Boussinesq 2D chuyển từ dẫn nhiệt sang cuộn đối lưu và cột nhiệt. |
+| [rayleigh_taylor](rayleigh_taylor.md) | Bất ổn định Rayleigh–Taylor | Chất lưu nặng trên chất lưu nhẹ trên lưới 96×64: gợn sóng lớn thành ngón và cuộn xoáy kiểu nấm. |
 | [shock_tube](shock_tube.md) | Ống sốc Euler 1D | Phương trình Euler nén được 1D với thông lượng HLL và bước con CFL. |
 | [sph](sph.md) | Hạt lỏng SPH | Thủy động lực học hạt mịn 2D với hạt nhân Poly6, Spiky và lưới băm không gian. |
 | [vortex](vortex.md) | Động lực học xoáy điểm | Xoáy điểm lý tưởng 2D theo cơ học Hamilton với lõi làm mềm và lưỡng cực xoáy. |
@@ -51,6 +55,7 @@ Xem thêm:
 | Mô phỏng | Tên tiếng Việt | Mô tả |
 |---|---|---|
 | [electrostatic](electrostatic.md) | Tĩnh điện 2D | Bộ giải Poisson/Laplace 2D bằng SOR với điện tích kéo thả và ô dẫn điện nối đất. |
+| [maxwell_2d](maxwell_2d.md) | Phương trình Maxwell 2D (FDTD TMz) | Lưới điện từ trường TMz 128×96 bằng FDTD với vật cản điện môi, biên hấp thụ và chế độ xem Ez/Hy/năng lượng. |
 | [mhd](mhd.md) | Thủy động lực học từ (MHD) | MHD không nén được 2D dạng xoáy–từ thông với bộ giải Poisson phổ và khuếch tán. |
 | [plasma](plasma.md) | Plasma hạt tích điện | Hạt tích điện đẩy bằng bộ tích phân Boris trong điện–từ trường: trôi ExB, bẫy từ, bẫy Penning. |
 | [plasma_pic](plasma_pic.md) | Plasma PIC (1D) | Mô phỏng PIC tĩnh điện tuần hoàn 1D với phân bổ CIC, trường Poisson E và leapfrog. |
@@ -64,6 +69,7 @@ Xem thêm:
 | [grav_wave](grav_wave.md) | Sóng hấp dẫn Chirp | Hệ đôi sao/lỗ đen co quỹ đạo phát sóng hấp dẫn tứ cực với tần số tăng dần. |
 | [nbody](nbody.md) | Trọng lực N vật thể | Hệ N thiên thể dùng cây tứ phân Barnes-Hut và bước symplectic leapfrog bảo toàn năng lượng. |
 | [orbital3d](orbital3d.md) | Cơ học quỹ đạo 3D | Phòng thí nghiệm quỹ đạo 3D tương tác với camera phối cảnh và vệt quỹ đạo 3D. |
+| [orbital_resonance](orbital_resonance.md) | Cộng hưởng quỹ đạo | Bài toán 3 vật thể hạn chế với hành tinh kiểu Sao Mộc và tiểu hành tinh: khe Kirkwood và cụm Trojan L4/L5. |
 | [precession](precession.md) | Tiến động quỹ đạo | Tiến động điểm cận nhật tương đối tính dưới hiệu chỉnh 1/r⁴ (Sao Thủy / sao S2). |
 | [relativity](relativity.md) | Hiệu ứng Doppler tương đối | Mặt sóng ánh sáng nguồn chuyển động: chùm mặt sóng, dịch Doppler, quang sai và giãn nở thời gian. |
 | [spiral_galaxy](spiral_galaxy.md) | Sóng mật độ thiên hà xoắn ốc | Mô hình sóng mật độ Lin–Shu 2D trong thế năng lôgarit với đường cong quay phẳng. |
@@ -80,6 +86,7 @@ Xem thêm:
 | [hydrogen](hydrogen.md) | Quỹ đạo nguyên tử Hydro | Mặt cắt 2D hàm sóng Hydro \|ψ_nlm\|² với cầu điều hòa thực, đa thức Laguerre và tô màu pha. |
 | [phonon_lattice](phonon_lattice.md) | Mạng phonon 2D | Mạng vuông 2D khối lượng–lò xo: mode chuẩn, đường tán sắc và dao động nhiệt. |
 | [quantum](quantum.md) | Gói sóng lượng tử | Schrödinger 2D bằng tách bước Fourier: khe đôi, xuyên hầm rào, bẫy điều hòa. |
+| [quantum_walk](quantum_walk.md) | Bước đi lượng tử | Bước đi lượng tử lan truyền ballistic với giao thoa lượng tử, so sánh với bước đi ngẫu nhiên cổ điển. |
 | [quasicrystal](quasicrystal.md) | Quasicrystal & nhiễu xạ | Mẫu sóng phẳng bán tuần hoàn n tia và ảnh nhiễu xạ FFT tương ứng. |
 
 ## 7. Hỗn loạn & Phân dạng
@@ -94,6 +101,7 @@ Xem thêm:
 | [magnetic_pendulum](magnetic_pendulum.md) | Hỗn loạn con lắc từ | Quả lắc từ tính 2D chịu lực hút nam châm, tắt dần, kích tuần hoàn và lưu vực phân dạng. |
 | [mandelbulb](mandelbulb.md) | Phân dạng Mandelbulb 3D | Mandelbulb 3D dò tia bằng ước lượng khoảng cách với ánh sáng bóng và tô màu bẫy quỹ đạo. |
 | [raymarch3d](raymarch3d.md) | Fractal 3D dò tia hình cầu | Phòng trưng bày SDF 3D: Mandelbulb, Mandelbox, Menger, Gyroid và Nút xuyến. |
+| [rossler_attractor](rossler_attractor.md) | Hệ hút Rössler | Hệ Rössler 3D tích phân RK4: xoắn ốc nở ra rồi gập theo trục z tạo dải băng hỗn loạn. |
 
 ## 8. Vật lý thống kê & Nhiệt động
 

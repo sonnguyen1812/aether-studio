@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 87 registered simulations (all implemented), listed below.
+  - `sims/`: 89 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,7 +16,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (87 registered)
+## Simulations (89 registered)
 
 ### Gravity (8)
 
@@ -45,7 +45,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `porous_flow` | Darcy Flow in Porous Media | Field (RGBA) | 2D Darcy flow through heterogeneous porous media; permeability field, pressure Poisson solve, Darcy flux, and tracer transport; channeling, layered, fracture, seepage, injection presets |
 | `kelvin_helmholtz` | Kelvin–Helmholtz Instability | DrawList | 2D discrete point-vortex shear layer with regularized cores, billow roll-up, and vortex merging; classic, double shear, strong shear, low noise, turbulent presets |
 | `rayleigh_benard` | Rayleigh–Bénard Convection | Field (RGBA) | 2D Boussinesq thermal convection (96x64) between hot bottom and cold top plates: vorticity–temperature evolution, buoyancy forcing, conduction/onset/rolls/plumes/turbulent presets; temperature, vorticity, and speed views |
-| `rayleigh_taylor` | Rayleigh–Taylor Instability | Field (RGBA) | 2D variable-density Boussinesq vorticity–density solver (96x64) with heavy fluid over light fluid: buoyancy forcing `-g A ∂ρ/∂x`, viscosity/diffusion, cosine interface perturbation, mixing fraction; density, vorticity, and speed views |
+| `rayleigh_taylor` | Rayleigh–Taylor Instability | Field (RGBA) | Wave 35 full implementation: 2D variable-density Boussinesq vorticity–density solver (96x64) with heavy fluid over light fluid: buoyancy forcing `-g A ∂ρ/∂x`, viscosity/diffusion, cosine interface perturbation, mixing fraction; single-mode, multi-mode, bubble & spike, weak gravity, turbulent presets; density, vorticity, and speed views |
 
 ### Waves (3)
 
@@ -114,7 +114,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `raymarch3d` | 3D Raymarched Fractals | Field (RGBA) | Sphere-traced 3D SDF studio: Mandelbulb, Mandelbox, Menger sponge, Gyroid, Torus Knot; soft shadows and AO |
 | `mandelbulb` | Mandelbulb Fractal | Field (RGBA) | Raymarched 3D Mandelbulb via spherical-coordinate `z <- z^p + c` iteration and distance-estimator shading; orbit-trap and depth views, rotation, light angle; classic, cubic, high-detail, close-up, satellite presets |
 
-### Quantum (4)
+### Quantum (5)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `hydrogen` | Hydrogen Atom Orbitals | Field (RGBA) | Analytic hydrogenic ψ_nlm cross-sections (n ≤ 4) with Laguerre radial functions, real spherical harmonics, phase hue, nodal contours, hybrid superposition |
 | `gpe` | Bose-Einstein Condensate | Field (RGBA) | 2D Gross-Pitaevskii equation via Strang split-step Fourier on a 64x64 grid; vortex lattices, dark solitons, breathing/dipole modes, quantum turbulence |
 | `bloch` | Bloch Oscillations | DrawList | 1D tight-binding lattice wave packet under constant force `F` (Bloch oscillations `omega_B = F a / hbar`, Wannier-Stark localization, Landau-Zener tunneling); band/position/velocity views |
+| `quantum_walk` | Discrete Quantum Walk | DrawList | 1D discrete-time quantum walk (256 sites) with tunable coin `C(θ)` and shift `S`: ballistic spreading `σ ∝ t` vs classical `√t`, dephasing, phase view; Hadamard Ballistic, Grover Coin, Localized, Dephased, Wide Packet presets |
 
 ### Statistical (10)
 
@@ -138,7 +139,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `phonon_lattice` | 2D Phonon Lattice | DrawList | 2D coupled mass-spring lattice evolved with Velocity Verlet (square/triangular/honeycomb/diatomic); coherent wave packets, plane waves, local impulses, Langevin thermal bath, dispersion and equipartition metrics |
 | `ising_3d` | 3D Ising Model | DrawList | 10x10x10 cubic-lattice Metropolis Monte Carlo with spontaneous magnetization, domain walls, and ferromagnetic transition near `Tc ≈ 4.51 J`; ferromagnetic, critical, paramagnetic, domain wall, quench presets |
 
-### Mechanics (5)
+### Mechanics (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -147,6 +148,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `elastic_beam` | Elastic Beam Buckling | DrawList | Discrete elastica (bending stiffness + inextensible constraints), Verlet stepping, cantilever sag, Euler buckling, bridge sag, driven oscillator, snap arch |
 | `double_pendulum` | Double Pendulum Chaos | DrawList | Exact coupled Lagrangian double pendulum (explicit midpoint substeps), fading tip trail, energy/max-angle diagnostics; chaotic, small oscillation, flip, high energy, near separatrix presets |
 | `coupled_pendulums` | Coupled Pendulum Chain | DrawList | Chain of up to 48 pendulums linked by weak springs (symplectic Euler substeps): normal modes, beating energy transfer, dispersive wavepackets; fundamental, second, beat, localized, random presets |
+| `fpu_chain` | FPU Nonlinear Chain | DrawList | Fermi–Pasta–Ulam–Tsingou lattice of 128 masses with quadratic `α` and quartic `β` springs: mode energy spreading, Fermi recurrence, energy bar; alpha, beta, localized wavepacket, thermalized bath, recurrence presets |
 
 ### Emergence (3)
 
@@ -192,7 +194,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
-| `izhikevich_network` | Izhikevich Spiking Network | DrawList | 100-neuron Izhikevich spiking network with excitatory/inhibitory synapses, noise, and all-to-all coupling; tonic spiking, synchronized burst, asynchronous, chattering, fast spiking presets |
+| `izhikevich_network` | Izhikevich Spiking Network | DrawList | Wave 35 full implementation: 100-neuron Izhikevich spiking network with excitatory/inhibitory synapses, noise, and all-to-all coupling; tonic spiking, synchronized burst, asynchronous, chattering, fast spiking presets |
 | `fitzhugh_nagumo` | FitzHugh–Nagumo Excitable Medium | Field (RGBA) | 96x96 periodic two-variable FitzHugh–Nagumo nerve tissue (`∂v/∂t = v - v³/3 - w + D∇²v + I`, `∂w/∂t = ε(v + β - γw)`); traveling action potential, spiral wave, periodic oscillation, quiescent, refractory presets; membrane/recovery/both views |
 
 ### Geophysics (2)
@@ -320,7 +322,9 @@ Build the CLI with `cargo build --release -p aether-cli` and invoke `.\target\re
 - **Phenomenon explanations panel**: live "Hiện tượng & Giải thích" panel explaining the observed physics and mechanics for the active simulation.
 - **Lab Notebook**: save, restore, delete, and export simulation snapshots from the right rail; snapshots persist in `localStorage` (`aether-notebook-v1`) and export as `aether-notebook.json`.
 - **Offline caching (PWA)**: `web/sw.js` registers a service worker (cache `aether-v3`) that caches the app shell, WASM engine, fonts, and icon while bypassing `/credit.json`.
-- **Telemetry and export**: live metrics, primary telemetry plot, PNG and CSV export, URL hash state, random seed/parameter controls, preset cycling, keyboard shortcuts, and fullscreen.
+- **Telemetry, history & export**: live metrics, primary telemetry plot, **metrics history chart** with **CSV export** (`#metric-history-panel`), PNG and CSV export, and clipboard metrics CSV.
+- **Share link & command palette**: one-click **share link** copy (`#share-link-btn`) of the full URL state, and a searchable **command palette** (`Ctrl+K` or the `Lệnh` button) to jump to simulations or run actions.
+- **Controls**: URL hash state, random seed/parameter controls, preset cycling, keyboard shortcuts, and fullscreen.
 
 ## WASM Build Script
 
@@ -355,7 +359,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 87 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 89 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json
@@ -382,15 +386,43 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 
 ## Documentation
 
+**Learn & explore (EN / VI)**
+- [docs/user-guide.md](docs/user-guide.md) · [docs/huong-dan-vi.md](docs/huong-dan-vi.md) — studio layout, controls, shortcuts, and CLI usage.
+- [docs/tutorials-en/](docs/tutorials-en/) · [docs/tutorials-vi/](docs/tutorials-vi/) — topic-by-topic tutorials (astronomy, chaos, fluids, quantum, etc.).
+- [docs/exercises-en/](docs/exercises-en/) · [docs/bai-tap-vi/](docs/bai-tap-vi/) — hands-on practice exercises and challenges.
+- [docs/sims-en/](docs/sims-en/) · [docs/sims-vi/](docs/sims-vi/) — per-simulation guides for all 89 simulations (equations, parameters, presets, metrics).
+- [docs/chuyen-sau/](docs/chuyen-sau/) — deep dives on chaos, fluids, mechanics, quantum, EM/plasma, astronomy, statistical physics, biology/complex systems, methodology.
+- [docs/so-sanh/](docs/so-sanh/) — comparison tables across simulation families.
+- [docs/experiments.md](docs/experiments.md) · [docs/experiments-vi.md](docs/experiments-vi.md) — guided experiments and challenges.
+- [docs/references.md](docs/references.md) · [docs/tai-lieu-tham-khao.md](docs/tai-lieu-tham-khao.md) — annotated references and further reading.
+
+**Teaching & assessment (EN / VI)**
+- [docs/teaching-guide.md](docs/teaching-guide.md) · [docs/giao-an-giang-day-vi.md](docs/giao-an-giang-day-vi.md) — practical lesson plans.
+- [docs/lab-workbook.md](docs/lab-workbook.md) · [docs/so-tay-thi-nghiem-vi.md](docs/so-tay-thi-nghiem-vi.md) — lab workbook.
+- [docs/sample-exams.md](docs/sample-exams.md) · [docs/de-thi-mau-vi.md](docs/de-thi-mau-vi.md) — two sample exams.
+- [docs/curriculum.md](docs/curriculum.md) · [docs/lo-trinh-hoc-tap-vi.md](docs/lo-trinh-hoc-tap-vi.md) — 8-week self-study curriculum.
+
+**Reference & guides (EN / VI)**
+- [docs/cheatsheet.md](docs/cheatsheet.md) · [docs/cheatsheet-vi.md](docs/cheatsheet-vi.md) — quick reference cheatsheets.
+- [docs/faq.md](docs/faq.md) · [docs/faq-vi.md](docs/faq-vi.md) — frequently asked questions.
+- [docs/glossary.md](docs/glossary.md) · [docs/thuat-ngu-vi.md](docs/thuat-ngu-vi.md) — physics, math, and Aether glossary.
+- [docs/numerical-methods.md](docs/numerical-methods.md) · [docs/phuong-phap-so-vi.md](docs/phuong-phap-so-vi.md) — survey of numerical methods.
+- [docs/code-tour.md](docs/code-tour.md) · [docs/code-tour-vi.md](docs/code-tour-vi.md) — guided tour of the Rust and web source code.
+- [docs/wasm-internals.md](docs/wasm-internals.md) · [docs/wasm-internals-vi.md](docs/wasm-internals-vi.md) · [docs/wasm-abi.md](docs/wasm-abi.md) — WASM memory layout, C ABI, and build internals.
+- [docs/cli-server-guide.md](docs/cli-server-guide.md) · [docs/cli.md](docs/cli.md) — CLI and local server practical guide.
+- [docs/benchmarks.md](docs/benchmarks.md) · [docs/benchmark-report.md](docs/benchmark-report.md) · [docs/benchmark-report-vi.md](docs/benchmark-report-vi.md) — benchmarking methodology and architecture performance report.
+- [docs/performance.md](docs/performance.md) — performance architecture, internal resolution caps, spatial acceleration, profiling commands, known limits.
+- [docs/khac-phuc-su-co-vi.md](docs/khac-phuc-su-co-vi.md) — troubleshooting guide (Vietnamese).
+- [docs/contributing.md](docs/contributing.md) · [docs/dong-gop-vi.md](docs/dong-gop-vi.md) — contribution guide.
+
+**Architecture, simulation & slime mold reference**
 - [docs/architecture.md](docs/architecture.md) — engine contracts, render modes, WASM ABI.
 - [docs/physics.md](docs/physics.md) — algorithms, equations, and invariants.
-- [docs/user-guide.md](docs/user-guide.md) — studio layout, keyboard shortcuts, and CLI examples.
-- [docs/benchmarks.md](docs/benchmarks.md) — timing and conservation methodology, CLI commands, result tables.
-- [docs/performance.md](docs/performance.md) — performance architecture, internal resolution caps, spatial acceleration, profiling commands, known limits.
-- [docs/design.md](docs/design.md) — studio visual system, tokens, typography, accessibility, anti-slop rules.
-- [docs/experiments.md](docs/experiments.md) — guided experiments and challenges.
 - [docs/simulations.md](docs/simulations.md) — detailed controls, presets, metrics, and experiment notes.
 - [docs/simulations-extended.md](docs/simulations-extended.md) — extended simulation reference.
-- [docs/slime-mold.md](docs/slime-mold.md) — Physarum polycephalum slime mold simulation reference.
-- [docs/slime-mold-vi.md](docs/slime-mold-vi.md) — tài liệu mô phỏng nấm nhầy Physarum polycephalum (tiếng Việt).
+- [docs/design.md](docs/design.md) — studio visual system, tokens, typography, accessibility, anti-slop rules.
+- [docs/slime-mold.md](docs/slime-mold.md) · [docs/slime-mold-vi.md](docs/slime-mold-vi.md) — Physarum polycephalum simulation reference.
+- [docs/slime-mold-lab.md](docs/slime-mold-lab.md) · [docs/slime-mold-lab-vi.md](docs/slime-mold-lab-vi.md) — slime mold lab worksheets.
+- [docs/slime-mold-faq.md](docs/slime-mold-faq.md) · [docs/slime-mold-faq-vi.md](docs/slime-mold-faq-vi.md) — slime mold FAQ.
+- [docs/slime-mold-math-notes.md](docs/slime-mold-math-notes.md) — slime mold mathematical notes.
 - [CHANGELOG.md](CHANGELOG.md) — version and phase history.

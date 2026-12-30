@@ -4,17 +4,22 @@ Aether is a browser-based computational physics studio with 80 registered simula
 
 ## Interface layout
 
-- **Top bar**: Aether brand; simulation dropdown (`#sim-select`) with the active category label and a star button to favorite the current simulation; on narrow screens "Simulations" and "Controls" buttons toggle the left and right rails; FPS badge; credit monitor badge (`/credit.json`, refreshed every 15 s); language toggle button (`L`); theme toggle button (dark oxidized-copper / Archive Paper light, persisted in `localStorage` as `aether-theme`); and transport buttons: Step (`.`), Play/Pause (`Space`), Reset (`R`), Fullscreen (`F`).
+- **Top bar**: Aether brand; simulation dropdown (`#sim-select`) with the active category label and a star button to favorite the current simulation; on narrow screens "Simulations" and "Controls" buttons toggle the left and right rails; FPS badge; credit monitor badge (`/credit.json`, refreshed every 15 s); language toggle button (`L`); command palette button ("Lệnh" / "Command", `Ctrl+K`); share link button ("Chia sẻ liên kết" / "Share link"); theme toggle button (dark oxidized-copper / Archive Paper light, persisted in `localStorage` as `aether-theme`); and transport buttons: Step (`.`), Play/Pause (`Space`), Reset (`R`), Fullscreen (`F`).
 - **Left rail**: search box (`/` focuses it; matches name, category, ID, and Vietnamese text), a "Favorites only" filter button, and the simulation list grouped into Recent (up to 6), Favorites (up to 64), and discipline/category groups. A footer lists the Space, R, `.` and F hints.
 - **Stage (center)**: the simulation canvas (`#sim-canvas`) with a loading overlay; beneath it a strip showing the governing equation and live metric pills.
 - **Right rail** (top to bottom):
-  - **Presets**: saved starting configurations; the active preset is highlighted and editing any parameter clears the highlight.
+  - **Presets**: saved starting configurations; the active preset is highlighted, clicking one resets the plot history, and editing any parameter clears the highlight.
   - **Parameters**: sliders, toggles, and dropdowns that update the simulation live.
   - **Palette**: field colormap selector with 12 choices (viridis, inferno, plasma, magma, turbo, coolwarm, ocean, fire, neon, copper, cyanotype, grayscale); `P` cycles them.
   - **Telemetry**: primary metric header with current value, a history plot of the last 90 samples, a "Copy metrics" CSV button, and the current metrics table.
+  - **Metric history**: dedicated live chart of the primary metric (up to 300 samples) with an "Export CSV" ("Xuất CSV") button that downloads `metric-history-<sim>.csv` with columns `step,metric,value`.
   - **Export**: Export PNG, Export CSV, Export State, Import State (JSON), Record, Copy URL, Randomize seed, Randomize params, Next preset.
   - **Lab Notebook**: Save snapshot, Export Notebook, Import Notebook, Clear, and the saved snapshot list (each entry has Restore and Delete).
   - **Description** and **Phenomenon & Explanation** ("Hiện tượng & Giải thích"): per-simulation description and physics explanation, split into paragraphs and updated when switching simulations or language.
+
+## Command palette (`Ctrl+K` / `Cmd+K`)
+
+Press `Ctrl+K` (or `Cmd+K` on macOS) — also available via the top bar "Lệnh" / "Command" button — to open the command palette. It works even while focus is inside an input. Type to search across all simulations (name, category, ID, description, and localized text) and quick actions: toggle language, export state JSON, copy share link, reset simulation, toggle theme, open help, toggle the metrics chart plot visibility, and play/pause. Use `ArrowUp` / `ArrowDown` to move, `Enter` to run, `Tab` to cycle focus, or `Esc` to close.
 
 ## Language toggle (VI/EN)
 
@@ -36,7 +41,9 @@ The interface defaults to Vietnamese (`vi`). Toggle with the top bar button or t
 | `/` | Focus the simulation search box |
 | `P` | Cycle the field colormap |
 | `?` | Open / close the help overlay |
-| `Escape` | Close the help overlay |
+| `Ctrl+K` / `Cmd+K` | Open / close the command palette (works while typing) |
+| `↑` / `↓`, `Enter` | Navigate and run the selected command palette item (when open) |
+| `Escape` | Close the command palette or help overlay |
 
 Shortcuts are ignored while focus is inside an input, select, or textarea, and when Ctrl, Cmd, or Alt is held. Changing a simulation's `behavior_mode`, `agents`, or `seed` resets that simulation.
 
@@ -46,7 +53,8 @@ Pointer down, move, and up events, plus mouse wheel, are forwarded to the WASM e
 
 ## Sharing state, export, and Lab Notebook
 
-- **URL state**: simulation ID, colormap, preset, and non-default parameters are serialized into the URL hash (`#sim=...&colormap=...&preset=...&p.<key>=...`) and update live; "Copy URL" copies the shareable link.
+- **Share / deep-link URL**: Aether supports both query-string deep links (`?sim=<id>&preset=<preset>&lang=<vi|en>`) and a live hash state (`#sim=...&colormap=...&preset=...&p.<key>=...`) that updates as you change simulations, presets, colormap, or parameters. On load, `?sim=`, `?preset=`, and `?lang=` are applied first, then any hash state overrides them. The top bar **Share link** button ("Chia sẻ liên kết") and **Copy URL** in the Export panel both copy the shareable `?sim=&preset=&lang=` link to the clipboard with a toast confirmation.
+- **Metric history CSV**: The **Metric history** panel displays a live chart of the primary metric (up to 300 samples); **Export CSV** downloads `metric-history-<sim>.csv` with columns `step,metric,value` (shows a toast error if no samples yet).
 - **Export PNG**: downloads `aether-<sim>.png` of the current rendered canvas frame.
 - **Export CSV**: downloads `aether-<sim>-telemetry.csv` with columns `timestamp_ms,iso_timestamp,<plotKey>` for the telemetry plot history (up to 90 points).
 - **Record**: samples every 200 ms into `aether-recording-<sim>-<timestamp>.csv` with columns `time_s,metric_key,value` (the plot series plus all current metrics); click again to stop and download.

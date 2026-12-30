@@ -1,6 +1,6 @@
 # Aether Simulations Reference
 
-Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 74 simulations in the 87-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
+Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 76 simulations in the 89-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
 Each section documents the governing equations, numerical scheme, stability and accuracy properties, controls (key, label, range, default, unit), presets, live metrics, pointer interactions, and suggested experiments.
 
 Units marked with `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left button, `2` = right button.
@@ -994,12 +994,14 @@ Changing `count` resets and respawns the flock.
 | `lotka_volterra` | Lotka–Volterra Predator–Prey | Complex Systems | DrawList | RK4 coupled ODEs (8 substeps, h <= 0.02) | Prey |
 | `chua_circuit` | Chua's Circuit | Chaos | DrawList | RK4 piecewise-linear Chua diode (12 substeps, h <= 0.01) | x |
 | `coupled_pendulums` | Coupled Pendulum Chain | Mechanics | DrawList | Symplectic Euler coupled pendulums (4 substeps, h <= 0.01) | Total Energy |
-| `izhikevich_network` | Izhikevich Spiking Network | Neuroscience | DrawList | 100-neuron Izhikevich ODEs (Euler, all-to-all spikes) | Firing Rate |
+| `izhikevich_network` | Izhikevich Spiking Network | Neuroscience | DrawList | Wave 35 full implementation: 100-neuron Izhikevich ODEs (Euler, all-to-all spikes) | Firing Rate |
 | `three_body` | Three-Body Problem | Gravity | DrawList | Direct softened 3-body gravity (8 substeps, h <= 0.005) | Energy |
 | `fitzhugh_nagumo` | FitzHugh–Nagumo Excitable Medium | Neuroscience | Field | Explicit Euler 2D FitzHugh–Nagumo (96x96 periodic) | Excited Fraction |
 | `mandelbulb` | Mandelbulb Fractal | Fractals | Field | Spherical-coordinate raymarched Mandelbulb DE | Mean Iterations |
 | `rossler_attractor` | Rössler Attractor | Chaos | DrawList | RK4 Rössler system (12 substeps, 3D projection) | z |
-| `rayleigh_taylor` | Rayleigh–Taylor Instability | Fluid | Field | Variable-density vorticity–density Boussinesq (96x64) | Mixing Fraction |
+| `rayleigh_taylor` | Rayleigh–Taylor Instability | Fluid | Field | Wave 35 full implementation: Variable-density vorticity–density Boussinesq (96x64) | Mixing Fraction |
+| `fpu_chain` | FPU Nonlinear Chain | Mechanics | DrawList | Velocity Verlet FPU lattice (128 masses, α/β springs) | Recurrence |
+| `quantum_walk` | Discrete Quantum Walk | Quantum | DrawList | 1D discrete-time coin + shift quantum walk (256 sites) | Spread (σ) |
 
 ---
 

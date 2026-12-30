@@ -304,8 +304,9 @@ chuột phải/kéo đóng dấu `repel` (bán kính 8 ô; không tác động �
 - **TN3 — Tắt dần và kích xung:** Trên `beat`, quét `Damping` = 0 / 0.02 / 0.1; click một con lắc giữa chuỗi để bơm xung `omega += 2.0`. Ghi `Total Energy`, `Max Angle` theo Steps và so sánh tốc độ tắt.
 
 ### W11 — `izhikevich_network` (Mạng thần kinh Izhikevich)
+- **Bản cài đặt đầy đủ Wave 35:** các preset tạo đúng chế độ mạng riêng biệt (xung đều, bùng nổ đồng bộ, bất đồng bộ, rung nhịp, xung nhanh).
 - **Điều khiển:** `Excitatory Ratio` (0.5–0.95, mặc định 0.8), `Input Current` (0–15, mặc định 5.0), `Noise` (0–5, mặc định 1.0), `Synaptic Coupling` (0–2, mặc định 0.5), `Time Scale`, `Seed`. **Chỉ số:** `Firing Rate`, `Sync Index`, `Mean Voltage`, `Steps`. **Chuột:** click đặt `v[i] = 30` gây spike tức thời.
-- **TN1 — Đáp ứng theo dòng vào:** Chọn `tonic_spiking` (lưu ý: các preset hiện chỉ reset mạng với cùng bộ điều khiển mặc định; chế độ khác biệt tạo bởi các slider). Quét `Input Current` = 0 / 2 / 5 / 10; ghi `Firing Rate`, `Mean Voltage` tại Steps 100/300.
+- **TN1 — Đáp ứng theo dòng vào:** Chọn `tonic_spiking`; quét `Input Current` = 0 / 2 / 5 / 10; ghi `Firing Rate`, `Mean Voltage` tại Steps 100/300.
 - **TN2 — Đồng bộ theo ghép synapse và nhiễu:** Chọn `synchronized_burst`, quét `Synaptic Coupling` = 0 / 0.5 / 1.5 và `Noise` = 0 / 1 / 3. Ghi `Sync Index`, `Firing Rate`; ghép mạnh làm spike đồng loạt, nhiễu cao phá đồng bộ.
 - **TN3 — Tỉ lệ excitatory và kích thích cục bộ:** Thử `Excitatory Ratio` = 0.5 / 0.8 / 0.95 (với `Noise` 1.0, `Coupling` 0.5); click vài nơ-ron để tạo spike lan truyền; so sánh `Firing Rate`, `Sync Index`, `Mean Voltage`.
 
@@ -326,3 +327,28 @@ chuột phải/kéo đóng dấu `repel` (bán kính 8 ô; không tác động �
 - **TN1 — So sánh preset hình học:** Chạy `classic` (p 8, iter 8, zoom 1.6), `power3` (p 3, iter 9, zoom 1.8), `detail` (p 8, iter 12, zoom 1.7). Ghi `Power`, `Mean Iterations`, `Surface Fraction`; đổi `View Mode` shaded/orbit/depth để so sánh bề mặt, màu orbit trap và độ sâu lặp.
 - **TN2 — Zoom, xoay và chiếu sáng:** Chạy `zoom` (p 8, iter 10, zoom 3.0) và `satellite` (p 9, iter 10, zoom 2.2). Kéo chuột xoay góc nhìn, lăn chuột đổi zoom; quét `Iterations` 6 → 12 và `Light Angle` 45° / 135° / 225°, ghi `Mean Iterations`, `Surface Fraction`.
 - **TN3 — Quét số mũ Power:** Ở zoom 1.6, iter 8, quét `Mandelbulb Power` = 2 / 3 / 8 / 9 / 12. Quan sát hình thái thay đổi và ghi `Mean Iterations`, `Surface Fraction` để thấy độ phức tạp tăng theo p.
+
+---
+
+## Thí nghiệm cho các mô phỏng Wave 35
+
+> Các thí nghiệm dưới đây dùng đúng preset, nút điều khiển và chỉ số trong `crates/aether-core/src/sims/`.
+> Với mỗi mô phỏng: 2–3 thí nghiệm có chỉ dẫn; ghi số tại các mốc Steps cố định và chỉ đổi một tham số mỗi lần.
+
+### W15 — `rayleigh_taylor` (Bất ổn định Rayleigh–Taylor — bản cài đặt đầy đủ Wave 35)
+- **Điều khiển:** `Atwood Number` (0.1–0.95, mặc định 0.6), `Gravity` (0.1–3.0, mặc định 1.0), `Viscosity` (0.005–0.2), `Diffusion` (0.001–0.05), `Perturbation` (0–0.3), `Time Scale`, `View Mode` (Density / Vorticity / Speed), `Seed`. **Chỉ số:** `Mixing Fraction`, `Steps`. **Chuột:** trái lật mật độ 5×5 ô và cộng xoáy +3.0.
+- **TN1 — Số Atwood và tốc độ nổi:** Chạy `single_mode` (atwood 0.6, gravity 1.0) rồi `bubble_spike`; quét `Atwood Number` = 0.1 / 0.6 / 0.95 và `Gravity` = 0.2 / 1.0 / 3.0. Ghi `Mixing Fraction` tại cùng Steps; tăng tích `g·A` làm bong bóng nấm và ngón tay chìm nhanh hơn.
+- **TN2 — Nhớt, khuếch tán và giao diện:** Trên `single_mode`, quét `Viscosity` = 0.005 / 0.02 / 0.2 và `Diffusion` = 0.001 / 0.005 / 0.05; chuyển `View Mode` density/vorticity/speed để quan sát độ sắc nét của ngón tay và dải xoáy.
+- **TN3 — Nhiều ngón tay và kích tạo cục bộ:** So sánh `single_mode`, `multi_mode`, `turbulent` và `weak_gravity`; đặt `Perturbation` = 0 rồi click chuột trái để tạo bong bóng/ngón tay cục bộ; ghi `Mixing Fraction`.
+
+### W16 — `fpu_chain` (Chuỗi phi tuyến FPU)
+- **Điều khiển:** `Quadratic Nonlinearity α` (0–1, mặc định 0.25), `Quartic Nonlinearity β` (0–1, mặc định 0.0), `Damping` (0–0.05), `Time Scale`, `View Mode` (Displacement / Velocity / Energy Density), `Seed`. **Chỉ số:** `Recurrence`, `Total Energy`, `Kinetic Energy`, `Potential Energy`, `Energy Drift`, `Max Displacement`, `Steps`. **Chuột:** click trái truyền xung vận tốc cục bộ cho 5 khối lượng quanh vị trí click.
+- **TN1 — Tái hiện Fermi:** Chạy `recurrence` (α 0.25, β 0.15, damping 0) và theo dõi `Recurrence` giảm rồi trở lại gần 1.0; ghi `Recurrence`, `Max Displacement`, `Energy Drift` tại các mốc Steps.
+- **TN2 — Alpha so với Beta:** So sánh `alpha_chain` (α 0.25, β 0) và `beta_chain` (α 0, β 0.3); quan sát bất đối xứng đỉnh/đáy ở α và đối xứng ở β; đặt α = β = 0 để kiểm chứng mode chuẩn không trao đổi năng lượng.
+- **TN3 — Gói xung, tắm nhiệt và tắt dần:** Chạy `localized_packet` rồi `thermal`; tăng `Damping` lên 0.02 và ghi `Total Energy`, `Energy Drift` suy giảm theo thời gian; click chuột trái để bơm xung cục bộ.
+
+### W17 — `quantum_walk` (Bước đi lượng tử rời rạc)
+- **Điều khiển:** `Coin Angle θ` (0–1.57 rad, mặc định 0.785), `Decoherence` (0–0.3), `Initial Width` (0–20), `Time Scale`, `View Mode` (Probability / Phase), `Seed`. **Chỉ số:** `Spread (σ)`, `Mean Position`, `Norm`, `Peak Probability`, `Inverse IPR`, `Entropy`, `Steps`. **Chuột:** click trái di chuyển tâm gói sóng ban đầu rồi đặt lại.
+- **TN1 — Lan truyền ballistic so với khuếch tán:** Chạy `hadamard_ballistic` (θ = π/4, decoherence 0) và ghi `Spread (σ)` theo Steps (σ ∝ t); chuyển sang `decoherent` (decoherence 0.12) để thấy chuyển sang khuếch tán σ ∝ √t và `Norm` giữ ≈ 1.
+- **TN2 — Góc coin và định xứ kiểu Zeno:** So sánh `hadamard_ballistic`, `grover_coin` và `localized` (θ = 0.001); quét `Coin Angle` 0 → 1.57 và ghi `Spread (σ)`, `Peak Probability`, `Inverse IPR`; đổi `View Mode` probability/phase.
+- **TN3 — Độ rộng gói ban đầu và entropy:** So sánh `wide_packet` (initial_width 8) với `hadamard_ballistic`; theo dõi `Spread (σ)`, `Entropy`, `Mean Position`; click chuột trái ở các vị trí khác nhau để đổi tâm gói và tăng `Time Scale` 0.25 → 4.0.

@@ -1,19 +1,19 @@
 # Danh mục mô phỏng vật lý Aether (Tiếng Việt)
 
-Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `aether-core`, được phân nhóm theo lĩnh vực vật lý. Mọi mã định danh (`id`), tên gọi tiếng Việt và phương trình chi phối được đối chiếu trực tiếp từ `META` trong `crates/aether-core/src/sims/*.rs` và tệp dịch `web/i18n_sims_*.js`.
+Tài liệu liệt kê đầy đủ **89 mô phỏng** hiện có trong lõi `aether-core`, được phân nhóm theo lĩnh vực vật lý. Mọi mã định danh (`id`), tên gọi tiếng Việt và phương trình chi phối được đối chiếu trực tiếp từ `META` trong `crates/aether-core/src/sims/*.rs` và tệp dịch `web/i18n_sims_*.js`.
 
 ## Mục lục theo nhóm lĩnh vực
 
-1. [Trọng lực, Thiên văn & Thuyết tương đối](#1-trọng-lực-thiên-văn--thuyết-tương-đối) — 8 mô phỏng
-2. [Cơ học cổ điển & Vật rắn biến dạng](#2-cơ-học-cổ-điển--vật-rắn-biến-dạng) — 6 mô phỏng
-3. [Chất lưu & Thủy động lực](#3-chất-lưu--thủy-động-lực) — 9 mô phỏng
+1. [Trọng lực, Thiên văn & Thuyết tương đối](#1-trọng-lực-thiên-văn--thuyết-tương-đối) — 9 mô phỏng
+2. [Cơ học cổ điển & Vật rắn biến dạng](#2-cơ-học-cổ-điển--vật-rắn-biến-dạng) — 7 mô phỏng
+3. [Chất lưu & Thủy động lực](#3-chất-lưu--thủy-động-lực) — 10 mô phỏng
 4. [Sóng, Âm học & Soliton](#4-sóng-âm-học--soliton) — 4 mô phỏng
 5. [Quang học](#5-quang-học) — 2 mô phỏng
-6. [Điện từ, Plasma & Từ học](#6-điện-từ-plasma--từ-học) — 6 mô phỏng
-7. [Vật lý lượng tử & Nguyên tử](#7-vật-lý-lượng-tử--nguyên-tử) — 4 mô phỏng
+6. [Điện từ, Plasma & Từ học](#6-điện-từ-plasma--từ-học) — 7 mô phỏng
+7. [Vật lý lượng tử & Nguyên tử](#7-vật-lý-lượng-tử--nguyên-tử) — 5 mô phỏng
 8. [Nhiệt động lực học & Truyền nhiệt](#8-nhiệt-động-lực-học--truyền-nhiệt) — 2 mô phỏng
 9. [Vật lý thống kê & Động lực phân tử](#9-vật-lý-thống-kê--động-lực-phân-tử) — 10 mô phỏng
-10. [Hỗn loạn & Động lực phi tuyến](#10-hỗn-loạn--động-lực-phi-tuyến) — 5 mô phỏng
+10. [Hỗn loạn & Động lực phi tuyến](#10-hỗn-loạn--động-lực-phi-tuyến) — 6 mô phỏng
 11. [Hóa học, Hoa văn & Phát sinh hình thái](#11-hóa-học-hoa-văn--phát-sinh-hình-thái) — 7 mô phỏng
 12. [Tăng trưởng, Sinh học & Tập thể](#12-tăng-trưởng-sinh-học--tập-thể) — 7 mô phỏng
 13. [Hệ phức hợp & Địa vật lý](#13-hệ-phức-hợp--địa-vật-lý) — 8 mô phỏng
@@ -33,6 +33,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `blackhole` | Thấu kính hấp dẫn lỗ đen | `alpha = 4GM/(c^2 b), b_crit = (3*sqrt(3)/2) Rs, theta_E = sqrt(4 Rs / D)` | Bẻ cong tia sáng Schwarzschild từng điểm ảnh: bóng đen, vòng photon, vòng Einstein, thấu kính nền sao và đĩa bồi tụ Doppler. |
 | `grav_wave` | Sóng hấp dẫn Chirp | `f_orb = sqrt(GM/a^3), h ~ (M/a)/D, da/dt = -(64/5) m1 m2 M / a^3` | Hệ sao đôi gọn xoắn vào nhau phát sóng hấp dẫn tứ cực với tần số chirp tăng dần. |
 | `relativity` | Hiệu ứng Doppler tương đối | `D = 1 / (γ (1 − β cos θ)), γ = 1 / √(1 − β²)` | Mặt sóng ánh sáng từ nguồn chuyển động tương đối tính: co Lorentz, dịch Doppler, quang sai và đồng hồ giãn thời gian. |
+| `orbital_resonance` | Cộng hưởng quỹ đạo (3 vật thể hạn chế) | `r'' = -GM_sun r / \|r\|^3 + GM_p [(r_p - r)/\|r_p - r\|^3 - r_p/R_p^3]` | Vành đai tiểu hành tinh dưới Mặt Trời và hành tinh kiểu Sao Mộc: khe Kirkwood, bẫy Trojan L4/L5, cộng hưởng 3:2 Plutinos. |
 
 ## 2. Cơ học cổ điển & Vật rắn biến dạng
 
@@ -44,6 +45,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `elastic_beam` | Oằn dầm đàn hồi | `ρ A ü = ∂/∂x(EI ∂²u/∂x²) + ρ A g, \|p_{i+1} - p_i\| = L0` | Thanh đàn hồi rời rạc biến dạng lớn (elastica): võng công-xôn, oằn Euler, võng cầu và vòm bật vượt (snap-through). |
 | `rigid_body` | Động lực học vật rắn | `I₁ω̇₁ = (I₂−I₃)ω₂ω₃ + τ₁, q̇ = ½ q ⊗ (0, ω)` | Phương trình Euler 3D không mô-men với định hướng quaternion, hiệu ứng lật Dzhanibekov, trục quán tính chính và chẩn đoán năng lượng. |
 | `magnetic_pendulum` | Hỗn loạn con lắc từ | `a = -k*pull*r - c*v + sum s*(m_i - r)/(\|m_i - r\|^2 + eps^2)^(3/2)` | Quả lắc từ 2D với vệt chuyển động và bản đồ lưu vực hút phân dạng. |
+| `fpu_chain` | Chuỗi phi tuyến FPU | `q̈ᵢ = (qᵢ₊₁ − 2qᵢ + qᵢ₋₁) + α[(qᵢ₊₁−qᵢ)² − (qᵢ−qᵢ₋₁)²] + β[(qᵢ₊₁−qᵢ)³ − (qᵢ−qᵢ₋₁)³]` | Mạng Fermi–Pasta–Ulam–Tsingou 128 khối lượng với lò xo bậc hai/bậc bốn: lan truyền năng lượng và tái hiện Fermi. |
 
 ## 3. Chất lưu & Thủy động lực
 
@@ -58,6 +60,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `shock_tube` | Ống sốc Euler 1D | `∂U/∂t + ∂F(U)/∂x = 0, U = [ρ, ρu, E], F = [ρu, ρu² + p, u(E + p)], p = (γ-1)(E - ρu²/2)` | Phương trình Euler nén được 1D với thông lượng HLL và CFL: sóng sốc, mặt tiếp xúc và sóng hiếm hiện trên đồ thị không-thời gian. |
 | `porous_flow` | Dòng Darcy trong môi trường xốp | `div(K grad p) = 0, v = -(K/mu) grad p` | Dòng Darcy 2D qua môi trường xốp không đồng nhất kèm vận chuyển thuốc nhuộm thụ động. |
 | `ocean_wave` | Sóng biển phi tuyến | `omega^2 = g*k + sigma*k^3` | Phổ sóng biển Stokes/Gerstner có phân tán trọng lực - mao dẫn, nổi phao theo quỹ đạo và nhiễu xung. |
+| `rayleigh_taylor` | Bất ổn định Rayleigh–Taylor | `∂ω/∂t + u·∇ω = ν∇²ω − g A ∂ρ/∂x, ∂ρ/∂t + u·∇ρ = κ∇²ρ, ∇²ψ = −ω` | Bản cài đặt đầy đủ Wave 35: chất lưu nặng trên chất lưu nhẹ cuộn thành bong bóng nấm và ngón tay, theo dõi phân số trộn. |
 
 ## 4. Sóng, Âm học & Soliton
 
@@ -85,6 +88,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `plasma_pic` | Plasma PIC (1D) | `dE/dx = rho - n0, dv/dt = E, dx/dt = v` | Mô phỏng particle-in-cell tĩnh điện 1D tuần hoàn với phân bổ CIC, trường E từ Poisson và bước leapfrog. |
 | `mhd` | Thủy động lực học từ (MHD) | `ω_t + {ψ,ω} = {A,j} + ν∇²ω, A_t + {ψ,A} = η∇²A` | MHD không nén được 2D dạng độ xoáy - thông lượng từ (ω, A) với bộ giải Poisson phổ. |
 | `spin_wave` | Sóng spin & magnon | `ds_i/dt = -s_i × H_eff - α s_i × (s_i × H_eff), H_eff = J(s_{i-1}+s_{i+1}) + B ẑ + K(s_i·e)e + h_drive` | Chuỗi spin Heisenberg cổ điển 1D tiến hóa theo Landau-Lifshitz-Gilbert dưới trao đổi, trường Zeeman, dị hướng, tắt dần và kích từ dao động. |
+| `maxwell_2d` | Maxwell FDTD 2D | `∂Hx/∂t = -∂Ez/∂y, ∂Hy/∂t = ∂Ez/∂x, ∂Ez/∂t = (1/ε)(∂Hy/∂x - ∂Hx/∂y - Jz)` | FDTD TMz lưới Yee 2D: giao thoa hai khe, thấu kính điện môi, ống dẫn sóng, khoang cộng hưởng và tán xạ. |
 
 ## 7. Vật lý lượng tử & Nguyên tử
 
@@ -94,6 +98,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `hydrogen` | Quỹ đạo nguyên tử Hydro | `ψ_nlm(r,θ,φ) = R_nl(r) Y_lm(θ,φ), E_n = -13.6 / n² eV` | Mặt cắt 2D hàm sóng hydro \|ψ_nlm\|² với cầu điều hòa thực, đa thức Laguerre xuyên tâm, pha theo màu và đường đồng mức nút. |
 | `gpe` | Ngưng tụ Bose–Einstein | `i ∂ψ/∂t = [-1/2 ∇² + g\|ψ\|² + V(r)] ψ` | Phương trình Gross-Pitaevskii 2D giải bằng split-step Fourier: khắc xoáy lượng tử, soliton tối, mode thở, dao động lưỡng cực và rối lượng tử. |
 | `bloch` | Dao động Bloch | `i ∂ψ/∂t = [-1/2 ∂²/∂x² + V₀ cos(2πx/a) - F x] ψ` | Gói sóng lượng tử 1D trên vòng tuần hoàn dưới mạng cosin và lực hằng, giải bằng split-step Fourier. |
+| `quantum_walk` | Bước đi lượng tử rời rạc | `\|ψ(t+1)⟩ = S · (I ⊗ C(θ)) \|ψ(t)⟩, C(θ)=[[cosθ, sinθ],[sinθ, −cosθ]], S\|x,L⟩=\|x−1,L⟩, S\|x,R⟩=\|x+1,R⟩` | Bước đi lượng tử 1D với toán tử coin điều chỉnh được: lan truyền ballistic σ ∝ t và chuyển sang khuếch tán khi khử kết hợp. |
 
 ## 8. Nhiệt động lực học & Truyền nhiệt
 
@@ -126,6 +131,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `chaos_map` | Ánh xạ hỗn loạn & phân nhánh | `x_{n+1} = r x_n (1 − x_n); Hénon: x' = 1 − a x² + y, y' = 0.3x; Standard: p' = p + K sin θ` | Các ánh xạ hỗn loạn rời rạc: phân nhánh logistic, đường Lyapunov, quỹ đạo mạng nhện, ánh xạ Hénon, chuẩn và lều. |
 | `billiards` | Bi-a hỗn loạn | `p(t+dt) = p + v dt, v' = v − 2(v·n)n (\|v\| conserved)` | Bi-a hỗn loạn 2D trên bàn Sinai vuông, sân vận động Bunimovich, tròn, nấm và tam giác Sinai: phản xạ đàn hồi bảo toàn tốc độ trong khi quỹ đạo lân cận tách theo hàm mũ. |
 | `chua_circuit` | Mạch Chua | `x' = α(y − x − f(x)), y' = x − y + z, z' = −βy, f(x) = m1 x + ½(m0 − m1)(\|x+1\| − \|x−1\|)` | Mạch hỗn loạn tự trị với diode Chua tuyến tính từng khúc tạo hấp dẫn hai cuộn (double-scroll) trong không gian pha 3D. |
+| `rossler_attractor` | Hấp dẫn Rössler | `dx/dt = −y − z, dy/dt = x + a y, dz/dt = b + z(x − c)` | Hấp dẫn hỗn loạn một cuộn với đỉnh z nhọn, nhân đôi chu kỳ và chế độ phễu. |
 
 ## 11. Hóa học, Hoa văn & Phát sinh hình thái
 
@@ -150,7 +156,7 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 | `physarum` | Nấm nhầy Physarum | `∂Φ/∂t = D∇²Φ − δΦ + Σ q·δ(x−x_i), θ' = θ + Δθ·sign(Φ_R − Φ_L)` | Hàng nghìn tác nhân nấm nhầy cảm nhận hóa chất ở ba góc, bám mạnh nhất, tiết pheromone và khuếch tán trên lưới tuần hoàn. |
 | `slime_mold` | Nấm nhầy (Physarum polycephalum) | `dD/dt = \|Q\|^γ − μD, Q = (D/L)Δp, ∂Φ/∂t = D∇²Φ − δΦ + deposit, θ' = θ ± Δθ` | Thể biến dạng Physarum polycephalum: tập thể săn hóa hướng hóa tăng cường mạch, mạng dòng chảy thích nghi Tero–Nakagaki giải mê cung và bộ nhớ tập nhiễm. |
 | `fitzhugh_nagumo` | Môi trường kích hoạt FitzHugh–Nagumo | `∂v/∂t = v − v³/3 − w + D∇²v + I, ∂w/∂t = ε(v + β − γw)` | Mô hình dây thần kinh hai biến FitzHugh–Nagumo trên mô 2D: xung điện thế hoạt động lan truyền, đuôi trơ và sóng xoắn quay. |
-| `izhikevich_network` | Mạng Nơ-ron Tăng Vọt Izhikevich | `v' = 0.04v² + 5v + 140 − u + I(t), u' = a(bv − u); if v ≥ 30 mV: v ← c, u ← u + d` | Mạng 100 nơ-ron tăng vọt Izhikevich với synapse kích thích/ức chế: điện thế màng, biểu đồ raster xung và nhịp quần thể nổi lên. |
+| `izhikevich_network` | Mạng Nơ-ron Tăng Vọt Izhikevich | `v' = 0.04v² + 5v + 140 − u + I(t), u' = a(bv − u); if v ≥ 30 mV: v ← c, u ← u + d` | Bản cài đặt đầy đủ Wave 35: mạng 100 nơ-ron tăng vọt Izhikevich với synapse kích thích/ức chế, điện thế màng và nhịp quần thể nổi lên. |
 | `hopfield` | Trí Nhớ Mạng Hopfield | `w_ij = (1/N) Σ_μ ξ_i^μ ξ_j^μ (i≠j), E = −½ Σ w_ij s_i s_j, s_i ← sign(Σ_j w_ij s_j)` | Bộ nhớ liên tưởng Hopfield: trọng số Hebb lưu mẫu điểm ảnh, cập nhật bất đồng bộ hạ độ dốc năng lượng để khôi phục mẫu nhiễu. |
 
 ## 13. Hệ phức hợp & Địa vật lý
@@ -178,6 +184,6 @@ Tài liệu liệt kê đầy đủ **83 mô phỏng** hiện có trong lõi `ae
 
 ## Ghi chú kỹ thuật
 
-- Tổng số mô phỏng trong `all_meta()` (`crates/aether-core/src/sims/mod.rs`): **83**.
+- Tổng số mô phỏng trong `all_meta()` (`crates/aether-core/src/sims/mod.rs`): **89**.
 - Tên tiếng Việt ưu tiên khớp với `web/i18n_sims_*.js`; bốn mô phỏng chưa có trong tệp dịch (`three_body`, `fitzhugh_nagumo`, `mandelbulb`, `slime_mold`) được dịch tự nhiên theo tên và mô tả trong `META`.
 - Cột **Phương trình chi phối** sao nguyên văn trường `equation` từ `SimMeta` trong từng tệp `crates/aether-core/src/sims/<id>.rs` (chỉ thoát ký tự `|` để hiển thị đúng trong bảng Markdown).

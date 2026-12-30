@@ -2903,3 +2903,124 @@ fn orbital_resonance_kirkwood_stays_bounded_and_finite() {
     assert_eq!(metric_f64(&sim, "Steps"), 100.0);
     assert!(sim.primary_metric().expect("orbital resonance primary metric").1.is_finite());
 }
+
+#[test]
+fn fpu_chain_conserves_energy_and_recurs() {
+    use aether_core::sims::fpu_chain::FpuChainSim;
+
+    let mut sim = FpuChainSim::new(800, 600, 1337);
+    sim.apply_preset("recurrence");
+    for _ in 0..200 {
+        sim.step(1.0 / 60.0);
+    }
+    let total = metric_f64(&sim, "Total Energy");
+    let drift_pct = metric_f64(&sim, "Energy Drift");
+    let recurrence = metric_f64(&sim, "Recurrence");
+    let max_disp = metric_f64(&sim, "Max Displacement");
+    assert!(total.is_finite() && total > 0.0, "bad total energy: {total}");
+    assert!(drift_pct.is_finite() && drift_pct.abs() < 10.0, "energy drift too high: {drift_pct}%");
+    assert!(recurrence.is_finite() && (-1.1..=1.1).contains(&recurrence), "recurrence out of range: {recurrence}");
+    assert!(max_disp.is_finite() && max_disp >= 0.0, "bad max displacement: {max_disp}");
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+
+    for preset in ["alpha_chain", "beta_chain", "localized_packet", "thermal", "recurrence"] {
+        sim.apply_preset(preset);
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "render failed for {preset}");
+        assert_drawlist_finite(&dl, -50.0, 850.0, -50.0, 650.0);
+    }
+}
+
+#[test]
+fn quantum_walk_norm_and_ballistic_spread() {
+    use aether_core::sims::quantum_walk::QuantumWalkSim;
+
+    let mut sim = QuantumWalkSim::new(800, 600, 1337);
+    sim.apply_preset("hadamard_ballistic");
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let norm = metric_f64(&sim, "Norm");
+    let ballistic_spread = metric_f64(&sim, "Spread (σ)");
+    assert!(norm.is_finite() && (norm - 1.0).abs() < 0.05, "norm drift: {norm}");
+    assert!(ballistic_spread.is_finite() && ballistic_spread > 5.0, "ballistic spread too small: {ballistic_spread}");
+    assert_eq!(metric_f64(&sim, "Steps"), 80.0);
+
+    sim.apply_preset("localized");
+    for _ in 0..40 {
+        sim.step(1.0 / 60.0);
+    }
+    let localized_spread = metric_f64(&sim, "Spread (σ)");
+    assert!(localized_spread.is_finite(), "non-finite localized spread: {localized_spread}");
+    assert!(localized_spread < ballistic_spread, "localized spread ({localized_spread}) should trail ballistic ({ballistic_spread})");
+
+    for preset in ["hadamard_ballistic", "grover_coin", "localized", "decoherent", "wide_packet"] {
+        sim.apply_preset(preset);
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "render failed for {preset}");
+        assert_drawlist_finite(&dl, -50.0, 850.0, -50.0, 650.0);
+    }
+}
+
+#[test]
+fn fpu_chain_modal_energy_and_recurrence_behavior() {
+    use aether_core::sims::fpu_chain::FpuChainSim;
+
+    let mut sim = FpuChainSim::new(800, 600, 1337);
+    sim.apply_preset("alpha_chain");
+    let spread0 = metric_f64(&sim, "Mode Energy Spread");
+    assert!(spread0.is_finite() && spread0 < 0.01, "initial mode spread too high: {spread0}");
+    let energy0 = metric_f64(&sim, "Total Energy");
+    assert!(energy0.is_finite() && energy0 > 0.0, "bad initial total energy: {energy0}");
+
+    for _ in 0..240 {
+        sim.step(1.0 / 60.0);
+    }
+    let spread1 = metric_f64(&sim, "Mode Energy Spread");
+    assert!(spread1.is_finite() && spread1 > 0.02, "expected modal energy transfer, spread={spread1}");
+    let recurrence = metric_f64(&sim, "Recurrence");
+    assert!(recurrence.is_finite() && (-1.1..=1.1).contains(&recurrence), "recurrence out of range: {recurrence}");
+    let energy1 = metric_f64(&sim, "Total Energy");
+    let drift = (energy1 - energy0).abs() / energy0;
+    assert!(energy1.is_finite() && drift < 0.05, "total energy drift too high: {energy0} -> {energy1} ({drift})");
+
+    sim.apply_preset("localized_packet");
+    let packet_spread = metric_f64(&sim, "Mode Energy Spread");
+    assert!(packet_spread.is_finite() && packet_spread > 0.2, "localized packet spread too low: {packet_spread}");
+}
+
+#[test]
+fn quantum_walk_decoherence_reduces_spread() {
+    use aether_core::sims::quantum_walk::QuantumWalkSim;
+
+    let mut sim = QuantumWalkSim::new(800, 600, 1337);
+    sim.apply_preset("hadamard_ballistic");
+    for _ in 0..60 {
+        sim.step(1.0 / 60.0);
+    }
+    let spread_ballistic = metric_f64(&sim, "Spread (σ)");
+    let norm_ballistic = metric_f64(&sim, "Norm");
+    assert!(spread_ballistic.is_finite() && spread_ballistic > 0.0, "bad ballistic spread: {spread_ballistic}");
+    assert!(norm_ballistic.is_finite() && (norm_ballistic - 1.0).abs() < 0.05, "ballistic norm drift: {norm_ballistic}");
+
+    sim.apply_preset("decoherent");
+    for _ in 0..60 {
+        sim.step(1.0 / 60.0);
+    }
+    let spread_decoherent = metric_f64(&sim, "Spread (σ)");
+    let norm_decoherent = metric_f64(&sim, "Norm");
+    assert!(spread_decoherent.is_finite() && spread_decoherent > 0.0, "bad decoherent spread: {spread_decoherent}");
+    assert!(
+        spread_decoherent < spread_ballistic,
+        "decoherent spread ({spread_decoherent}) should be smaller than ballistic ({spread_ballistic})"
+    );
+    assert!(norm_decoherent.is_finite() && (norm_decoherent - 1.0).abs() < 0.05, "decoherent norm drift: {norm_decoherent}");
+
+    for preset in ["hadamard_ballistic", "grover_coin", "localized", "decoherent", "wide_packet"] {
+        sim.apply_preset(preset);
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "render failed for {preset}");
+        assert!(!dl.segments.is_empty() && !dl.circles.is_empty(), "missing geometry for {preset}");
+        assert_drawlist_finite(&dl, 0.0, 800.0, 0.0, 600.0);
+    }
+}

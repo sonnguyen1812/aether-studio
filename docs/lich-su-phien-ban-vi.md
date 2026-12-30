@@ -1,6 +1,6 @@
 # Lịch sử phát triển Aether (tiếng Việt)
 
-Aether là studio vật lý tính toán (computational physics studio) viết bằng Rust và WebAssembly, đi kèm CLI gốc và HTTP server không phụ thuộc crate ngoài. Toàn bộ lịch sử hiện được ghi trong `CHANGELOG.md` thuộc phiên bản workspace `0.1.0` (`Initial workspace`), phân theo Phase và Wave. `CHANGELOG.md` **không ghi ngày phát hành hay mốc thời gian cụ thể**, vì vậy tài liệu này chỉ tóm tắt theo đúng các phase/wave được ghi nhận, không suy diễn hay bịa thêm mốc thời gian.
+Aether là studio vật lý tính toán (computational physics studio) viết bằng Rust và WebAssembly, đi kèm CLI gốc và HTTP server không phụ thuộc crate ngoài. Lịch sử phát triển được ghi trong `CHANGELOG.md` thuộc phiên bản workspace `0.1.0` (`Initial workspace`), phân theo Phase và Wave. `CHANGELOG.md` **không ghi ngày phát hành hay mốc thời gian cụ thể**, vì vậy tài liệu này chỉ tóm tắt theo đúng các phase/wave được ghi nhận và hiện trạng mã nguồn, không suy diễn hay bịa thêm mốc thời gian.
 
 ## 1. Khởi tạo engine Rust + WebAssembly + giao diện
 
@@ -34,9 +34,9 @@ Aether là studio vật lý tính toán (computational physics studio) viết b�
 - Thêm unit test và integration test Rust cho bất biến vật lý, bảo toàn, tính xác định, preset và render.
 - Thêm `tests/wasm_abi.mjs` (Node 22+ ESM) kiểm tra export WASM, giới hạn scratch buffer, metadata, tham số/preset, buffer field/DrawList, metrics JSON và việc tạo lại view khi bộ nhớ WASM tăng.
 - Thêm `tests/ui_e2e.mjs` (Node 22+ ESM) chạy smoke test giao diện trình duyệt với `aether-server` tại `http://127.0.0.1:4173/`.
-- Ghi tài liệu kỹ thuật và hướng dẫn trong `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/design.md`, `docs/experiments.md`, `docs/performance.md`, cùng danh mục 80 mô phỏng trong `README.md`.
+- Ghi tài liệu kỹ thuật và hướng dẫn trong `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/design.md`, `docs/experiments.md`, `docs/performance.md`, cùng danh mục mô phỏng trong `README.md`.
 
-## 2. Các đợt bổ sung mô phỏng (Wave 10–18 và trước đó)
+## 2. Các đợt bổ sung mô phỏng (Wave 10–30 và trước đó)
 
 Danh mục mô phỏng phát triển dần theo từng wave:
 
@@ -62,19 +62,43 @@ Song song, engine bổ sung phương pháp và tối ưu theo bài toán vật l
 - Bổ sung bản địa hóa tiếng Việt (`web/i18n*.js`) và bảng giải thích hiện tượng `Hiện tượng & Giải thích`.
 - Viết tài liệu song ngữ về nấm nhầy: `docs/slime-mold.md` và `docs/slime-mold-vi.md`.
 
-## 4. Các wave sau và hoàn thiện
+## 4. Các wave 21–30
 
 - **Wave 21**: thêm `double_pendulum` (Mechanics), `bz_reaction` (Chemistry), `kelvin_helmholtz` (Fluid) — 72 mô phỏng; bổ sung `README.vi.md`, cập nhật bảng và số lượng mô phỏng trong `README.md`, đồng thời ghi tài liệu mô phỏng mới và thí nghiệm có hướng dẫn vào `docs/simulations.md`, `docs/simulations-extended.md`, `docs/experiments.md`.
 - **Wave 22**: thêm `turing` (Biology), `hopfield` (Complex Systems), `rayleigh_benard` (Fluid), `ising_3d` (Statistical) — 76 mô phỏng; tiếp tục cập nhật `README.md` và các tài liệu mô phỏng/thí nghiệm.
-- **Wave 23**: thêm `lotka_volterra` (Complex Systems), `chua_circuit` (Chaos), `coupled_pendulums` (Mechanics), `izhikevich_network` (Neuroscience) — 80 mô phỏng (tất cả đều đã triển khai); cập nhật `README.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/experiments.md`.
-- **Hoàn thiện giao diện, CLI, server, kiểm thử và tài liệu sau đó** (theo `docs/user-guide.md` và `crates/aether-cli` hiện tại):
-  - **Server API**: ngoài phục vụ tĩnh `web/` và `/credit.json`, `aether-server` cung cấp `GET /api/sims` (mảng JSON metadata các mô phỏng đã đăng ký) và `GET /health` (`{"status":"ok","sims":<count>}`).
-  - **CLI info**: thêm lệnh `aether-cli info <sim_id>` in id, tên, nhóm, mô tả, phương trình, colormap mặc định, danh sách control/preset và metrics; cùng lệnh `metrics <sim_id>` với các tùy chọn số bước, `dt`, định dạng CSV/JSON, kích thước và preset.
-  - **Phím L**: phím tắt `L` (và nút trên thanh trên) chuyển ngôn ngữ giao diện VI/EN; mặc định là tiếng Việt (`vi`), lựa chọn lưu trong `localStorage` (`aether-lang`) và có thể ghi đè bằng `?lang=en` hoặc `?lang=vi` trên URL.
-  - **Kiểm thử**: bộ kiểm thử Rust, `tests/wasm_abi.mjs`, `tests/ui_e2e.mjs`, script `tools/check-all.ps1` và các lệnh `validate`, `check-all`, `fuzz` của CLI.
-  - **Tài liệu**: `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/performance.md`, `docs/design.md`, `docs/experiments.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/slime-mold.md`, `docs/slime-mold-vi.md`, `README.md`, `README.vi.md`, `CHANGELOG.md` và tài liệu lịch sử này.
+- **Wave 23**: thêm `lotka_volterra` (Complex Systems), `chua_circuit` (Chaos), `coupled_pendulums` (Mechanics), `izhikevich_network` (Neuroscience) — 80 mô phỏng; cập nhật `README.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/experiments.md`.
+- **Wave 24**: thêm `three_body` (Gravity), `fitzhugh_nagumo` (Neuroscience), `mandelbulb` (Fractals) — 83 mô phỏng; cập nhật danh mục và tài liệu mô phỏng/thí nghiệm.
+- **Wave 29**: thêm `rossler_attractor` (Chaos) và `rayleigh_taylor` (Fluid) — 85 mô phỏng; cập nhật `README.md`, `README.vi.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/experiments.md`.
+- **Wave 30**: thêm `maxwell_2d` (2D Maxwell FDTD, Electromagnetism) và `orbital_resonance` (Orbital Resonances — Restricted 3-Body, Gravity) — 87 mô phỏng; cập nhật `README.md`, `README.vi.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/experiments.md`.
 
-## 5. Tóm tắt nhanh các mốc phiên bản/wave
+## 5. Các wave gần đây (Wave 32–38)
+
+- **Wave 32–34 — Bản địa hoá sâu, giải thích hiện tượng và nấm nhầy 4 chế độ:**
+  - Hoàn thiện giao diện song ngữ Việt/Anh (`web/i18n.js`, `web/i18n_ui.js`, `web/i18n_sims_1..6.js`), nút đổi ngôn ngữ trên thanh trên cùng, phím tắt `L`, tham số URL `?lang=vi|en`, lưu lựa chọn trong `localStorage` (`aether-lang`).
+  - Bảng **"Hiện tượng & Giải thích"** (Phenomenon explanations) cho từng mô phỏng bằng cả tiếng Việt và tiếng Anh.
+  - Mô phỏng *Physarum polycephalum* 4 chế độ (`foraging`, `maze`, `streaming`, `memory`) được hoàn thiện và mở rộng tài liệu: `docs/slime-mold*.md`, `docs/slime-mold-faq*.md`, `docs/slime-mold-lab*.md`, `docs/tutorials-*/slime_mold.md`, `docs/bai-tap-vi/slime_mold.md`, `docs/exercises-en/slime_mold.md`.
+- **Wave 35 — Hoàn thiện 4 mô phỏng và đạt 89 mô phỏng:**
+  - Hoàn thiện bản cài đặt đầy đủ `rayleigh_taylor` (Bất ổn định Rayleigh–Taylor, Fluid, lưới xoáy–tỷ trọng 96×64) và `izhikevich_network` (Mạng nơ-ron tăng vọt Izhikevich, Neuroscience, 100 nơ-ron).
+  - Thêm `fpu_chain` (Chuỗi phi tuyến FPU, Mechanics, 128 khối lượng, lò xo bậc hai `α` và bậc bốn `β`) và `quantum_walk` (Bước đi lượng tử rời rạc, Quantum, 256 vị trí, đồng tiền `C(θ)` và dịch chuyển `S`) — **89 mô phỏng đã đăng ký (tất cả đã triển khai)**.
+  - Cập nhật `README.md`, `README.vi.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/physics-catalog.md`, `docs/danh-muc-vat-ly-vi.md`, `docs/experiments.md`, `docs/experiments-vi.md`, kèm tài liệu chuyên sâu `docs/fpu-chain-vi.md` và `docs/quantum-walk-vi.md`.
+- **Wave 36 — Phân tích, chia sẻ và bảng lệnh trong studio:**
+  - Thêm **biểu đồ lịch sử chỉ số** (`metric-history-canvas`) kèm nút xuất CSV lịch sử chỉ số; bổ sung xuất CSV telemetry/ghi lại và sao chép CSV chỉ số.
+  - Thêm **chia sẻ URL deep-link** (sao chép liên kết chứa mô phỏng, preset, tham số, seed, bảng màu, ngôn ngữ qua hash/query) và nút `share-link-btn`.
+  - Thêm **command palette** (bảng lệnh nhanh) để chuyển mô phỏng và thực hiện thao tác bằng bàn phím.
+- **Wave 37–38 — Tài liệu, hướng dẫn và bài tập toàn diện (song ngữ):**
+  - Thêm thư mục hướng dẫn theo chuyên đề `docs/tutorials-vi/` và `docs/tutorials-en/` (9 chuyên đề + README), bộ bài tập `docs/bai-tap-vi/` (12 bộ) và `docs/exercises-en/` (12 bộ), tài liệu từng mô phỏng `docs/sims-vi/` và `docs/sims-en/`, chuyên sâu `docs/chuyen-sau/`, so sánh `docs/so-sanh/`.
+  - Bổ sung giáo trình và tài liệu tham khảo: `curriculum.md`, `giao-an-giang-day-vi.md`, `teaching-guide.md`, `lo-trinh-hoc-tap-vi.md`, `faq.md`/`faq-vi.md`, `glossary.md`/`thuat-ngu-vi.md`, `cheatsheet.md`/`cheatsheet-vi.md`, `code-tour.md`/`code-tour-vi.md`, `wasm-internals.md`/`wasm-internals-vi.md`, `wasm-abi.md`, `cli.md`, `data-formats.md`, `testing.md`, `numerical-methods.md`/`phuong-phap-so-vi.md`, `physics-catalog.md`/`danh-muc-vat-ly-vi.md`, `references.md`/`tai-lieu-tham-khao.md`, `benchmark-report(-vi).md`, `i18n-vi.md`, `localization.md`, `contributing.md`/`dong-gop-vi.md`, `huong-dan-vi.md`, `visual-design.md`, `slime-mold-math-notes.md`, `docs/tutorials-*/README.md`.
+  - Đồng bộ số lượng **89 mô phỏng** trên README, README.vi, CHANGELOG, danh mục vật lý và tài liệu kiến trúc; hoàn thiện API cơ bản của `aether-server` (`GET /api/sims`, `GET /health`) và bộ kiểm thử Rust, WASM ABI, UI E2E.
+
+## 6. Hoàn thiện giao diện, CLI, server, kiểm thử và tài liệu
+
+- **Server API**: ngoài phục vụ tĩnh `web/` và `/credit.json`, `aether-server` cung cấp `GET /api/sims` (mảng JSON metadata các mô phỏng đã đăng ký) và `GET /health` (`{"status":"ok","sims":<count>}`).
+- **CLI info/metrics**: thêm lệnh `aether-cli info <sim_id>` in id, tên, nhóm, mô tả, phương trình, colormap mặc định, danh sách control/preset và metrics; cùng lệnh `metrics <sim_id>` với các tùy chọn số bước, `dt`, định dạng CSV/JSON, kích thước và preset.
+- **Phím L**: phím tắt `L` (và nút trên thanh trên) chuyển ngôn ngữ giao diện VI/EN; mặc định là tiếng Việt (`vi`), lựa chọn lưu trong `localStorage` (`aether-lang`) và có thể ghi đè bằng `?lang=en` hoặc `?lang=vi` trên URL.
+- **Kiểm thử**: bộ kiểm thử Rust, `tests/wasm_abi.mjs`, `tests/ui_e2e.mjs`, script `tools/check-all.ps1` và các lệnh `validate`, `check-all`, `fuzz` của CLI.
+- **Tài liệu**: `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/performance.md`, `docs/design.md`, `docs/experiments.md`, `docs/experiments-vi.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/slime-mold.md`, `docs/slime-mold-vi.md`, `README.md`, `README.vi.md`, `CHANGELOG.md` và tài liệu lịch sử này.
+
+## 7. Tóm tắt nhanh các mốc phiên bản/wave
 
 | Giai đoạn / Wave | Nội dung chính | Quy mô mô phỏng |
 | --- | --- | --- |
@@ -82,9 +106,16 @@ Song song, engine bổ sung phương pháp và tối ưu theo bài toán vật l
 | Wave 10–11 | Hoàn tất placeholder, thêm mô phỏng vật lý mở rộng | 41 → 45 |
 | Wave 12–13 | Thêm và kiểm chứng vật lý `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics` | 49 |
 | Wave 14–18 | Mở rộng liên tục các nhóm mô phỏng | 53 → 57 → 61 → 65 → 69 |
-| Wave 19 | `slime_mold` (Physarum polycephalum), tiếng Việt, bảng giải thích hiện tượng | 69 (theo CHANGELOG) |
+| Wave 19 | `slime_mold` (Physarum polycephalum 4 chế độ), tiếng Việt, bảng giải thích hiện tượng | 69 |
 | Wave 21 | `double_pendulum`, `bz_reaction`, `kelvin_helmholtz`; `README.vi.md` | 72 |
 | Wave 22 | `turing`, `hopfield`, `rayleigh_benard`, `ising_3d` | 76 |
 | Wave 23 | `lotka_volterra`, `chua_circuit`, `coupled_pendulums`, `izhikevich_network` | 80 |
+| Wave 24 | `three_body`, `fitzhugh_nagumo`, `mandelbulb` | 83 |
+| Wave 29 | `rossler_attractor`, `rayleigh_taylor` | 85 |
+| Wave 30 | `maxwell_2d`, `orbital_resonance` | 87 |
+| Wave 32–34 | Bản địa hoá VI/EN sâu, giải thích hiện tượng, nấm nhầy 4 chế độ & tài liệu chuyên sâu | 87 |
+| Wave 35 | `fpu_chain`, `quantum_walk`; hoàn thiện đầy đủ `rayleigh_taylor`, `izhikevich_network` | 89 |
+| Wave 36 | Biểu đồ lịch sử chỉ số + CSV, chia sẻ URL deep-link, command palette | 89 |
+| Wave 37–38 | Tài liệu, hướng dẫn, bài tập, giáo trình song ngữ toàn diện; đồng bộ tài liệu & kiểm thử | 89 |
 
-Từ một engine Rust tối giản không phụ thuộc bên ngoài, Aether đã phát triển thành bộ studio gồm 80 mô phỏng vật lý, chạy trên WebAssembly trong trình duyệt, kèm CLI gốc, HTTP server có API, bộ kiểm thử tự động và hệ thống tài liệu song ngữ Việt–Anh.
+Từ một engine Rust tối giản không phụ thuộc bên ngoài, Aether đã phát triển thành bộ studio gồm **89 mô phỏng vật lý**, chạy trên WebAssembly trong trình duyệt với giao diện song ngữ Việt–Anh, bảng giải thích hiện tượng, biểu đồ lịch sử chỉ số + xuất CSV, chia sẻ URL deep-link, command palette, CLI gốc, HTTP server có API, bộ kiểm thử tự động và hệ thống tài liệu, hướng dẫn, bài tập song ngữ Việt–Anh toàn diện.

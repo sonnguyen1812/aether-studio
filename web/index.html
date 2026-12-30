@@ -32,19 +32,23 @@
           <span id="credit-text">Credit —</span>
         </div>
         <button id="lang-toggle-btn" class="preset-btn lang-toggle-btn" type="button" title="Switch language (VI/EN)" aria-label="Switch language" data-i18n-title="langToggleLabel" data-i18n-aria="langToggleLabel">EN</button>
+        <button id="command-palette-btn" class="preset-btn command-palette-btn" type="button" title="Open command palette (Ctrl+K)" aria-label="Open command palette (Ctrl+K)" aria-haspopup="dialog" aria-controls="command-palette" aria-expanded="false" data-i18n="commandPaletteButton" data-i18n-title="commandPaletteButtonTitle" data-i18n-aria="commandPaletteButtonTitle">Lệnh</button>
+        <button id="share-link-btn" class="preset-btn share-link-btn" type="button" title="Share / Copy link" aria-label="Share / Copy link" data-i18n="shareLink" data-i18n-title="shareLinkTitle" data-i18n-aria="shareLinkTitle">Chia sẻ liên kết</button>
+        <button id="toolbar-export-png-btn" class="preset-btn export-png-btn" type="button" title="Export PNG (P)" aria-label="Export PNG (P)" data-i18n="exportPng" data-i18n-title="exportPngTitle" data-i18n-aria="exportPngTitle">Xuất PNG</button>
+        <span id="export-png-status" class="export-status" role="status" aria-live="polite"></span>
         <div class="transport" role="group" aria-label="Simulation transport" data-i18n-aria="transport">
           <button id="btn-step" class="icon-btn" type="button" title="Single step (.)" aria-label="Single step" data-i18n-title="stepTitle" data-i18n-aria="stepTitle">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
           </button>
           <button id="btn-play" class="icon-btn primary" type="button" title="Play / Pause (Space)" aria-label="Pause or play" data-i18n-title="playTitle" data-i18n-aria="playTitle">
-            <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
-            <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
+            <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
           </button>
           <button id="btn-reset" class="icon-btn" type="button" title="Reset (R)" aria-label="Reset simulation" data-i18n-title="resetTitle" data-i18n-aria="resetTitle">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
           </button>
           <button id="btn-fullscreen" class="icon-btn" type="button" title="Fullscreen (F)" aria-label="Toggle fullscreen" data-i18n-title="fullscreenTitle" data-i18n-aria="fullscreenTitle">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           </button>
         </div>
       </div>
@@ -102,14 +106,22 @@
           <div class="block-title" data-i18n="explanationTitle">Hiện tượng &amp; Giải thích</div>
           <div id="sim-explanation" class="sim-explanation" aria-live="polite"></div>
         </section>
+        <section class="panel-block metric-history-block" id="metric-history-panel">
+          <div class="metric-history-head">
+            <div class="block-title" data-i18n="metricHistoryTitle">Lịch sử chỉ số</div>
+            <button id="metric-history-csv-btn" class="preset-btn metric-history-csv-btn" type="button" data-i18n="metricHistoryExportCsv" data-i18n-title="metricHistoryExportCsvTitle" data-i18n-aria="metricHistoryExportCsvTitle" title="Export metric history as CSV" aria-label="Export metric history as CSV">Xuất CSV</button>
+          </div>
+          <canvas id="metric-history-canvas" class="metric-history-canvas" width="260" height="96" role="img" aria-label="Primary metric history chart" data-i18n-aria="metricHistoryChartAria"></canvas>
+          <div id="metric-history-empty" class="metric-history-empty" data-i18n="metricHistoryEmpty">Chưa có mẫu chỉ số</div>
+        </section>
       </aside>
     </div>
   </div>
   <div id="help-overlay" class="help-overlay" hidden>
-    <div class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
+    <div class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-intro" tabindex="-1">
       <button class="help-close" type="button" aria-label="Close help" title="Close (Esc)" data-help-close data-i18n-aria="helpClose" data-i18n-title="helpClose">&times;</button>
       <h2 id="help-title" data-i18n="helpTitle">Aether — Trợ giúp &amp; Phím tắt</h2>
-      <p data-i18n="helpIntro">Các mô phỏng vật lý tính toán trên nhiều lĩnh vực. Chọn một mô phỏng ở thanh trên cùng hoặc cột bên trái, sau đó điều chỉnh cấu hình mẫu, tham số và bảng màu ở cột bên phải.</p>
+      <p id="help-intro" data-i18n="helpIntro">Các mô phỏng vật lý tính toán trên nhiều lĩnh vực. Chọn một mô phỏng ở thanh trên cùng hoặc cột bên trái, sau đó điều chỉnh cấu hình mẫu, tham số và bảng màu ở cột bên phải.</p>
 
       <h3 data-i18n="helpDiscoverHeading">Khám phá &amp; sắp xếp</h3>
       <ul>
@@ -155,9 +167,21 @@
         <li><kbd>S</kbd><span data-i18n="helpKeyS">Bật/tắt yêu thích</span></li>
         <li><kbd>?</kbd><span data-i18n="helpKeyQ">Mở hoặc đóng trợ giúp</span></li>
         <li><kbd>Escape</kbd><span data-i18n="helpKeyEsc">Đóng trợ giúp</span></li>
+        <li><kbd>P</kbd><span data-i18n="helpKeyP">Xuất PNG</span></li>
+        <li><kbd>C</kbd><span data-i18n="helpKeyC">Đổi bảng màu</span></li>
         <li><span><kbd>1</kbd>–<kbd>9</kbd></span><span data-i18n="helpKeyNum">Chọn mô phỏng</span></li>
         <li><span><kbd>[</kbd> / <kbd>]</kbd></span><span data-i18n="helpKeyBrackets">Cấu hình mẫu trước / sau</span></li>
       </ul>
+    </div>
+  </div>
+  <div id="command-palette" class="command-palette-overlay" hidden>
+    <div id="command-palette-dialog" class="command-palette-dialog" role="dialog" aria-modal="true" aria-label="Command palette" data-i18n-aria="commandPaletteAria" tabindex="-1">
+      <div class="command-palette-head">
+        <input id="command-palette-input" class="command-palette-input" type="text" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="command-palette-list" autocomplete="off" spellcheck="false" placeholder="Search simulations or run a command…" aria-label="Search simulations or run a command" data-i18n-placeholder="commandPalettePlaceholder" data-i18n-aria="commandPalettePlaceholder" />
+        <button id="command-palette-close" class="command-palette-close" type="button" title="Close (Esc)" aria-label="Close command palette" data-i18n-title="closeEsc" data-i18n-aria="commandPaletteClose">&times;</button>
+      </div>
+      <div id="command-palette-list" class="command-palette-list" role="listbox" aria-label="Commands and simulations" data-i18n-aria="commandPaletteListAria"></div>
+      <div id="command-palette-empty" class="command-palette-empty" role="status" hidden data-i18n="commandPaletteEmpty">No matching commands</div>
     </div>
   </div>
   <script type="module" src="./app.js"></script>

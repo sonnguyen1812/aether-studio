@@ -21,6 +21,9 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Soliton | Soliton (sóng đơn độc) | Sóng phi tuyến không tán sắc, giữ nguyên dạng và vận tốc khi va chạm. |
 | Kink / Antikink | Kink / phản kink | Nghiệm chuyển tiếp tô-pô giữa hai giếng thế của phương trình sine-Gordon. |
 | Breather | Breather (sóng thở) | Nghiệm soliton dao động tuần hoàn, co và giãn tại chỗ. |
+| Fermi–Pasta–Ulam–Tsingou (FPUT) chain | Chuỗi Fermi–Pasta–Ulam–Tsingou | Chuỗi lò xo phi tuyến mô phỏng sự trở lại năng lượng về mode ban đầu thay vì cân bằng nhiệt. |
+| Recurrence | Sự lặp lại năng lượng | Hiện tượng năng lượng tập trung trở lại mode đầu tiên trong chuỗi FPUT yếu phi tuyến. |
+| Alpha/beta nonlinearity | Phi tuyến bậc α/β | Số hạng lò xo bậc hai (α) và bậc ba (β) ghép các mode chuẩn trong chuỗi FPUT. |
 
 ## 2. Chất lỏng
 
@@ -46,6 +49,9 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Buoyancy | Lực nổi | Lực hướng lên do chênh lệch áp suất của chất lưu trong trọng trường. |
 | Rayleigh–Taylor instability | Bất ổn định Rayleigh–Taylor | Sự đảo trộn khi chất lỏng nặng nằm trên chất lỏng nhẹ trong trọng trường. |
 | Kelvin–Helmholtz instability | Bất ổn định Kelvin–Helmholtz | Cuộn xoáy giao diện do chênh lệch vận tốc giữa hai lớp chảy. |
+| Boussinesq approximation | Xấp xỉ Boussinesq | Bỏ qua biến thiên mật độ ngoại trừ số hạng lực nổi do nhiệt độ gây ra. |
+| Atwood number | Số Atwood | Tỉ số tương phản mật độ At = (ρ₂ − ρ₁)/(ρ₂ + ρ₁) điều khiển tốc độ tăng trưởng bất ổn định Rayleigh–Taylor. |
+| Streamfunction–vorticity formulation | Dạng hàm dòng – độ xoáy | Cách viết dòng chảy 2D không nén được theo độ xoáy và hàm dòng qua ∇²ψ = −ω. |
 
 ## 3. Sóng và âm học
 
@@ -64,6 +70,7 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Kymograph | Biểu đồ không – thời gian | Đồ thị trục không gian – thời gian biểu diễn chuyển động của sóng. |
 | Absorbing boundary | Biên hấp thụ | Điều kiện biên hấp thụ sóng tới để tránh phản xạ giả (ví dụ điều kiện Mur). |
 | Fabry–Perot cavity | Hốc Fabry–Perot | Hốc quang gồm hai gương phản xạ tạo cộng hưởng qua nhiều lần phản xạ. |
+| Perfectly matched layer (PML) / Sponge layer | Lớp hấp thụ hoàn hảo (PML) / lớp bọt biển | Vùng biên tiêu tán dần sóng đi ra (qua độ dẫn hoặc tắt dần nhân tạo) để tránh phản xạ giả. |
 
 ## 4. Điện từ và quang học
 
@@ -80,6 +87,8 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Thin lens | Thấu kính mỏng | Mô hình thấu kính lý tưởng tuân theo công thức ảnh 1/f. |
 | Dispersion (prism) | Tán sắc (lăng kính) | Chiết suất phụ thuộc bước sóng làm các màu lệch khác nhau. |
 | Aberration | Quang sai | Biến dạng góc của tia sáng do nguồn chuyển động tương đối tính. |
+| 2D Maxwell FDTD | FDTD Maxwell 2D | Sơ đồ lưới Yee hai chiều tích phân phương trình Maxwell theo bước thời gian nhảy cóc. |
+| TMz polarization | Phân cực TMz | Mode điện từ 2D có từ trường H_z vuông góc mặt phẳng và điện trường (E_x, E_y) trong mặt phẳng. |
 
 ## 5. Lượng tử
 
@@ -94,6 +103,12 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Quantum tunneling | Xuyên hầm lượng tử | Hạt xuyên qua hàng rào thế có độ cao lớn hơn năng lượng của nó. |
 | Wavefunction | Hàm sóng | Hàm phức mô tả trạng thái lượng tử, bình phương môđun là mật độ xác suất. |
 | Band structure | Cấu trúc vùng | Các dải năng lượng được phép của electron trong tinh thể tuần hoàn. |
+| Discrete-time quantum walk | Bước đi lượng tử rời rạc thời gian | Tương tự lượng tử của bước đi ngẫu nhiên: toán tử coin quay trạng thái trong rồi dịch chuyển có điều kiện trên lưới. |
+| Coin operator | Toán tử coin | Phép quay unita trên trạng thái nội tại được áp ở mỗi bước của bước đi lượng tử rời rạc. |
+| Hadamard coin | Coin Hadamard | Toán tử coin hai trạng thái đối xứng H = (1/√2)[[1, 1], [1, −1]] tạo lan toả ballistic cân bằng. |
+| Ballistic vs diffusive spreading | Lan toả ballistic và khuếch tán | Phân biệt độ rộng gói sóng tăng tỉ lệ t (lượng tử kết hợp) với tỉ lệ √t (bước ngẫu nhiên/khuếch tán). |
+| Decoherence / Dephasing | Mất kết hợp / Khử pha | Mất đồng bộ pha lượng tử do tương tác môi trường hoặc đo lường, chuyển lan toả ballistic thành khuếch tán. |
+| Inverse participation ratio (IPR) | Tỉ số tham gia nghịch (IPR) | Đại lượng đo mức khu trú của hàm sóng, bằng 1/N khi delocalized và tiến tới 1 khi khu trú tại một điểm. |
 
 ## 6. Nhiệt động lực học
 
@@ -174,6 +189,11 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Hebbian learning | Học Hebb | Quy tắc tăng trọng số synapse khi hai nơ-ron kích hoạt đồng thời. |
 | Izhikevich neuron | Nơ-ron Izhikevich | Mô hình nơ-ron bắn xung hai biến đơn giản, tái tạo nhiều kiểu bắn. |
 | Action potential | Điện thế hoạt động | Xung điện lan truyền dọc sợi thần kinh. |
+| Tonic spiking | Bắn xung đều đặn (tonic spiking) | Kiểu nơ-ron bắn xung liên tục, đều đặn khi nhận dòng kích thích không đổi. |
+| Bursting | Bắn xung theo cụm (bursting) | Xen kẽ các đợt bắn xung nhanh với giai đoạn im lặng phục hồi. |
+| Synaptic coupling | Ghép synapse | Truyền dòng kích thích giữa các nơ-ron qua trọng số synapse để phối hợp hoạt động mạng. |
+| Synchronization index | Chỉ số đồng bộ | Đại lượng đo mức đồng pha (như tham số trật tự Kuramoto) giữa các dao động tử hoặc nơ-ron. |
+| Kuramoto order parameter | Tham số trật tự Kuramoto | Thước đo r e^{iψ} = (1/N) Σ e^{iθⱼ} lượng hoá mức đồng bộ pha toàn cục (r = 0 rối loạn, r = 1 đồng bộ hoàn toàn). |
 
 ## 9. Thống kê và phương pháp số
 
@@ -195,6 +215,8 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Spatial hash grid | Lưới băm không gian | Cấu trúc dữ liệu tăng tốc tìm kiếm các hạt lân cận. |
 | Binomial distribution | Phân bố nhị thức | Phân bố xác suất số lần thành công trong n phép thử độc lập. |
 | Central limit theorem | Định lý giới hạn trung tâm | Tổng nhiều biến ngẫu nhiên độc lập tiến tới phân bố chuẩn. |
+| CFL condition | Điều kiện CFL | Giới hạn Courant–Friedrichs–Lewy về bước thời gian để sóng không vượt quá một ô lưới mỗi bước. |
+| SOR Poisson solver | Bộ giải Poisson SOR | Lặp quá giãn liên tiếp (successive over-relaxation) với hệ số ω để tăng tốc hội tụ khi giải ∇²φ = nguồn. |
 
 ## 10. Thiên văn và hấp dẫn
 
@@ -215,3 +237,7 @@ Quy ước: ưu tiên thuật ngữ Hán – Việt đã phổ biến trong giá
 | Density wave theory | Lý thuyết sóng mật độ | Sóng xoắn ốc hình thành từ bất ổn định sóng mật độ (Lin–Shu). |
 | Time dilation | Giãn nở thời gian | Đồng hồ chuyển động chạy chậm hơn so với đồng hồ đứng yên. |
 | Lorentz contraction | Co ngắn Lorentz | Vật chuyển động bị co ngắn theo phương chuyển động. |
+| Restricted three-body problem | Bài toán ba vật hạn chế | Chuyển động của hạt thử không khối lượng dưới trường hấp dẫn của hai vật chính quay quanh khối tâm. |
+| Orbital resonance | Cộng hưởng quỹ đạo | Tỉ số chu kỳ quỹ đạo hữu tỉ gây nhiễu loạn tuần hoàn (ví dụ 2:1, 3:2) làm biến đổi quỹ đạo. |
+| Kirkwood gaps | Khoảng trống Kirkwood | Các vùng thưa tiểu hành tinh bị dọn bởi cộng hưởng quỹ đạo với Sao Mộc. |
+| L4/L5 Trojans | Thiên thể Trojan L4/L5 | Hai điểm cân bằng ổn định hình tam giác (lệch 60°) trong bài toán ba vật hạn chế tròn, nơi tiểu hành tinh Trojan cư trú. |

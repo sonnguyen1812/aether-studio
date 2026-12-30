@@ -19,6 +19,7 @@ function applyStaticI18n() {
   document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
   document.querySelectorAll("[data-i18n-title]").forEach((n) => { n.setAttribute("title", t(n.dataset.i18nTitle)); });
   document.querySelectorAll("[data-i18n-aria]").forEach((n) => { n.setAttribute("aria-label", t(n.dataset.i18nAria)); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((n) => { n.setAttribute("placeholder", t(n.dataset.i18nPlaceholder)); });
   const langBtn = $("lang-toggle-btn");
   if (langBtn) {
     const next = getLang() === "vi" ? "en" : "vi";
@@ -41,6 +42,7 @@ function applyTheme(theme, persist = true) {
   const btn = $("theme-toggle-btn");
   if (btn) { btn.innerHTML = paper ? ICON_MOON : ICON_SUN; btn.setAttribute("aria-pressed", String(paper)); }
   drawPlot();
+  drawMetricHistory();
 }
 function toggleTheme() { applyTheme(isPaperTheme() ? "dark" : "paper", true); }
 function buildThemeToggle() {
@@ -61,6 +63,8 @@ initTheme();
 let wasm = null, metaList = [], currentMeta = null, currentSim = null;
 let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0, lastFpsUiAt = 0;
 let plotHistory = [], plotTimes = [], plotKey = null;
+const METRIC_HISTORY_MAX = 300;
+let metricHistory = [], metricHistoryName = null, metricHistoryStep = 0;
 let stageW = 800, stageH = 600, scratchPtr = 0;
 let paramState = {}, activePresetId = null, urlTimer = null;
 let loopStarted = false, eventsWired = false, helpOverlay = null, lastMetrics = [];
@@ -71,12 +75,19 @@ const els = {
   creditText: $("credit-text"), fpsVal: $("fps-val"), equation: $("equation"), metricStrip: $("metric-strip"),
   metricsTable: $("metrics-table"), presetList: $("preset-list"), controlsList: $("controls-list"),
   colormapSelect: $("colormap-select"), plotHeader: $("plot-header"), plotCanvas: $("plot-canvas"),
+  metricHistoryCanvas: $("metric-history-canvas"), metricHistoryCsvBtn: $("metric-history-csv-btn"), metricHistoryEmpty: $("metric-history-empty"),
   simDescription: $("sim-description"), btnPlay: $("btn-play"), btnStep: $("btn-step"),
   btnReset: $("btn-reset"), btnFullscreen: $("btn-fullscreen"),
   iconPause: $("icon-pause"), iconPlay: $("icon-play"),
+  commandPalette: $("command-palette"), commandPaletteDialog: $("command-palette-dialog"),
+  commandPaletteInput: $("command-palette-input"), commandPaletteList: $("command-palette-list"),
+  commandPaletteEmpty: $("command-palette-empty"), commandPaletteBtn: $("command-palette-btn"),
+  commandPaletteClose: $("command-palette-close"),
+  toolbarExportPngBtn: $("toolbar-export-png-btn"), exportStatusEl: $("export-png-status"),
 };
 const ctx = els.canvas.getContext("2d", { alpha: false });
 const plotCtx = els.plotCanvas.getContext("2d");
+const metricHistoryCtx = els.metricHistoryCanvas ? els.metricHistoryCanvas.getContext("2d") : null;
 const offscreen = document.createElement("canvas");
 const offCtx = offscreen.getContext("2d");
 let imageData = null;
@@ -344,16 +355,55 @@ function triggerDownload(blob, filename) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+let exportStatusTimer = null;
+function setExportStatus(msg, isError = false) {
+  const node = els.exportStatusEl || $("export-png-status");
+  if (!node) return;
+  node.textContent = msg || "";
+  node.classList.toggle("error", Boolean(isError));
+  clearTimeout(exportStatusTimer);
+  if (msg) exportStatusTimer = setTimeout(() => { node.textContent = ""; node.classList.remove("error"); }, 2200);
+}
 function exportPNG() {
-  if (!currentSim) return;
-  renderFrame();
+  if (!currentSim) {
+    setExportStatus(t("exportPngNoSim"), true);
+    showToast(t("exportPngNoSim"), true);
+    return false;
+  }
   const name = `aether-${currentSim}.png`;
-  const saveUrl = () => {
-    const a = el("a", { attrs: { href: els.canvas.toDataURL("image/png"), download: name } });
-    document.body.appendChild(a); a.click(); a.remove();
+  const onSuccess = () => {
+    setExportStatus(t("exportPngStarted", { name }), false);
+    showToast(t("exportPngStarted", { name }), false);
+    return true;
   };
-  if (els.canvas.toBlob) els.canvas.toBlob((blob) => (blob ? triggerDownload(blob, name) : saveUrl()), "image/png");
-  else saveUrl();
+  const onError = () => {
+    setExportStatus(t("exportPngFailed"), true);
+    showToast(t("exportPngFailed"), true);
+    return false;
+  };
+  try {
+    if (wasm) renderFrame();
+    const saveUrl = () => {
+      const dataUrl = els.canvas.toDataURL("image/png");
+      if (!dataUrl || !dataUrl.startsWith("data:image/png")) throw new Error("empty png data");
+      const a = el("a", { attrs: { href: dataUrl, download: name } });
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    if (els.canvas.toBlob) {
+      els.canvas.toBlob((blob) => {
+        try {
+          if (blob) triggerDownload(blob, name);
+          else saveUrl();
+          onSuccess();
+        } catch { onError(); }
+      }, "image/png");
+      return true;
+    }
+    saveUrl();
+    return onSuccess();
+  } catch {
+    return onError();
+  }
 }
 function exportCSV() {
   if (!currentSim) return;
@@ -394,16 +444,29 @@ function toggleRecording() {
 }
 async function copyURL() {
   clearTimeout(urlTimer); urlTimer = null; syncUrlNow();
+  const shareUrl = buildShareUrl();
   let ok = false;
-  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(location.href); ok = true; } } catch {}
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(shareUrl); ok = true; } } catch {}
   if (!ok) {
     const ta = el("textarea", { style: "position:fixed;left:-9999px;top:0;" });
-    ta.value = location.href; document.body.appendChild(ta); ta.select();
+    ta.value = shareUrl; document.body.appendChild(ta); ta.select();
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
   }
   const label = $("copy-url-btn")?.querySelector("span");
   if (label) { const prev = label.textContent; label.textContent = ok ? t("copied") : t("copyFailed"); setTimeout(() => { label.textContent = prev; }, 1400); }
+  return ok;
+}
+async function shareLink() {
+  const ok = await copyURL();
+  const btn = $("share-link-btn");
+  if (btn) {
+    const prev = btn.textContent;
+    btn.textContent = ok ? t("copied") : t("copyFailed");
+    setTimeout(() => { btn.textContent = prev; }, 1400);
+  }
+  showToast(ok ? t("shareCopied") : t("copyFailed"), !ok);
+  return ok;
 }
 let toastNode = null, toastTimer = null;
 function showToast(msg, isError = false) {
@@ -478,7 +541,7 @@ function cyclePreset(delta = 1) {
   if (!presets.length) return;
   const idx = presets.findIndex((p) => p.id === activePresetId);
   activePresetId = presets[(idx + delta + presets.length) % presets.length].id;
-  applyPreset(activePresetId); plotHistory = []; plotTimes = [];
+  applyPreset(activePresetId); plotHistory = []; plotTimes = []; resetMetricHistory();
   paramState = defaultParamsFor(currentMeta);
   renderControls(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
 }
@@ -725,7 +788,7 @@ function selectSim(id, opts = {}) {
   recents = [meta.id, ...recents.filter((x) => x !== meta.id)].slice(0, 6);
   saveIdList(RECENT_KEY, recents);
   renderSimList(); updateFavToggle();
-  plotHistory = []; plotTimes = []; plotKey = null;
+  plotHistory = []; plotTimes = []; plotKey = null; resetMetricHistory();
   paramState = defaultParamsFor(meta);
   activePresetId = opts.preset !== undefined ? opts.preset : (meta.presets?.[0]?.id ?? null);
   els.simSelect.value = meta.id;
@@ -759,7 +822,7 @@ function renderPresets() {
     btn.addEventListener("click", () => {
       activePresetId = p.id;
       applyPreset(p.id);
-      plotHistory = []; plotTimes = [];
+      plotHistory = []; plotTimes = []; resetMetricHistory();
       paramState = defaultParamsFor(currentMeta);
       renderControls(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
     });
@@ -832,10 +895,34 @@ function serializeState() {
   return p.toString();
 }
 
+function buildQueryState() {
+  const p = new URLSearchParams();
+  if (currentMeta) p.set("sim", currentMeta.id);
+  if (activePresetId) p.set("preset", activePresetId);
+  p.set("lang", getLang());
+  return p;
+}
+function buildShareUrl() {
+  return `${location.origin}${location.pathname}?${buildQueryState().toString()}`;
+}
+function applyQueryState() {
+  if (!wasm || !metaList.length) return false;
+  const p = new URLSearchParams(location.search);
+  const langParam = p.get("lang");
+  if (langParam && ["vi", "en"].includes(langParam.toLowerCase())) { setLang(langParam); applyLanguage(); }
+  const simParam = p.get("sim");
+  const meta = simParam ? metaList.find((m) => m.id === simParam) : null;
+  if (!meta) return false;
+  const presetParam = p.get("preset");
+  const presetValid = Boolean(presetParam && (meta.presets || []).some((pr) => pr.id === presetParam));
+  if (!selectSim(meta.id, { preset: presetValid ? presetParam : undefined })) return false;
+  if (presetValid) { activePresetId = presetParam; applyPreset(presetParam); updatePresetHighlight(); renderControls(); updateMetrics(true); }
+  return true;
+}
 function syncUrlNow() {
   if (!currentMeta) return;
-  const next = "#" + serializeState();
-  if (location.hash !== next) history.replaceState(null, "", next);
+  const next = `?${buildQueryState().toString()}#${serializeState()}`;
+  if (location.search + location.hash !== next) history.replaceState(null, "", next);
 }
 function scheduleUrlUpdate() {
   if (!currentMeta) return;
@@ -1014,6 +1101,13 @@ function updateMetrics(force = false) {
     plotHistory.push(data.plotValue);
     plotTimes.push(Date.now());
     if (plotHistory.length > 90) { plotHistory.shift(); plotTimes.shift(); }
+    if (Number.isFinite(data.plotValue)) {
+      metricHistoryName = data.plotKey;
+      metricHistoryStep += 1;
+      metricHistory.push({ step: metricHistoryStep, metric: metricHistoryName, value: data.plotValue });
+      if (metricHistory.length > METRIC_HISTORY_MAX) metricHistory.shift();
+      drawMetricHistory();
+    }
     updatePlotHeader(metricLabel(plotKey), fmtNum(data.plotValue));
     drawPlot();
   } else {
@@ -1055,6 +1149,95 @@ function drawPlot() {
   plotCtx.fillText(fmtNum(min), 6, h - 4);
 }
 
+function resetMetricHistory() {
+  metricHistory = [];
+  metricHistoryName = null;
+  metricHistoryStep = 0;
+  drawMetricHistory();
+}
+
+function drawMetricHistory() {
+  if (!metricHistoryCtx || !els.metricHistoryCanvas) return;
+  const w = els.metricHistoryCanvas.width, h = els.metricHistoryCanvas.height;
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
+  const paper = isPaperTheme();
+  const bg = v("--ink", paper ? "#f2ede2" : "#111417");
+  const grid = v("--line", paper ? "rgba(42, 36, 28, 0.18)" : "rgba(154, 164, 160, 0.16)");
+  const line = v("--cyanotype", paper ? "#226c82" : "#6fb3c8");
+  const label = v("--muted", paper ? "#5d6668" : "#9aa4a0");
+  metricHistoryCtx.clearRect(0, 0, w, h);
+  metricHistoryCtx.fillStyle = bg;
+  metricHistoryCtx.fillRect(0, 0, w, h);
+  metricHistoryCtx.strokeStyle = grid;
+  metricHistoryCtx.lineWidth = 1;
+  const padL = 6, padR = 6, padT = 14, padB = 14;
+  for (let i = 0; i <= 3; i++) {
+    const y = Math.round(padT + ((h - padT - padB) / 3) * i) + 0.5;
+    metricHistoryCtx.beginPath();
+    metricHistoryCtx.moveTo(padL, y);
+    metricHistoryCtx.lineTo(w - padR, y);
+    metricHistoryCtx.stroke();
+  }
+  for (let i = 0; i <= 2; i++) {
+    const x = Math.round(padL + ((w - padL - padR) / 2) * i) + 0.5;
+    metricHistoryCtx.beginPath();
+    metricHistoryCtx.moveTo(x, padT);
+    metricHistoryCtx.lineTo(x, h - padB);
+    metricHistoryCtx.stroke();
+  }
+  if (els.metricHistoryEmpty) els.metricHistoryEmpty.hidden = metricHistory.length > 0;
+  if (!metricHistory.length) return;
+  let min = Infinity, max = -Infinity;
+  for (const p of metricHistory) {
+    if (p.value < min) min = p.value;
+    if (p.value > max) max = p.value;
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return;
+  if (min === max) { min -= 1; max += 1; }
+  metricHistoryCtx.fillStyle = label;
+  metricHistoryCtx.font = "11px 'IBM Plex Mono', monospace";
+  metricHistoryCtx.textBaseline = "alphabetic";
+  metricHistoryCtx.fillText(fmtNum(max), padL + 2, 11);
+  metricHistoryCtx.fillText(fmtNum(min), padL + 2, h - 3);
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  metricHistoryCtx.strokeStyle = line;
+  metricHistoryCtx.lineWidth = 1.6;
+  metricHistoryCtx.lineJoin = "round";
+  metricHistoryCtx.beginPath();
+  if (metricHistory.length === 1) {
+    const y = padT + plotH - ((metricHistory[0].value - min) / (max - min)) * plotH;
+    metricHistoryCtx.moveTo(padL, y);
+    metricHistoryCtx.lineTo(w - padR, y);
+  } else {
+    metricHistory.forEach((p, i) => {
+      const x = padL + (i / (metricHistory.length - 1)) * plotW;
+      const y = padT + plotH - ((p.value - min) / (max - min)) * plotH;
+      if (i === 0) metricHistoryCtx.moveTo(x, y);
+      else metricHistoryCtx.lineTo(x, y);
+    });
+  }
+  metricHistoryCtx.stroke();
+}
+
+function exportMetricHistoryCsv() {
+  if (!metricHistory.length) {
+    showToast(t("metricHistoryEmpty"), true);
+    return false;
+  }
+  const sim = currentSim || "sim";
+  const esc = (x) => {
+    const s = String(x);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = ["step,metric,value"];
+  for (const row of metricHistory) lines.push(`${row.step},${esc(row.metric)},${row.value}`);
+  triggerDownload(new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" }), `metric-history-${sim}.csv`);
+  showToast(t("toastMetricHistoryExported"));
+  return true;
+}
+
 function togglePlay() {
   running = !running;
   els.iconPause.hidden = !running;
@@ -1062,7 +1245,7 @@ function togglePlay() {
 }
 function resetSim() {
   if (!wasm) return;
-  wasm.aether_reset(); plotHistory = []; plotTimes = []; updateMetrics(true);
+  wasm.aether_reset(); plotHistory = []; plotTimes = []; resetMetricHistory(); updateMetrics(true);
 }
 function stepOnce() {
   if (!wasm) return;
@@ -1113,6 +1296,17 @@ function wireEvents() {
   eventsWired = true;
   buildThemeToggle();
   $("lang-toggle-btn")?.addEventListener("click", () => { toggleLang(); applyLanguage(); });
+  $("share-link-btn")?.addEventListener("click", shareLink);
+  els.toolbarExportPngBtn?.addEventListener("click", exportPNG);
+  els.commandPaletteBtn?.addEventListener("click", () => toggleCommandPalette());
+  els.commandPaletteClose?.addEventListener("click", () => closeCommandPalette());
+  els.commandPalette?.addEventListener("click", (e) => { if (e.target === els.commandPalette) closeCommandPalette(); });
+  els.commandPaletteInput?.addEventListener("input", () => {
+    paletteQuery = els.commandPaletteInput.value;
+    paletteIndex = 0;
+    renderCommandPalette();
+  });
+  els.metricHistoryCsvBtn?.addEventListener("click", exportMetricHistoryCsv);
   wireRailToggles();
   els.simSelect.addEventListener("change", () => selectSim(els.simSelect.value));
   els.btnPlay.addEventListener("click", togglePlay);
@@ -1137,6 +1331,19 @@ function wireEvents() {
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("hashchange", () => applyHashState(location.hash));
   window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      toggleCommandPalette();
+      return;
+    }
+    if (paletteOpen) {
+      if (e.key === "Escape") { e.preventDefault(); closeCommandPalette(); return; }
+      if (e.key === "ArrowDown") { e.preventDefault(); movePaletteSelection(1); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); movePaletteSelection(-1); return; }
+      if (e.key === "Enter") { e.preventDefault(); runPaletteSelection(); return; }
+      if (e.key === "Tab") { trapPaletteFocus(e); return; }
+      return;
+    }
     if (e.key === "Escape" && helpOverlay && helpOverlay.style.display !== "none") { toggleHelp(false); return; }
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1146,7 +1353,8 @@ function wireEvents() {
       const search = $("sim-search");
       if (search) { e.preventDefault(); search.focus(); search.select(); }
     }
-    else if (e.key === "p" || e.key === "P") cycleColormap(1);
+    else if (e.key === "p" || e.key === "P") exportPNG();
+    else if (e.key === "c" || e.key === "C") cycleColormap(1);
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
@@ -1161,7 +1369,7 @@ function wireEvents() {
   });
 }
 
-const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["L", "Toggle language"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["/", "Focus search"], ["P", "Cycle colormap"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
+const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["L", "Toggle language"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["/", "Focus search"], ["P", "Export PNG"], ["C", "Cycle colormap"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
 function toggleHelp(force) {
   if (!helpOverlay) {
     const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
@@ -1187,6 +1395,164 @@ function toggleHelp(force) {
     closeBtn
   );
 }
+let paletteOpen = false, paletteIndex = 0, paletteItems = [], palettePrevFocus = null, paletteQuery = "";
+function toggleMetricsChart() {
+  const nodes = [els.plotCanvas, els.metricHistoryCanvas].filter(Boolean);
+  if (!nodes.length) return false;
+  const hide = !nodes[0].hidden;
+  for (const n of nodes) n.hidden = hide;
+  if (!hide) { drawPlot(); drawMetricHistory(); }
+  return !hide;
+}
+function buildPaletteCommands() {
+  const cmds = [];
+  for (const meta of metaList) {
+    const txt = simText(meta);
+    const hay = [meta.id, meta.name, meta.category, txt.name, txt.category, txt.description, getSimSearchHaystack(meta)].filter(Boolean).join(" ").toLowerCase();
+    cmds.push({ kind: "sim", id: meta.id, label: txt.name, sub: txt.category || meta.category, hay, run: () => selectSim(meta.id) });
+  }
+  const actions = [
+    { id: "export-png", label: t("cmdExportPng"), run: () => exportPNG() },
+    { id: "toggle-language", label: t("cmdToggleLang"), run: () => { toggleLang(); applyLanguage(); } },
+    { id: "export-state", label: t("cmdExportState"), run: () => exportStateJson() },
+    { id: "copy-share-link", label: t("cmdCopyShare"), run: async () => { const ok = await copyURL(); showToast(ok ? t("shareCopied") : t("copyFailed"), !ok); } },
+    { id: "reset-simulation", label: t("cmdResetSim"), run: () => resetSim() },
+    { id: "toggle-theme", label: t("cmdToggleTheme"), run: () => toggleTheme() },
+    { id: "toggle-help", label: t("cmdToggleHelp"), run: () => toggleHelp(true) },
+    { id: "toggle-metrics", label: t("cmdToggleMetrics"), run: () => toggleMetricsChart() },
+    { id: "toggle-play", label: t("cmdTogglePlay"), run: () => togglePlay() },
+  ];
+  const actionGroup = t("cmdGroupActions");
+  for (const a of actions) {
+    cmds.push({ kind: "action", id: a.id, label: a.label, sub: actionGroup, hay: `${a.label} ${a.id} ${actionGroup}`.toLowerCase(), run: a.run });
+  }
+  return cmds;
+}
+function getFilteredPaletteCommands(query) {
+  const q = String(query || "").trim().toLowerCase();
+  const all = buildPaletteCommands();
+  if (!q) return all;
+  const terms = q.split(/\s+/).filter(Boolean);
+  return all.filter((c) => terms.every((term) => c.hay.includes(term)));
+}
+function syncPaletteActive() {
+  if (!els.commandPaletteInput) return;
+  if (!paletteItems.length) { els.commandPaletteInput.removeAttribute("aria-activedescendant"); return; }
+  els.commandPaletteInput.setAttribute("aria-activedescendant", `command-palette-opt-${paletteIndex}`);
+}
+function setPaletteIndex(i) {
+  if (!paletteItems.length) return;
+  paletteIndex = ((i % paletteItems.length) + paletteItems.length) % paletteItems.length;
+  els.commandPaletteList?.querySelectorAll(".command-palette-item").forEach((node, idx) => {
+    const on = idx === paletteIndex;
+    node.classList.toggle("active", on);
+    node.setAttribute("aria-selected", String(on));
+    if (on) node.scrollIntoView?.({ block: "nearest" });
+  });
+  syncPaletteActive();
+}
+function renderCommandPalette() {
+  if (!els.commandPaletteList) return;
+  paletteItems = getFilteredPaletteCommands(paletteQuery);
+  if (paletteIndex >= paletteItems.length) paletteIndex = Math.max(0, paletteItems.length - 1);
+  if (paletteIndex < 0) paletteIndex = 0;
+  els.commandPaletteList.innerHTML = "";
+  if (!paletteItems.length) {
+    if (els.commandPaletteEmpty) els.commandPaletteEmpty.hidden = false;
+    syncPaletteActive();
+    return;
+  }
+  if (els.commandPaletteEmpty) els.commandPaletteEmpty.hidden = true;
+  let lastKind = null, group = null;
+  paletteItems.forEach((cmd, i) => {
+    if (cmd.kind !== lastKind) {
+      lastKind = cmd.kind;
+      group = el("div", { className: "command-palette-group" });
+      group.appendChild(el("div", { className: "command-palette-group-label", text: cmd.kind === "sim" ? t("cmdGroupSimulations") : t("cmdGroupActions") }));
+      els.commandPaletteList.appendChild(group);
+    }
+    const btn = el("button", {
+      type: "button",
+      className: "command-palette-item" + (i === paletteIndex ? " active" : ""),
+      attrs: { role: "option", id: `command-palette-opt-${i}`, "aria-selected": String(i === paletteIndex), tabindex: "-1", "data-index": String(i) },
+    },
+      el("span", { className: "command-palette-item-label", text: cmd.label }),
+      el("span", { className: "command-palette-item-sub", text: cmd.sub || "" })
+    );
+    btn.addEventListener("click", () => executePaletteItem(i));
+    btn.addEventListener("mousemove", () => { if (paletteIndex !== i) setPaletteIndex(i); });
+    group.appendChild(btn);
+  });
+  syncPaletteActive();
+}
+function executePaletteItem(i) {
+  const cmd = paletteItems[i];
+  if (!cmd) return;
+  closeCommandPalette();
+  cmd.run();
+}
+function runPaletteSelection() { executePaletteItem(paletteIndex); }
+function movePaletteSelection(delta) {
+  if (!paletteItems.length) return;
+  setPaletteIndex(paletteIndex + delta);
+}
+function trapPaletteFocus(e) {
+  if (!els.commandPaletteDialog) return;
+  const focusables = Array.from(els.commandPaletteDialog.querySelectorAll('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')).filter((n) => !n.hidden && n.offsetParent !== null);
+  if (!focusables.length) { e.preventDefault(); els.commandPaletteDialog.focus(); return; }
+  const first = focusables[0], last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !els.commandPaletteDialog.contains(active)) { e.preventDefault(); last.focus(); }
+  } else if (active === last || !els.commandPaletteDialog.contains(active)) {
+    e.preventDefault(); first.focus();
+  }
+}
+function openCommandPalette() {
+  if (!els.commandPalette || paletteOpen) return;
+  paletteOpen = true;
+  palettePrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  paletteQuery = ""; paletteIndex = 0;
+  if (els.commandPaletteInput) els.commandPaletteInput.value = "";
+  els.commandPalette.hidden = false;
+  els.commandPalette.classList.add("open");
+  renderCommandPalette();
+  els.commandPaletteInput?.focus();
+  els.commandPaletteInput?.setAttribute("aria-expanded", "true");
+  els.commandPaletteBtn?.setAttribute("aria-expanded", "true");
+}
+function closeCommandPalette(restoreFocus = true) {
+  if (!els.commandPalette || !paletteOpen) return;
+  paletteOpen = false;
+  els.commandPalette.hidden = true;
+  els.commandPalette.classList.remove("open");
+  els.commandPaletteInput?.setAttribute("aria-expanded", "false");
+  els.commandPaletteBtn?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) {
+    const target = palettePrevFocus && document.contains(palettePrevFocus) ? palettePrevFocus : els.commandPaletteBtn;
+    target?.focus?.();
+  }
+  palettePrevFocus = null;
+}
+function toggleCommandPalette(force) {
+  const show = force !== undefined ? Boolean(force) : !paletteOpen;
+  if (show) openCommandPalette(); else closeCommandPalette();
+}
+function refreshCommandPaletteLabels() {
+  if (els.commandPaletteBtn) {
+    const label = t("commandPaletteButton");
+    const sp = els.commandPaletteBtn.querySelector("span");
+    if (sp) sp.textContent = label; else els.commandPaletteBtn.textContent = label;
+    els.commandPaletteBtn.setAttribute("title", t("commandPaletteButtonTitle"));
+    els.commandPaletteBtn.setAttribute("aria-label", t("commandPaletteButtonTitle"));
+  }
+  if (els.commandPaletteInput) {
+    els.commandPaletteInput.placeholder = t("commandPalettePlaceholder");
+    els.commandPaletteInput.setAttribute("aria-label", t("commandPalettePlaceholder"));
+  }
+  if (els.commandPaletteClose) els.commandPaletteClose.setAttribute("aria-label", t("commandPaletteClose"));
+  if (paletteOpen) renderCommandPalette();
+}
 function setBtnLabel(id, text) {
   const b = $(id);
   if (!b) return;
@@ -1195,6 +1561,8 @@ function setBtnLabel(id, text) {
 }
 function refreshExportLabels() {
   setBtnLabel("export-png-btn", t("exportPng")); setBtnLabel("export-csv-btn", t("exportCsv"));
+  const railPngBtn = $("export-png-btn");
+  if (railPngBtn) { railPngBtn.title = t("exportPngTitle"); railPngBtn.setAttribute("aria-label", t("exportPngTitle")); }
   setBtnLabel("export-state-btn", t("exportState")); setBtnLabel("import-state-btn", t("importState"));
   setBtnLabel("record-telemetry-btn", recording ? t("stopRecording") : t("record"));
   setBtnLabel("copy-url-btn", t("copyUrl")); setBtnLabel("random-seed-btn", t("randomizeSeed"));
@@ -1235,6 +1603,7 @@ function applyLanguage() {
   const favBtn = $("fav-toggle-btn");
   if (favBtn) { favBtn.setAttribute("aria-label", t("favToggleLabel")); favBtn.setAttribute("title", t("favToggleLabel")); }
   refreshExportLabels(); refreshNotebookLabels();
+  refreshCommandPaletteLabels();
   if (metaList.length) {
     if (els.simSelect) {
       els.simSelect.innerHTML = "";
@@ -1256,14 +1625,17 @@ function applyLanguage() {
   renderExplanation();
   fetchCredit();
   drawPlot();
+  drawMetricHistory();
+  scheduleUrlUpdate();
 }
 function exposeDebugApi() {
   window.__aether = {
     get sim() { return currentSim; }, get meta() { return currentMeta; },
     selectSim, stepOnce, resetSim, togglePlay,
     get running() { return running; }, get fps() { return fps; },
-    getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
-    copyURL, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
+    getPlotHistory: () => plotHistory.slice(), getMetricHistory: () => metricHistory.slice(),
+    exportMetricHistoryCsv, exportPNG, getParams: () => ({ ...paramState }),
+    copyURL, shareLink, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, applyQueryState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot, exportNotebook, importNotebook: importNotebookFile,
     exportStateJson, importStateJson: importStateFile,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
@@ -1273,11 +1645,14 @@ function exposeDebugApi() {
     get lang() { return getLang(); },
     setLang: (l) => { setLang(l); applyLanguage(); },
     toggleLang: () => { toggleLang(); applyLanguage(); },
+    openCommandPalette, closeCommandPalette, toggleCommandPalette,
+    get commandPaletteOpen() { return paletteOpen; },
     getExplanation: () => $("sim-explanation")?.textContent || "",
   };
 }
 async function boot() {
   applyStaticI18n();
+  drawMetricHistory();
   try {
     if (!wasm) await initWasm();
   } catch (err) {
@@ -1289,7 +1664,8 @@ async function boot() {
     return;
   }
   buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); buildFavFilterToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
-  applyHashState(location.hash);
+  const appliedQuery = applyQueryState();
+  if (location.hash.length > 1 || !appliedQuery) applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
   fetchCredit();

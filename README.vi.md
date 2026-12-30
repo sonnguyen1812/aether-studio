@@ -2,14 +2,14 @@
 
 Aether là một workspace Rust không phụ thuộc crate ngoài và một studio trình duyệt để khám phá vật lý tính toán theo thời gian thực. Engine mô phỏng viết bằng Rust an toàn thuần, biên dịch cả bản native (CLI và HTTP server) lẫn bản `wasm32-unknown-unknown` cho trình duyệt qua một C ABI nhỏ gọn. Studio web dùng ES module thuần với kết xuất Canvas2D, giao diện tiếng Việt mặc định, chuyển đổi VI/EN, theme tối "đồng oxy hóa" cùng theme giấy Archive Paper, cache ngoại tuyến bằng service worker và font tự lưu trữ.
 
-Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
+Bộ sưu tập hiện có **89 mô phỏng** thuộc 22 lĩnh vực, kèm phương trình chủ đạo, cấu hình mẫu, tham số trực tiếp, 12 bảng màu khoa học, chỉ số đo lường, đồ thị telemetry, sổ thí nghiệm và bảng giải thích hiện tượng cho từng mô phỏng.
 
 ## Kiến trúc
 
 - **`crates/aether-core`** — Engine mô phỏng Rust an toàn thuần, không crate ngoài:
   - `math/`: `Vec2`, `Vec3`, `Rng` có hạt giống, bộ tích phân RK4 / Velocity Verlet / leapfrog symplectic, FFT radix-2 1D/2D, value noise và fBm.
   - `engine/`: trait `Simulation`, metadata `SimMeta` / `ParamSpec` / `PresetSpec`, bộ đệm hình học `DrawList` dạng `f32`, 12 bảng màu khoa học (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), facade `AetherEngine` và bộ xuất JSON metadata/chỉ số.
-  - `sims/`: 87 mô phỏng đã đăng ký (liệt kê bên dưới).
+  - `sims/`: 89 mô phỏng đã đăng ký (liệt kê bên dưới).
 - **`crates/aether-wasm`** — `cdylib` cho `wasm32-unknown-unknown`. Phơi một C ABI trên `Mutex<AetherEngine>` toàn cục, ghi pixel RGBA hoặc bộ đệm `DrawList` trực tiếp vào bộ nhớ tuyến tính WASM; chuỗi đi qua bộ đệm nháp 4096 byte. Không dùng `wasm-bindgen`.
 - **`crates/aether-cli`** — CLI native để xem metadata, chạy headless, benchmark, kiểm tra hội tụ, xuất báo cáo, validate, fuzz, tạo gallery và xuất khung hình PPM.
 - **`crates/aether-server`** — HTTP/1.1 không phụ thuộc, phục vụ `web/` và `.audit/credit_latest.json` tại `/credit.json` (mặc định cổng 4173).
@@ -17,7 +17,7 @@ Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - **`tests/`** — Kiểm tra ESM chạy bằng Node 22+: `wasm_abi.mjs`, `i18n_check.mjs`, `ui_e2e.mjs`.
 - **`tools/`** — Script PowerShell: `build-wasm.ps1`, `check-all.ps1`, `credit_watch.ps1`.
 
-## 87 mô phỏng theo lĩnh vực
+## 89 mô phỏng theo lĩnh vực
 
 ### Hấp dẫn & Thiên văn (8)
 - `nbody` — Trọng lực N vật thể (Barnes-Hut quadtree, leapfrog symplectic)
@@ -39,7 +39,7 @@ Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - `porous_flow` — Dòng Darcy trong môi trường xốp (trường thấm, Poisson áp suất, vận chuyển chất đánh dấu)
 - `kelvin_helmholtz` — Bất ổn định Kelvin–Helmholtz (lớp cắt xoáy điểm cuộn thành cuộn xoáy, sáp nhập xoáy)
 - `rayleigh_benard` — Đối lưu nhiệt Rayleigh–Bénard (Boussinesq 2D lưới 96×64, xoáy–hàm dòng, số Rayleigh/Prandtl, dẫn nhiệt, cuộn đối lưu, chùm nhiệt)
-- `rayleigh_taylor` — Bất ổn định Rayleigh–Taylor (chất lưu nặng trên chất lưu nhẹ, xoáy–tỷ trọng 96×64, nổi theo `-g A ∂ρ/∂x`, nhớt/khuếch tán, nhiễu giao diện cosin, bong bóng và ngón tay; xem tỷ trọng, xoáy, tốc độ)
+- `rayleigh_taylor` — Bất ổn định Rayleigh–Taylor (bản cài đặt đầy đủ Wave 35: chất lưu nặng trên chất lưu nhẹ, xoáy–tỷ trọng 96×64, nổi theo `-g A ∂ρ/∂x`, nhớt/khuếch tán, nhiễu giao diện cosin, bong bóng và ngón tay; 5 preset single-mode, multi-mode, bubble & spike, weak gravity, turbulent; xem tỷ trọng, xoáy, tốc độ)
 
 ### Sóng (3)
 - `wave` — Giao thoa sóng (phương trình sóng tắt dần 2D, khe đôi, phản xạ, nón Mach)
@@ -82,11 +82,12 @@ Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - `raymarch3d` — Fractal 3D dò tia hình cầu (Mandelbulb, Mandelbox, Menger, Gyroid, nút xuyến; đổ bóng mềm, AO)
 - `mandelbulb` — Fractal Mandelbulb 3D (dò tia hình cầu qua lặp `z ← z^p + c` tọa độ cầu, bộ ước lượng khoảng cách DE, tô màu orbit-trap, chế độ shaded/orbit/depth; cổ điển, lập phương, chi tiết cao, cận cảnh, vệ tinh)
 
-### Lượng tử (4)
+### Lượng tử (5)
 - `quantum` — Gói sóng lượng tử (Schrödinger split-step Fourier 2D trên lưới 128×128)
 - `hydrogen` — Quỹ đạo nguyên tử Hydro (hàm sóng ψ_nlm giải tích, n ≤ 4, đa thức Laguerre, cầu điều hòa)
 - `gpe` — Ngưng tụ Bose–Einstein (Gross-Pitaevskii split-step Strang, mạng xoáy, soliton tối)
 - `bloch` — Dao động Bloch (chuỗi liên kết chặt 1D, dao động Bloch, định xứ Wannier-Stark, xuyên hầm Landau-Zener)
+- `quantum_walk` — Bước đi lượng tử rời rạc (lưới 1D 256 ô, toán tử coin `C(θ)` và dịch chuyển `S`, lan truyền ballistic σ ∝ t so với bước ngẫu nhiên cổ điển, khử kết hợp; Hadamard Ballistic, Grover Coin, Localized, Dephased, Wide Packet)
 
 ### Vật lý thống kê (10)
 - `ising` — Mô hình Ising (Metropolis, kiểm bàn cờ, Kawasaki, cụm Wolff; quan sát trực tiếp)
@@ -100,12 +101,13 @@ Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - `phonon_lattice` — Mạng phonon 2D (vuông/tam giác/honeycomb/lưỡng nguyên tử, gói sóng, tắm nhiệt Langevin)
 - `ising_3d` — Mô hình Ising 3D (mạng lập phương 10×10×10, Metropolis Monte Carlo, từ hóa tự phát, vách miền, chuyển pha gần T_c ≈ 4.51 J)
 
-### Cơ học (5)
+### Cơ học (6)
 - `cloth` — Vải lò xo - khối lượng (tích phân Verlet, ràng buộc cấu trúc/cắt/uốn, trọng lực, gió, xé, va chạm)
 - `rigid_body` — Động lực học vật rắn (phương trình Euler RK4, hướng quaternion, lật Dzhanibekov)
 - `elastic_beam` — Oằn dầm đàn hồi (elastica rời rạc, công xôn võng, oằn Euler, cầu võng, vòm bật)
 - `double_pendulum` — Con lắc kép hỗn loạn (hai thanh cứng, phương trình Lagrange chính xác, lật vòng, vệt pha mờ dần)
 - `coupled_pendulums` — Chuỗi con lắc ghép lò xo (tối đa 48 con lắc ghép lò xo yếu, bước symplectic Euler; mode chuẩn, truyền năng lượng phách, gói sóng tán sắc)
+- `fpu_chain` — Chuỗi phi tuyến FPU (Fermi–Pasta–Ulam–Tsingou: lưới 128 khối lượng với lò xo bậc hai `α` và bậc bốn `β`, lan truyền năng lượng và tái hiện Fermi; Alpha FPU, Beta FPU, Localized Wavepacket, Thermalized Bath, Fermi Recurrence)
 
 ### Nổi lên / Emergence (3)
 - `boids` — Đàn chim Boids (Flocking) (tách, thẳng hàng, kết tụ, bán kính nhìn, điểm hút/đẩy)
@@ -117,7 +119,7 @@ Bộ sưu tập hiện có **87 mô phỏng** thuộc 22 lĩnh vực, kèm phư�
 - `turing` — Mẫu hình Turing (Gierer–Meinhardt phản ứng–khuếch tán 128×128, chất hoạt hóa a và chất ức chế h, vết đốm, sọc, mê lộ, lỗ đảo, tự nhân bản)
 
 ### Thần kinh học (2)
-- `izhikevich_network` — Mạng nơ-ron xung Izhikevich (100 nơ-ron, synapse hưng phấn/ức chế, nhiễu và ghép nối toàn phần; xung đều, bùng nổ đồng bộ, bất đồng bộ, rung nhịp, xung nhanh)
+- `izhikevich_network` — Mạng nơ-ron xung Izhikevich (bản cài đặt đầy đủ Wave 35: 100 nơ-ron, synapse hưng phấn/ức chế, nhiễu và ghép nối toàn phần; xung đều, bùng nổ đồng bộ, bất đồng bộ, rung nhịp, xung nhanh)
 - `fitzhugh_nagumo` — Môi trường dễ kích thích FitzHugh–Nagumo (mô hình màng thần kinh hai biến 96×96 tuần hoàn, điện thế hoạt động lan truyền, đuôi trơ và sóng xoắn ốc; xem màng v, hồi phục w hoặc cả hai)
 
 ### Quang học (2)
@@ -159,7 +161,9 @@ Mô phỏng trường (`render_field`) ghi pixel RGBA vào `AetherEngine::pixel_
 - **Panel "Hiện tượng & Giải thích"** (`#explanation-panel`, `#sim-explanation`) nằm ở cột phải: giải thích cơ chế vật lý của hiện tượng đang quan sát và gợi ý thao tác cho từng mô phỏng, cập nhật khi đổi mô phỏng hoặc đổi ngôn ngữ, tách đoạn theo `\n\n` và dùng `aria-live="polite"`.
 - **Dữ liệu dịch**: `web/i18n.js` gom `SIM_TRANSLATIONS` từ `web/i18n_sims_1.js` … `i18n_sims_6.js` và mục `SLIME_MOLD_I18N` nội tuyến; mỗi mục gồm `name_vi`, `category_vi`, `desc_vi`, `explain_vi`, `explain_en`, `controls_vi`, `options_vi`, `presets_vi`. Chuỗi giao diện nằm trong `web/i18n_ui.js` (`UI_STRINGS` cho `vi` và `en`, gồm `shortcuts` và `metrics`).
 - **Khám phá & sắp xếp**: ô tìm kiếm (hỗ trợ cả tên tiếng Việt và tiếng Anh, phím `/`), gắn sao yêu thích, nhóm Gần đây, và danh sách theo từng lĩnh vực.
-- **Đo lường & xuất dữ liệu**: chỉ số trực tiếp, đồ thị telemetry, sao chép CSV chỉ số, xuất PNG khung hình, xuất CSV lịch sử, ghi lại CSV theo thời gian, sao chép URL chia sẻ kèm trạng thái hash, ngẫu nhiên hóa hạt giống/tham số, đổi nhanh cấu hình mẫu.
+- **Đo lường & lịch sử chỉ số**: chỉ số trực tiếp, đồ thị telemetry, **biểu đồ lịch sử chỉ số** (`#metric-history-panel`) kèm **xuất CSV lịch sử** (`#metric-history-csv-btn`), sao chép CSV chỉ số, xuất PNG khung hình, ghi lại CSV theo thời gian.
+- **Chia sẻ & bảng lệnh**: nút **chia sẻ liên kết** (`#share-link-btn`) sao chép URL đầy đủ kèm trạng thái hash; **bảng lệnh** (`Ctrl+K` hoặc nút `Lệnh`) tìm kiếm mô phỏng và chạy hành động nhanh.
+- **Điều khiển**: trạng thái URL hash, ngẫu nhiên hóa hạt giống/tham số, đổi nhanh cấu hình mẫu.
 - **Sổ thí nghiệm (Lab Notebook)**: lưu, khôi phục, xóa và xuất/nhập ảnh chụp tham số và chỉ số (`aether-notebook.json`), lưu trong `localStorage` (`aether-notebook-v1`, tối đa 40 ảnh chụp).
 - **Hiển thị**: đổi theme tối / Archive Paper (`data-theme="paper"`, lưu `localStorage` khóa `aether-theme`), chỉ báo FPS, huy hiệu credit theo `/credit.json`, hộp thoại Trợ giúp & Phím tắt (`?`), cache ngoại tuyến qua `web/sw.js` (cache `aether-v19`), font tự lưu trữ.
 - **Tương tác canvas**: kéo chuột gửi sự kiện con trỏ (phân biệt nút trái/phải) xuống engine; con lăn chuột gửi sự kiện wheel/thu phóng cho các mô phỏng hỗ trợ.
@@ -278,7 +282,7 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 ├── README.md
 ├── README.vi.md
 ├── crates/
-│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 87 mô phỏng, test
+│   ├── aether-core/        # Engine Rust thuần: math, engine contracts, 89 mô phỏng, test
 │   ├── aether-wasm/        # Wrapper C ABI cho wasm32-unknown-unknown
 │   ├── aether-cli/         # CLI native: list, meta, run, bench, bench-suite, convergence,
 │   │                       #   report, check-all, validate, fuzz, gallery, render, metrics
@@ -317,27 +321,46 @@ Sau khi chạy server, mở `http://127.0.0.1:4173/`.
 
 ## Tài liệu
 
-### Tài liệu tiếng Việt
-- [docs/huong-dan-vi.md](docs/huong-dan-vi.md) — hướng dẫn sử dụng studio, đổi ngôn ngữ VI/EN (nút thanh trên cùng hoặc phím tắt `L`), phím tắt và chơi mô phỏng nấm nhầy.
-- [docs/slime-mold-vi.md](docs/slime-mold-vi.md) — cơ sở sinh học, ba mô hình toán học (Jones 2010, Tero–Nakagaki, shuttle streaming), bảng tham số, chỉ số và tài liệu tham khảo.
-- [docs/slime-mold-lab-vi.md](docs/slime-mold-lab-vi.md) — 5 bài thực hành trên giao diện Aether kèm giả thuyết, bảng dữ liệu và câu hỏi thảo luận.
-- [docs/slime-mold-faq-vi.md](docs/slime-mold-faq-vi.md) — câu hỏi thường gặp về mô phỏng nấm nhầy (tiếng Việt).
-- [docs/slime-mold-math-notes.md](docs/slime-mold-math-notes.md) — ghi chú toán học chi tiết về các mô hình nấm nhầy (Wave 21/22).
-- [docs/experiments-vi.md](docs/experiments-vi.md) — thí nghiệm dẫn dắt và thử thách bằng tiếng Việt (Wave 21/22).
-- [docs/sims-vi/](docs/sims-vi/) — tham chiếu chi tiết từng mô phỏng bằng tiếng Việt (phương trình, tham số, preset, chỉ số và giải thích hiện tượng).
-- [docs/thuat-ngu-vi.md](docs/thuat-ngu-vi.md) — bảng thuật ngữ vật lý, toán học và lập trình Aether (tiếng Việt).
-- [docs/faq-vi.md](docs/faq-vi.md) — câu hỏi thường gặp về Aether bằng tiếng Việt.
-- [docs/i18n-vi.md](docs/i18n-vi.md) — hệ thống đa ngôn ngữ VI/EN và phím tắt `L` đổi ngôn ngữ.
+### Học & khám phá (VI / EN)
+- [docs/huong-dan-vi.md](docs/huong-dan-vi.md) · [docs/user-guide.md](docs/user-guide.md) — hướng dẫn sử dụng studio, đổi ngôn ngữ VI/EN (nút thanh trên cùng hoặc phím tắt `L`), phím tắt và CLI.
+- [docs/tutorials-vi/](docs/tutorials-vi/) · [docs/tutorials-en/](docs/tutorials-en/) — hướng dẫn nhập môn theo chủ đề.
+- [docs/bai-tap-vi/](docs/bai-tap-vi/) · [docs/exercises-en/](docs/exercises-en/) — bộ bài tập thực hành theo lĩnh vực.
+- [docs/sims-vi/](docs/sims-vi/) · [docs/sims-en/](docs/sims-en/) — tham chiếu chi tiết từng mô phỏng (đủ 89 mô phỏng: phương trình, tham số, preset, chỉ số, giải thích hiện tượng).
+- [docs/chuyen-sau/](docs/chuyen-sau/) — chuyên đề chuyên sâu vật lý tính toán.
+- [docs/so-sanh/](docs/so-sanh/) — bảng so sánh các mô phỏng.
+- [docs/experiments-vi.md](docs/experiments-vi.md) · [docs/experiments.md](docs/experiments.md) — thí nghiệm dẫn dắt và thử thách.
+- [docs/tai-lieu-tham-khao.md](docs/tai-lieu-tham-khao.md) · [docs/references.md](docs/references.md) — tài liệu tham khảo có chú giải.
 
-### Tài liệu kỹ thuật & tiếng Anh
-- [docs/architecture.md](docs/architecture.md) (cập nhật Wave 21/22) — trait `Simulation`, chế độ kết xuất, WASM ABI.
-- [docs/cli.md](docs/cli.md) — tham chiếu các lệnh của `aether-cli`.
-- [docs/wasm-abi.md](docs/wasm-abi.md) — đặc tả C ABI của `crates/aether-wasm`.
+### Giảng dạy & đánh giá (VI / EN)
+- [docs/giao-an-giang-day-vi.md](docs/giao-an-giang-day-vi.md) · [docs/teaching-guide.md](docs/teaching-guide.md) — giáo án giảng dạy thực hành.
+- [docs/so-tay-thi-nghiem-vi.md](docs/so-tay-thi-nghiem-vi.md) · [docs/lab-workbook.md](docs/lab-workbook.md) — sổ tay thí nghiệm.
+- [docs/de-thi-mau-vi.md](docs/de-thi-mau-vi.md) · [docs/sample-exams.md](docs/sample-exams.md) — hai đề thi mẫu.
+- [docs/lo-trinh-hoc-tap-vi.md](docs/lo-trinh-hoc-tap-vi.md) · [docs/curriculum.md](docs/curriculum.md) — lộ trình tự học 8 tuần.
+
+### Tra cứu & hướng dẫn kỹ thuật (VI / EN)
+- [docs/cheatsheet-vi.md](docs/cheatsheet-vi.md) · [docs/cheatsheet.md](docs/cheatsheet.md) — bảng tra nhanh (cheatsheet).
+- [docs/faq-vi.md](docs/faq-vi.md) · [docs/faq.md](docs/faq.md) — câu hỏi thường gặp về Aether.
+- [docs/thuat-ngu-vi.md](docs/thuat-ngu-vi.md) · [docs/glossary.md](docs/glossary.md) — bảng thuật ngữ vật lý, toán học và lập trình Aether.
+- [docs/phuong-phap-so-vi.md](docs/phuong-phap-so-vi.md) · [docs/numerical-methods.md](docs/numerical-methods.md) — khảo sát phương pháp số trong Aether.
+- [docs/code-tour-vi.md](docs/code-tour-vi.md) · [docs/code-tour.md](docs/code-tour.md) — hướng dẫn khảo sát mã nguồn Rust và web.
+- [docs/wasm-internals-vi.md](docs/wasm-internals-vi.md) · [docs/wasm-internals.md](docs/wasm-internals.md) · [docs/wasm-abi.md](docs/wasm-abi.md) — cấu trúc bên trong WASM, C ABI và cách build.
+- [docs/cli-server-guide.md](docs/cli-server-guide.md) · [docs/cli.md](docs/cli.md) — hướng dẫn thực hành CLI và server cục bộ.
 - [docs/testing.md](docs/testing.md) — kiểm thử Rust, WASM ABI, i18n và giao diện trình duyệt.
-- [docs/visual-design.md](docs/visual-design.md) — hệ thống thị giác, token, typography, accessibility.
-- [docs/slime-mold-faq.md](docs/slime-mold-faq.md) — câu hỏi thường gặp về mô phỏng nấm nhầy (tiếng Anh).
-- [docs/slime-mold.md](docs/slime-mold.md), [docs/localization.md](docs/localization.md) — bản tiếng Anh về mô hình nấm nhầy và hệ thống bản địa hóa.
-- [docs/physics.md](docs/physics.md), [docs/user-guide.md](docs/user-guide.md), [docs/benchmarks.md](docs/benchmarks.md), [docs/performance.md](docs/performance.md), [docs/design.md](docs/design.md), [docs/experiments.md](docs/experiments.md), [docs/simulations.md](docs/simulations.md), [docs/simulations-extended.md](docs/simulations-extended.md) — tham chiếu vật lý, giao diện, hiệu năng và từng mô phỏng.
+- [docs/benchmarks.md](docs/benchmarks.md) · [docs/benchmark-report-vi.md](docs/benchmark-report-vi.md) · [docs/benchmark-report.md](docs/benchmark-report.md) — phương pháp benchmark và báo cáo hiệu năng kiến trúc.
+- [docs/performance.md](docs/performance.md) — kiến trúc hiệu năng, giới hạn phân giải, hồ sơ và giới hạn đã biết.
+- [docs/khac-phuc-su-co-vi.md](docs/khac-phuc-su-co-vi.md) — khắc phục sự cố Aether Studio.
+- [docs/dong-gop-vi.md](docs/dong-gop-vi.md) · [docs/contributing.md](docs/contributing.md) — hướng dẫn đóng góp cho Aether.
+
+### Kiến trúc, mô phỏng & nấm nhầy
+- [docs/architecture.md](docs/architecture.md) — trait `Simulation`, chế độ kết xuất, WASM ABI.
+- [docs/physics.md](docs/physics.md) — phương trình chủ đạo và bất biến theo mô phỏng.
+- [docs/simulations.md](docs/simulations.md) · [docs/simulations-extended.md](docs/simulations-extended.md) — tham chiếu mở rộng về từng mô phỏng.
+- [docs/design.md](docs/design.md) · [docs/visual-design.md](docs/visual-design.md) — hệ thống thị giác, token, typography, accessibility.
+- [docs/i18n-vi.md](docs/i18n-vi.md) · [docs/localization.md](docs/localization.md) — hệ thống đa ngôn ngữ VI/EN và phím tắt `L` đổi ngôn ngữ.
+- [docs/slime-mold-vi.md](docs/slime-mold-vi.md) · [docs/slime-mold.md](docs/slime-mold.md) — cơ sở sinh học, ba mô hình toán học (Jones 2010, Tero–Nakagaki, shuttle streaming), bảng tham số, chỉ số và tài liệu tham khảo.
+- [docs/slime-mold-lab-vi.md](docs/slime-mold-lab-vi.md) · [docs/slime-mold-lab.md](docs/slime-mold-lab.md) — 5 bài thực hành trên giao diện Aether kèm giả thuyết, bảng dữ liệu và câu hỏi thảo luận.
+- [docs/slime-mold-faq-vi.md](docs/slime-mold-faq-vi.md) · [docs/slime-mold-faq.md](docs/slime-mold-faq.md) — câu hỏi thường gặp về mô phỏng nấm nhầy.
+- [docs/slime-mold-math-notes.md](docs/slime-mold-math-notes.md) — ghi chú toán học chi tiết về các mô hình nấm nhầy (Wave 21/22).
 - [CHANGELOG.md](CHANGELOG.md) — lịch sử phiên bản và các giai đoạn phát triển.
 
 ## Phím tắt

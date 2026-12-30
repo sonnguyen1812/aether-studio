@@ -1,30 +1,32 @@
 # Aether — Hướng dẫn nhập môn theo chủ đề (Tiếng Việt)
 
-Bộ **tutorial theo chủ đề** cho studio vật lý tính toán **Aether** (83 mô phỏng, engine Rust → WebAssembly). Mỗi tutorial đi qua một nhóm mô phỏng cùng lĩnh vực, gợi ý thứ tự khám phá và các hiện tượng, tham số đáng chú ý.
+Bộ **tutorial theo chủ đề** cho studio vật lý tính toán **Aether** (89 mô phỏng, engine Rust → WebAssembly). Mỗi tutorial đi qua một nhóm mô phỏng cùng lĩnh vực, gợi ý thứ tự khám phá và các hiện tượng, tham số đáng chú ý.
 
 Tài liệu liên quan:
 - [Hướng dẫn sử dụng Aether (Tiếng Việt)](../huong-dan-vi.md) — giao diện, phím tắt, Sổ thí nghiệm, xuất/nhập dữ liệu.
 - [Danh mục hướng dẫn mô phỏng (Tiếng Việt)](../sims-vi/README.md) — trang chi tiết cho từng mô phỏng: phương trình, tham số, chỉ số, thí nghiệm gợi ý.
+- [Chuyên đề chuỗi phi tuyến FPU](../fpu-chain-vi.md) — nền tảng lý thuyết và hiện tượng tái diễn của mô phỏng `fpu_chain`.
+- [Chuyên đề bước đi lượng tử](../quantum-walk-vi.md) — nền tảng lý thuyết và giao thoa của mô phỏng `quantum_walk`.
 
 ---
 
 ## 1. Danh sách tutorial
 
 ### [mechanics.md](mechanics.md) — Cơ học cổ điển & vật rắn
-- **Chủ đề:** con lắc, dao động ghép, dầm đàn hồi biến dạng lớn, vải lò xo – khối lượng và chuyển động quay vật rắn (hiệu ứng Dzhanibekov).
-- **Mô phỏng liên quan:** [pendulum](../sims-vi/pendulum.md), [double_pendulum](../sims-vi/double_pendulum.md), [coupled_pendulums](../sims-vi/coupled_pendulums.md), [elastic_beam](../sims-vi/elastic_beam.md), [cloth](../sims-vi/cloth.md), [rigid_body](../sims-vi/rigid_body.md).
+- **Chủ đề:** con lắc, dao động ghép, dầm đàn hồi biến dạng lớn, vải lò xo – khối lượng, chuỗi phi tuyến FPU và chuyển động quay vật rắn (hiệu ứng Dzhanibekov).
+- **Mô phỏng liên quan:** [pendulum](../sims-vi/pendulum.md), [double_pendulum](../sims-vi/double_pendulum.md), [coupled_pendulums](../sims-vi/coupled_pendulums.md), [elastic_beam](../sims-vi/elastic_beam.md), [fpu_chain](../sims-vi/fpu_chain.md), [cloth](../sims-vi/cloth.md), [rigid_body](../sims-vi/rigid_body.md).
 
 ### [chaos.md](chaos.md) — Hỗn loạn & phân dạng
 - **Chủ đề:** nhạy cảm điều kiện đầu, ánh xạ rời rạc và giản đồ phân nhánh, hấp dẫn lạ, bi-a hỗn loạn, con lắc từ và thế giới fractal.
-- **Mô phỏng liên quan:** [chaos_map](../sims-vi/chaos_map.md), [lorenz](../sims-vi/lorenz.md), [double_pendulum](../sims-vi/double_pendulum.md), [billiards](../sims-vi/billiards.md), [magnetic_pendulum](../sims-vi/magnetic_pendulum.md), [chua_circuit](../sims-vi/chua_circuit.md), [fractal](../sims-vi/fractal.md), [mandelbulb](../sims-vi/mandelbulb.md), [raymarch3d](../sims-vi/raymarch3d.md).
+- **Mô phỏng liên quan:** [chaos_map](../sims-vi/chaos_map.md), [lorenz](../sims-vi/lorenz.md), [double_pendulum](../sims-vi/double_pendulum.md), [billiards](../sims-vi/billiards.md), [magnetic_pendulum](../sims-vi/magnetic_pendulum.md), [chua_circuit](../sims-vi/chua_circuit.md), [rossler_attractor](../sims-vi/rossler_attractor.md), [fractal](../sims-vi/fractal.md), [mandelbulb](../sims-vi/mandelbulb.md), [raymarch3d](../sims-vi/raymarch3d.md).
 
 ### [quantum_waves.md](quantum_waves.md) — Lượng tử & sóng
-- **Chủ đề:** gói sóng Schrödinger, ngưng tụ Bose–Einstein, dao động Bloch, quỹ đạo nguyên tử Hydro và sóng phi tuyến (soliton).
-- **Mô phỏng liên quan:** [quantum](../sims-vi/quantum.md), [gpe](../sims-vi/gpe.md), [bloch](../sims-vi/bloch.md), [hydrogen](../sims-vi/hydrogen.md), [wave](../sims-vi/wave.md), [soliton](../sims-vi/soliton.md), [sine_gordon](../sims-vi/sine_gordon.md).
+- **Chủ đề:** gói sóng Schrödinger, bước đi lượng tử, ngưng tụ Bose–Einstein, dao động Bloch, quỹ đạo nguyên tử Hydro và sóng phi tuyến (soliton).
+- **Mô phỏng liên quan:** [quantum](../sims-vi/quantum.md), [quantum_walk](../sims-vi/quantum_walk.md), [gpe](../sims-vi/gpe.md), [bloch](../sims-vi/bloch.md), [hydrogen](../sims-vi/hydrogen.md), [wave](../sims-vi/wave.md), [soliton](../sims-vi/soliton.md), [sine_gordon](../sims-vi/sine_gordon.md).
 
 ### [fluids.md](fluids.md) — Chất lưu & khí động học
 - **Chủ đề:** dòng chảy Boltzmann mạng (LBM), hạt lỏng SPH, dòng quanh cánh Joukowski, xoáy, bất ổn định Kelvin–Helmholtz, sóng biển, đối lưu nhiệt và ống sốc Euler.
-- **Mô phỏng liên quan:** [fluid](../sims-vi/fluid.md), [sph](../sims-vi/sph.md), [airfoil](../sims-vi/airfoil.md), [vortex](../sims-vi/vortex.md), [kelvin_helmholtz](../sims-vi/kelvin_helmholtz.md), [ocean_wave](../sims-vi/ocean_wave.md), [shock_tube](../sims-vi/shock_tube.md), [rayleigh_benard](../sims-vi/rayleigh_benard.md), [porous_flow](../sims-vi/porous_flow.md).
+- **Mô phỏng liên quan:** [fluid](../sims-vi/fluid.md), [sph](../sims-vi/sph.md), [airfoil](../sims-vi/airfoil.md), [vortex](../sims-vi/vortex.md), [kelvin_helmholtz](../sims-vi/kelvin_helmholtz.md), [ocean_wave](../sims-vi/ocean_wave.md), [shock_tube](../sims-vi/shock_tube.md), [rayleigh_benard](../sims-vi/rayleigh_benard.md), [rayleigh_taylor](../sims-vi/rayleigh_taylor.md), [porous_flow](../sims-vi/porous_flow.md).
 
 ### [biology_emergence.md](biology_emergence.md) — Sinh học, mẫu hình & hệ phức hợp
 - **Chủ đề:** tự tổ chức và hành vi nổi sinh: phản ứng–khuếch tán, hoa văn Turing, nơ-ron kích thích, đàn chim, tự động thể liên tục và mạng lưới sinh học.
@@ -32,7 +34,7 @@ Tài liệu liên quan:
 
 ### [astronomy.md](astronomy.md) — Thiên văn, hấp dẫn & tương đối
 - **Chủ đề:** trọng lực N vật thể, bài toán ba vật thể, cơ học quỹ đạo 3D, tiến động điểm cận nhật, thấu kính lỗ đen, sóng hấp dẫn và hiệu ứng tương đối.
-- **Mô phỏng liên quan:** [nbody](../sims-vi/nbody.md), [three_body](../sims-vi/three_body.md), [orbital3d](../sims-vi/orbital3d.md), [precession](../sims-vi/precession.md), [blackhole](../sims-vi/blackhole.md), [grav_wave](../sims-vi/grav_wave.md), [relativity](../sims-vi/relativity.md), [spiral_galaxy](../sims-vi/spiral_galaxy.md).
+- **Mô phỏng liên quan:** [nbody](../sims-vi/nbody.md), [three_body](../sims-vi/three_body.md), [orbital3d](../sims-vi/orbital3d.md), [orbital_resonance](../sims-vi/orbital_resonance.md), [precession](../sims-vi/precession.md), [blackhole](../sims-vi/blackhole.md), [grav_wave](../sims-vi/grav_wave.md), [relativity](../sims-vi/relativity.md), [spiral_galaxy](../sims-vi/spiral_galaxy.md).
 
 ### [materials_stats.md](materials_stats.md) — Vật liệu, thống kê & nhiệt động
 - **Chủ đề:** cấu trúc vật liệu và vật lý thống kê: mọc tinh thể, phân tách pha Cahn–Hilliard, phonon, quasicrystal, mô hình Ising, động lực học phân tử, truyền nhiệt và quá trình ngẫu nhiên.
@@ -40,7 +42,7 @@ Tài liệu liên quan:
 
 ### [fields_optics.md](fields_optics.md) — Điện từ, quang học & plasma
 - **Chủ đề:** trường điện–từ, sóng Maxwell FDTD, quang hình học và nhiễu xạ Fourier, bản rung Chladni, địa chấn, MHD, plasma hạt/PIC và sóng spin.
-- **Mô phỏng liên quan:** [electrostatic](../sims-vi/electrostatic.md), [em_wave](../sims-vi/em_wave.md), [rayoptics](../sims-vi/rayoptics.md), [fourier_optics](../sims-vi/fourier_optics.md), [chladni](../sims-vi/chladni.md), [wave](../sims-vi/wave.md), [seismic](../sims-vi/seismic.md), [mhd](../sims-vi/mhd.md), [plasma](../sims-vi/plasma.md), [plasma_pic](../sims-vi/plasma_pic.md), [spin_wave](../sims-vi/spin_wave.md).
+- **Mô phỏng liên quan:** [electrostatic](../sims-vi/electrostatic.md), [maxwell_2d](../sims-vi/maxwell_2d.md), [em_wave](../sims-vi/em_wave.md), [rayoptics](../sims-vi/rayoptics.md), [fourier_optics](../sims-vi/fourier_optics.md), [chladni](../sims-vi/chladni.md), [wave](../sims-vi/wave.md), [seismic](../sims-vi/seismic.md), [mhd](../sims-vi/mhd.md), [plasma](../sims-vi/plasma.md), [plasma_pic](../sims-vi/plasma_pic.md), [spin_wave](../sims-vi/spin_wave.md).
 
 ### [slime_mold.md](slime_mold.md) — Chuyên đề Nấm nhầy *Physarum polycephalum*
 - **Chủ đề:** mạng vận chuyển không có hệ thần kinh: kiếm ăn (foraging), giải mê cung Tero–Nakagaki, dòng chảy con thoi và trí nhớ/quen hóa.

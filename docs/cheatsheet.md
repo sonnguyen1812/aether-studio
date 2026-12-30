@@ -1,6 +1,6 @@
 # Aether Quick Reference Cheatsheet
 
-Aether is a browser-based computational physics studio (Rust + WebAssembly, 80 simulations) served from `web/` with bilingual Vietnamese/English UI.
+Aether is a browser-based computational physics studio (Rust + WebAssembly, **89 simulations** across multiple disciplines) served from `web/` with bilingual Vietnamese/English UI.
 
 ## Keyboard Shortcuts
 
@@ -9,67 +9,73 @@ Aether is a browser-based computational physics studio (Rust + WebAssembly, 80 s
 | `Space` | Play / pause simulation |
 | `R` | Reset simulation |
 | `.` | Single step (`1/60 s`) |
-| `F` | Toggle fullscreen on the stage |
+| `F` | Toggle fullscreen on `#stage` |
 | `T` | Toggle dark / Archive Paper theme (`localStorage`: `aether-theme`) |
-| `S` | Toggle favorite for the current simulation |
-| `L` | Toggle language (VI / EN) |
+| `S` | Toggle favorite for current simulation (`aether-favorites-v1`) |
+| `L` | Toggle language VI / EN (`localStorage`: `aether-lang`) |
 | `1`–`9` | Select simulation by list index |
 | `[` / `]` | Previous / next preset |
-| `/` | Focus the simulation search box |
-| `P` | Cycle the field colormap (12 options) |
+| `/` | Focus and select the simulation search box (`#sim-search`) |
+| `P` | Cycle field colormap (12: `viridis`…`grayscale`) |
 | `?` | Open / close the help overlay |
-| `Escape` | Close the help overlay |
+| `Escape` | Close the help overlay (works even while typing) |
 
-Shortcuts are ignored while focus is in an `<input>`, `<select>`, or `<textarea>`, or when `Ctrl`, `Cmd`, or `Alt` is held.
+Shortcuts are ignored while focus is in an `<input>`, `<select>`, or `<textarea>`, or when `Ctrl`, `Meta`, or `Alt` is held (no `Ctrl+K` command palette is bound).
 
 ## Mouse & Canvas Interaction
 
-- **Left drag**: primary tool (slime mold: stamp food/chemoattractant; epidemic: infect; wildfire: ignite).
-- **Right drag**: secondary tool (slime mold: stamp repellent/salt/light; epidemic: isolate; wildfire: firebreak).
-- **Mouse wheel**: zoom where supported (unused in slime mold); pointer coordinates are forwarded as canvas-local `(x, y)` with button bitmask.
-- **Mobile rails**: top bar "Simulations" and "Controls" buttons toggle `#rail-left` and `#rail-right`.
+- **Left drag** (button bitmask `1`): primary tool (slime mold: stamp food; epidemic: infect; wildfire: ignite).
+- **Right drag** (button bitmask `2`): secondary tool (slime mold: stamp repellent; epidemic: isolate; wildfire: firebreak).
+- **Mouse wheel**: forwards zoom signal `(offsetX, offsetY, deltaY > 0 ? 1 : 0)` where supported (unused in slime mold).
+- **Mobile rails**: top bar **Simulations** (`#btn-toggle-sims`) and **Controls** (`#btn-toggle-controls`) toggle `#rail-left` and `#rail-right`.
+- **Discovery**: sidebar search (`#sim-search`), **Favorites only** filter (`#fav-filter-btn`), pinned Favorites (`aether-favorites-v1`) and Recents (`aether-recent-v1`, max 6).
 
-## Export, Import, and Lab Notebook
+## Telemetry Charts, CSV Export & State
 
-| Button | Output / Behavior |
+| Control | Output / Behavior |
 | --- | --- |
-| **Export PNG** | Downloads `aether-<sim>.png` of the current canvas frame. |
-| **Export CSV** | Downloads `aether-<sim>-telemetry.csv` (`timestamp_ms,iso_timestamp,<plotKey>`, last 90 samples). |
-| **Record** | Samples every 200 ms to `aether-recording-<sim>-<ts>.csv` (`time_s,metric_key,value`); click again to stop. |
-| **Copy URL** | Copies live shareable URL hash (`#sim=...&colormap=...&preset=...&p.<key>=...`). |
-| **Copy metrics** | Copies current metrics table as `key,value` CSV rows to clipboard. |
-| **Export State** | Downloads `aether-state-<sim>-<ts>.json` (`sim`, `preset`, `colormap`, `seed`, `params`, `notebook`). |
-| **Import State** | Restores state JSON; validates sim/select options, clamps ranges, reports invalid values via toast, merges notebook. |
-| **Lab Notebook** | `localStorage` key `aether-notebook-v1` (max 40). Save snapshot stores sim, preset, colormap, params, metrics, and last 12 plot samples; Export/Import (`aether-notebook.json`, merges by ID); Restore/Delete/Clear. |
-| **Helpers** | Randomize seed (1–9999, resets), Randomize params (non-seed sliders, resets), Next preset. |
+| **Telemetry plot** (`#plot-canvas`) | Live primary metric (`plotKey`) line chart, last 90 samples; `#copy-metrics-btn` copies current metrics as `key,value` CSV. |
+| **Metric History** (`#metric-history-panel`) | Canvas `#metric-history-canvas` plots up to 300 primary-metric samples (reset on sim/preset/reset); shows empty state when no samples. |
+| **Export History CSV** (`#metric-history-csv-btn`) | Downloads `metric-history-<sim>.csv` (`step,metric,value`); toast error if empty. |
+| **Export PNG** (`#export-png-btn`) | Downloads `aether-<sim>.png` of the current canvas frame. |
+| **Export CSV** (`#export-csv-btn`) | Downloads `aether-<sim>-telemetry.csv` (`timestamp_ms,iso_timestamp,<plotKey>`, last 90 samples). |
+| **Record** (`#record-telemetry-btn`) | Samples every 200 ms; click again to stop and download `aether-recording-<sim>-<ts>.csv` (`time_s,metric_key,value`). |
+| **Share link / Copy URL** (`#share-link-btn`, `#copy-url-btn`) | Syncs URL and copies `<origin><pathname>?sim=<id>&preset=<preset>&lang=<vi\|en>`. |
+| **Export State** (`#export-state-btn`) | Downloads `aether-state-<sim>-<ts>.json` (`sim`, `preset`, `colormap`, `seed`, `params`, `notebook`). |
+| **Import State** (`#import-state-btn`) | Restores state JSON; validates sim/select options, clamps ranges, toasts invalid counts, merges notebook by ID. |
+| **Lab Notebook** (`#notebook-panel`) | `aether-notebook-v1` (max 40). Save stores sim, preset, colormap, params, metrics, last 12 plot samples; Export/Import `aether-notebook.json` (merges by ID); Restore/Delete/Clear. |
+| **Helpers** | `#random-seed-btn` (seed 1–9999, resets), `#random-params-btn` (non-seed sliders, resets), `#next-preset-btn`. |
 
-## Language (VI/EN), Theme, and Phenomenon Panel
+## Share / Deep-Link URLs, Language & Panels
 
-- **VI/EN toggle**: top bar button shows the target language (`EN` when in Vietnamese, `VI` when in English); shortcut `L`; saved in `localStorage` (`aether-lang`); `?lang=en` or `?lang=vi` overrides on load.
-- **Phenomenon & Explanation** (`#explanation-panel`, "Hiện tượng & Giải thích"): per-simulation physics explanation (`#sim-explanation`), split into paragraphs, updated on simulation switch and language change. Sits below `#sim-description` and the stage equation/metric strip.
+- **Query params** (`applyQueryState`): `?sim=<id>`, `?preset=<id>`, `?lang=en|vi` (language override on load).
+- **Hash params** (`applyHashState`, `hashchange`): `#sim=<id>&colormap=<name>&preset=<id>&p.<key>=<value>` (accepts `cm=` and bare keys; clamps ranges, validates selects). Live URL auto-syncs via `history.replaceState`.
+- **Boot order**: query state applies first; hash state applies when `location.hash.length > 1` or query did not select a simulation.
+- **Language & Theme**: `#lang-toggle-btn` shows target language (`EN` in VI, `VI` in EN); `?lang=` overrides saved `aether-lang`. Theme button `#theme-toggle-btn` toggles dark/paper.
+- **Panels**: `#explanation-panel` ("Phenomenon & Explanation") below `#sim-description`; stage strip shows `#equation` and live `#metric-strip`.
 
-## Physarum Slime Mold (`slime_mold`) Quick Table
+## 89 Simulations & Key Presets (Physarum Slime Mold `slime_mold`)
 
-Category **Biology**, 160×120 toroidal field grid, default colormap `copper`. Changing `behavior_mode`, `agents`, or `seed` resets the simulation.
+Category **Biology**, 160×120 toroidal grid, default colormap `copper`. Changing `behavior_mode`, `agents`, or `seed` resets the simulation.
 
 | Mode (`behavior_mode`) | Model | What to watch |
 | --- | --- | --- |
-| `foraging` (Foraging Network) | Jones (2010) 3-sensor PTS + trail diffusion/decay + vein reinforcement | Reticular network linking three food blobs at (0.22W, 0.28H), (0.78W, 0.30H), (0.50W, 0.78H). |
-| `maze` (Maze Solver, Tero) | Tero–Nakagaki adaptive conductance on 48×32 braided maze: `Q = (D/L)Δp`, `dD/dt = \|Q\|^γ − μD` | Bright path grows top-left source to bottom-right sink as loops prune. |
-| `streaming` (Shuttle Streaming) | 16×12 edge network, Kirchhoff pressure, Kuramoto phase coupling, shear-stress radius adaptation | Pulsing network with periodic flow reversals; phases lock toward `Sync Order ≈ 1`. |
-| `memory` (Memory & Habituation) | Agents cross central bitter strip toward right food; habituation + periodic stimulus with withheld window | Agents cross more as `Habituation` rises; strip turns off 2 of every 8 cycles; `Anticipation` pulses to 1.0 in withheld window. |
+| `foraging` | Jones (2010) 3-sensor PTS + trail diffusion/decay + vein reinforcement | Reticular network linking 3 food blobs. |
+| `maze` | Tero–Nakagaki adaptive conductance on braided maze: `dD/dt = \|Q\|^γ − μD` | Bright path grows top-left source to bottom-right sink as loops prune. |
+| `streaming` | 16×12 edge network, Kirchhoff pressure, Kuramoto phase coupling | Pulsing network with flow reversals; `Sync Order → 1`. |
+| `memory` | Habituation + periodic bitter strip with withheld window | Agents cross more as `Habituation` rises; `Anticipation` pulses in withheld window. |
 
 | Preset | Mode / Setup |
 | --- | --- |
 | `foraging_network` | Foraging Network (three food blobs) |
 | `chemotaxis` | Chemotaxis & Aversion (foraging + vertical repellent strip at `x ≈ W/2`) |
-| `maze` | Maze Shortest Path (maze mode) |
-| `shuttle` | Shuttle Streaming (streaming mode) |
-| `habituation` | Habituation & Memory (memory mode) |
+| `maze` | Maze Shortest Path (`maze` mode) |
+| `shuttle` | Shuttle Streaming (`streaming` mode) |
+| `habituation` | Habituation & Memory (`memory` mode) |
 
 - **Metrics**: `Mode`, `Trail Mass`, `Food Reached`, `Active Veins`, `Path Length`, `Mean Flow`, `Flow Reversal`, `Sync Order`, `Habituation`, `Anticipation`, `Steps`.
 - **Primary plot series**: `Trail Mass` (`foraging`), `Active Veins` (`maze`), `Mean Flow` (`streaming`), `Habituation` (`memory`).
-- **Pointer tips**: Left-click/drag stamps food (radius 8 cells, amount 1.0, clamp 2.0); right-click/drag stamps repellent. Ignored in `maze` and `streaming` modes.
+- **Pointer tips**: Left-click/drag stamps food (radius 8 cells, amount 1.0, clamp 2.0); right-click/drag stamps repellent; ignored in `maze` and `streaming`.
 
 ## Server Endpoints and Build/Test Commands
 

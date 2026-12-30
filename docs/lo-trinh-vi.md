@@ -1,74 +1,78 @@
-# Lộ trình phát triển Aether (Bản đề xuất)
+# Lộ trình phát triển Aether (Hiện trạng & Đề xuất)
 
-> **Lưu ý:** Đây là tài liệu **đề xuất lộ trình** (roadmap), không phải cam kết hay đặc tả đã triển khai. Mọi mục dưới đây dựa trên hiện trạng mã nguồn tại thời điểm soạn: `aether-core` (80 mô phỏng, Rust thuần không phụ thuộc ngoài), `aether-wasm` (ABI C trên `wasm32-unknown-unknown`), `aether-cli`, `aether-server` và giao diện web ES module dùng Canvas2D.
+> **Lưu ý:** Phần 1 ghi nhận **hiện trạng đã triển khai** tại thời điểm soạn; phần 2–4 là **đề xuất lộ trình** (roadmap), không phải cam kết hay đặc tả đã triển khai. Hiện trạng mã nguồn: `aether-core` (Rust thuần không phụ thuộc ngoài) với **89 mô phỏng đã đăng ký (tất cả đã triển khai)** thuộc 22 lĩnh vực, `aether-wasm` (ABI C trên `wasm32-unknown-unknown`), `aether-cli`, `aether-server` và giao diện web ES module dùng Canvas2D song ngữ Việt/Anh.
 
-## 1. Mục tiêu tổng quát
+## 1. Hiện trạng đã hoàn thành
 
-- Mở rộng chiều sâu vật lý và không gian mô phỏng mà vẫn giữ triết lý **zero-dependency, biên dịch được cả native lẫn WASM**.
-- Tăng chất lượng mô phỏng sinh học/emergent (đặc biệt `slime_mold`), khả năng tiếp cận, hiệu năng và công cụ nghiên cứu (xuất video, API, kiểm thử).
-- Ưu tiên các nâng cấp có thể triển khai độc lập, không phá vỡ hợp đồng `Simulation` trait hiện có.
+- **89 mô phỏng vật lý:** phát triển từ 13 → 80 → 87 → 89 mô phỏng, gồm các bổ sung gần đây:
+  - `maxwell_2d` — Maxwell FDTD 2D (TMz, lưới Yee 128×96).
+  - `orbital_resonance` — Cộng hưởng quỹ đạo (bài toán 3 vật hạn chế).
+  - `rayleigh_taylor` — Bất ổn định Rayleigh–Taylor (bản cài đặt đầy đủ Wave 35, lưới 96×64).
+  - `izhikevich_network` — Mạng nơ-ron tăng vọt Izhikevich (bản cài đặt đầy đủ Wave 35, 100 nơ-ron).
+  - `fpu_chain` — Chuỗi phi tuyến Fermi–Pasta–Ulam–Tsingou (128 khối lượng, lò xo bậc hai `α` và bậc bốn `β`).
+  - `quantum_walk` — Bước đi lượng tử rời rạc (256 vị trí, đồng tiền `C(θ)` và dịch chuyển `S`).
+- **Giao diện song ngữ Việt/Anh:** đầy đủ chuỗi giao diện và mô tả mô phỏng (`web/i18n*.js`), nút đổi ngôn ngữ ở thanh trên cùng, phím tắt `L`, tham số URL `?lang=vi|en`, lưu trong `localStorage` (`aether-lang`).
+- **Giải thích hiện tượng:** bảng **"Hiện tượng & Giải thích"** cho từng mô phỏng (cơ chế vật lý, hiện tượng quan sát được và ý nghĩa chỉ số), có bản dịch Việt/Anh.
+- **Mô phỏng nấm nhầy *Physarum polycephalum* 4 chế độ:** `slime_mold` (lưới 160×120 tuần hoàn) với `foraging` (kiếm ăn), `maze` (tìm đường mê cung Tero–Nakagaki), `streaming` (dòng chảy con thoi) và `memory` (habituation/dự đoán), 5 preset, tài liệu và phòng thí nghiệm song ngữ chuyên sâu (`docs/slime-mold*.md`, `docs/tutorials-*/slime_mold.md`, `docs/bai-tap-vi/slime_mold.md`, `docs/exercises-en/slime_mold.md`).
+- **Phân tích & chia sẻ trong studio:**
+  - **Biểu đồ lịch sử chỉ số + xuất CSV** (`metric-history-canvas`, `metric-history-csv-btn`).
+  - Xuất PNG khung hình, CSV telemetry, CSV ghi lại theo thời gian và sao chép CSV chỉ số.
+  - **Chia sẻ URL deep-link** kèm trạng thái hash (mô phỏng, preset, tham số, seed, bảng màu, ngôn ngữ).
+  - **Command palette (bảng lệnh nhanh)** để chuyển mô phỏng/thực hiện thao tác bằng bàn phím.
+- **Tài liệu, hướng dẫn và bài tập toàn diện (song ngữ):**
+  - Hướng dẫn theo chủ đề: `docs/tutorials-vi/` và `docs/tutorials-en/` (9 chuyên đề: thiên văn, sinh học/emergent, hỗn loạn, trường/quang học, chất lưu, vật liệu/thống kê, cơ học, lượng tử/sóng, nấm nhầy).
+  - Bài tập: `docs/bai-tap-vi/` (12 bộ) và `docs/exercises-en/` (12 bộ).
+  - Tài liệu từng mô phỏng: `docs/sims-vi/` và `docs/sims-en/`; chuyên sâu: `docs/chuyen-sau/`; so sánh: `docs/so-sanh/`.
+  - Khác: `curriculum.md`, `giao-an-giang-day-vi.md`, `teaching-guide.md`, `faq.md`/`faq-vi.md`, `glossary.md`/`thuat-ngu-vi.md`, `cheatsheet.md`/`cheatsheet-vi.md`, `code-tour.md`/`code-tour-vi.md`, `wasm-internals.md`/`wasm-internals-vi.md`, `cli.md`, `data-formats.md`, `testing.md`, `numerical-methods.md`/`phuong-phap-so-vi.md`, `physics-catalog.md`/`danh-muc-vat-ly-vi.md`, `references.md`/`tai-lieu-tham-khao.md`, `benchmark-report(-vi).md`.
+- **Server & kiểm thử:** `aether-server` phục vụ `web/`, `/credit.json`, `GET /api/sims`, `GET /health`; bộ kiểm thử Rust, `tests/wasm_abi.mjs`, `tests/ui_e2e.mjs` và `tools/check-all.ps1`.
+- **Nhất quán tài liệu:** README, README.vi, CHANGELOG, danh mục vật lý và kiến trúc đều thống nhất **89 mô phỏng đã triển khai**.
 
-## 2. Giai đoạn ngắn hạn — Bản địa hóa, trợ năng và chất lượng nền
+## 2. Bước tiếp theo (Đề xuất)
 
-### 2.1. Mở rộng bản địa hóa (đề xuất)
-- Tách lớp chuỗi hiện có (`web/i18n.js`, `i18n_ui.js`, `i18n_sims_1..6.js`) thành bộ từ điển theo ngôn ngữ (`vi`, `en`, dự kiến thêm `ja`, `fr` hoặc `zh`), tự động kiểm tra khóa thiếu bằng script Node.
-- Thêm **giải thích chỉ số (metric tooltips)**: mỗi khóa trong `metrics()` / `primary_metric()` có mô tả ngắn, đơn vị, công thức và ý nghĩa vật lý (bảng ánh xạ đa ngôn ngữ), hiển thị khi di chuột hoặc qua nút trợ giúp.
-- Bổ sung thuật ngữ nhất quán cho bảng điều khiển, preset và phần "Hiện tượng & Giải thích".
+### 2.1. Thêm mô phỏng vật lý mới (đề xuất)
+- **Thuỷ động 3D:** Lattice Boltzmann D3Q19 hoặc Euler 3D lưới nhỏ (`24³`–`32³`), hiển thị lát cắt hoặc chiếu thể tích; giữ tương thích `render_field` hoặc bổ sung chế độ render đa lát cắt.
+- **Thuỷ động tương đối (SRHD):** bộ giải Euler tương đối tính 1D/2D (thông lượng HLLC, hệ số Lorentz, preset shock tube tương đối) theo phong cách finite-volume của `shock_tube`.
+- **MHD/plasma nâng cao:** biến thể MHD nén được hoặc Hall MHD, lưới độ phân giải cao hơn, chẩn đoán làm sạch phân kỳ và thêm preset dựa trên `mhd`/`maxwell_2d`.
+- **Ứng viên khác:** Navier–Stokes nén được, lattice Boltzmann đa pha, N-body có áp suất bức xạ, thêm mô phỏng sinh học/lượng tử/thần kinh — chỉ khi tái sử dụng các nguyên hàm `math`/`engine` hiện có, không thêm crate ngoài.
 
-### 2.2. Hiệu năng và trợ năng (đề xuất)
-- **Hiệu năng:** bổ sung bộ nhớ đệm tái sử dụng bộ đệm RGBA/DrawList để giảm cấp phát trong vòng `requestAnimationFrame`; tuỳ chọn chạy `step` trong Web Worker hoặc bật `-C target-feature=+simd128` cho các vòng lặp lưới; giới hạn tần suất cập nhật DOM của metrics/telemetry.
-- **Trợ năng:** điều hướng bàn phím đầy đủ cho danh sách mô phỏng và thanh điều khiển, thuộc tính ARIA cho slider/nút, tôn trọng `prefers-reduced-motion`, chế độ tương phản cao, kiểm tra bảng màu an toàn mù màu và tuỳ chọn cỡ chữ lớn hơn.
+### 2.2. Tối ưu cảm ứng di động (đề xuất)
+- Kích thước canvas thích ứng và xử lý device-pixel-ratio cho điện thoại/máy tính bảng (dọc và ngang), thanh điều khiển dạng ngăn kéo thu gọn để canvas luôn hiển thị.
+- Cử chỉ cảm ứng ánh xạ vào hợp đồng con trỏ hiện có: kéo một ngón để vẽ/bơm hạt, chụm hai ngón để thu phóng (`nbody`, `fractal`, `raymarch3d`, `blackhole`), vùng chạm lớn hơn cho slider, preset và danh sách mô phỏng.
+- Tôn trọng vùng an toàn (safe-area insets), chặn zoom nhấp đúp trên nút điều khiển, đảm bảo command palette và lớp phủ dùng tốt trên màn hình hẹp, giữ `prefers-reduced-motion`.
 
-### 2.3. Xuất video và kiểm thử (đề xuất)
-- **Xuất video:** ghi khung hình canvas qua `MediaRecorder` (WebM) hoặc `WebCodecs` khi trình duyệt hỗ trợ; thêm lệnh CLI xuất chuỗi frame/MP4 hoặc gói frame tuần tự để mã hoá ngoài; cho phép chọn FPS, thời lượng và vùng crop.
-- **Kiểm thử:** mở rộng `cargo test` với kiểm tra bảo toàn năng lượng/khối lượng/xung lượng theo ngưỡng, kiểm thử hồi quy xác định (cùng seed → cùng metrics), kiểm thử ABI WASM bổ sung cho các hàm mới, và kiểm thử E2E giao diện trên nhiều kích thước màn hình.
+### 2.3. Thử nghiệm GPU / WASM SIMD (đề xuất)
+- **WASM SIMD128:** thử nghiệm cờ `-C target-feature=+simd128` cho các vòng lặp lưới nặng (`fluid` LBM, reaction–diffusion, `mhd`, `maxwell_2d`, Schrödinger/GPE) kèm phát hiện tính năng lúc chạy và fallback vô hướng; đo bằng `aether-cli bench-suite`, kiểm soát kích thước WASM và tăng bộ nhớ.
+- **WebGPU:** giữ đường CPU/WASM làm chuẩn, thêm backend WebGPU tuỳ chọn cho mô phỏng trường nặng với phát hiện khả năng và tự động fallback; cần shader tính toán WGSL, đọc lại bộ đệm dùng chung và ngưỡng hiệu năng rõ ràng; bắt đầu với một mô phỏng trường đại diện rồi mới mở rộng.
+- **Web Worker:** chuyển vòng `step` của mô phỏng nặng sang worker nếu an toàn, truyền dữ liệu qua structured clone hoặc SharedArrayBuffer, giữ seed xác định.
 
-## 3. Giai đoạn trung hạn — Nâng cấp mô phỏng nấm nhầy (`slime_mold`)
+### 2.4. Studio, bản địa hoá và trợ năng (đề xuất)
+- Bổ sung mô tả/chú giải bản địa hoá cho **mọi** `ParamSpec` và khoá chỉ số (không chỉ mô tả mô phỏng, preset và bảng hiện tượng), kèm kiểm tra độ phủ bản dịch trong test để phát hiện khoá thiếu sớm.
+- Thêm ngôn ngữ giao diện/mô phỏng ngoài cặp `vi`/`en` (dự kiến bắt đầu với một ngôn ngữ như `ja`, `fr` hoặc `zh`) để kiểm chứng cách chia khối `i18n*.js` và `SIM_TRANSLATIONS_1..6`.
+- Kiểm tra trợ năng: điều hướng bàn phím và thứ tự focus, vùng ARIA live cho telemetry, giảm chuyển động, kiểm tra tương phản cả hai theme và nhãn trình đọc màn hình cho điều khiển canvas.
+- Hiệu năng: giới hạn độ phân giải nội bộ theo mô phỏng (đã ghi trong `docs/performance.md`), tái sử dụng mảng có kiểu, giới hạn tần suất cập nhật DOM cho metrics/telemetry.
 
-Theo ghi chú toán học hiện có (`docs/slime-mold-math-notes.md`), `slime_mold` đã có 4 chế độ (`foraging`, `maze`, `streaming`, `memory`) trên lưới `160×120`. Các đề xuất tiếp theo:
+### 2.5. Nâng cấp nấm nhầy và xuất media (đề xuất)
+Theo `docs/slime-mold-math-notes.md`:
+- **Tiêu thụ dinh dưỡng/cân bằng năng lượng:** cho `food` suy giảm khi tác nhân/mạng mạch tiêu thụ, thêm chi phí bảo trì chuyển hoá để khép vòng năng lượng kiếm ăn.
+- **Bước thời gian thích nghi `dt`:** thay chặn `scale` cố định bằng cập nhật bán ẩn/chia bước cho `D_e` và `φ_i`, thêm kiểm tra phần dư SOR cho bộ giải `maze`/`streaming`.
+- **Trình vẽ mê cung tương tác:** cho phép vẽ tường, di chuyển nguồn/đích và đặt lại độ dẫn trong chế độ `maze`, kết hợp seed xác định.
+- **Mạng mạch 3D:** đồ thị/voxel 3D thô cho `maze`/`streaming` với hiển thị lát cắt hoặc chiếu — thăm dò vì gây áp lực lên đường trường 2D.
+- **Xuất video/GIF:** ghi khung hình phía trình duyệt (WebM qua MediaRecorder nếu hỗ trợ) và/hoặc xuất chuỗi frame từ CLI rồi mã hoá ngoài; giữ nguyên xuất PNG/CSV xác định như hiện tại.
 
-### 3.1. Tiêu thụ dinh dưỡng và cân bằng năng lượng (đề xuất)
-- Cho trường `food` suy giảm khi tác nhân đi qua hoặc khi mạng mạch tiêu thụ; thêm ngưỡng bão hoà và tốc độ tái sinh (nếu cần).
-- Thêm chi phí bảo trì chuyển hoá cho mỗi cạnh/mạch (`D_e` hoặc bán kính `r_e`) để tạo vòng phản hồi năng lượng giữa kiếm ăn và mạng mạch; hiển thị chỉ số năng lượng dự trữ.
+### 2.6. API server và độ phủ kiểm thử (đề xuất)
+- **API chạy hàng loạt:** mở rộng `aether-server` (hoặc binary đồng hành) với API JSON xếp hàng chạy headless, quét tham số và báo cáo preset dùng trực tiếp `aether-core`; giữ không phụ thuộc ngoài hoặc có lý do rõ ràng, cần giới hạn công việc, timeout và mặc định chỉ localhost.
+- **Mở rộng kiểm thử:** thêm test bất biến Rust (bảo toàn năng lượng/khối lượng, xác định theo seed, smoke test preset) cho các mô phỏng mới; mở rộng `tests/wasm_abi.mjs` và `tests/ui_e2e.mjs` (xuất dữ liệu, đổi ngôn ngữ, command palette, URL deep-link, CSV lịch sử chỉ số, viewport nhỏ).
 
-### 3.2. Bước thời gian thích nghi `dt` (đề xuất)
-- Thay cập nhật Euler tường minh cố định cho `D_e` và pha `φ_i` bằng bước thời gian thích nghi hoặc bán ẩn/chia bước, tránh phụ thuộc vào các chặn cứng `gain ≤ 50` khi `time_scale` lớn.
-- Theo dõi **phần dư hội tụ SOR** của bộ giải áp suất Kirchhoff để tự động điều chỉnh số vòng lặp hoặc báo cảnh báo chưa hội tụ.
-- Dọn mã chết (`repel_eff` chưa dùng) và cân nhắc cập nhật tập tính theo cảm nhận thay vì vùng vị trí cố định.
-
-### 3.3. Mạng mạch 3D (đề xuất)
-- Mở rộng mô hình Tero–Nakagaki sang mạng lưới 3D (ví dụ `24×16×12` hoặc `16×16×16`) với bộ giải Laplacian thưa, hoặc dựng mạng mạch từ mô phỏng tác nhân 3D chiếu phối cảnh.
-- Thêm chế độ xem lát cắt và xoay camera; đo thời gian hội tụ và kiểm tra tính bất biến theo tỷ lệ trước khi đưa vào WASM.
-
-### 3.4. Trình vẽ mê cung tương tác (đề xuất)
-- Bổ sung công cụ vẽ mê cung/tường chắn trực tiếp trên canvas trong chế độ `maze` (tô tường, xoá tường, đặt nguồn/đích, nhập/xuất lưới JSON).
-- Hỗ trợ áp dụng lưới mê cung tuỳ biến vào bộ giải dòng chảy thích ứng và lưu vào Lab Notebook; thêm preset mê cung khó và so sánh đường đi tìm được với đường ngắn nhất.
-
-## 4. Giai đoạn dài hạn — Vật lý mới, WebGPU và API server
-
-### 4.1. Thêm mô phỏng mới (đề xuất)
-- **Fluid 3D:** Lattice Boltzmann D3Q19 hoặc Euler 3D lưới nhỏ trên GPU/WASM (ví dụ `24³`–`32³`), hiển thị lát cắt hoặc raymarch mật độ/vận tốc; cần tối ưu bộ nhớ và thời gian `step`.
-- **MHD 2D nâng cấp:** hiện `mhd` là MHD điện trở không nén được `64×64`; đề xuất bổ sung biến thể MHD nén được (hoặc lưới mở rộng `128×128`, nguồn nhiệt, điều kiện biên mở) và thêm chế độ kiểm tra từ thông/năng lượng từ.
-- **Thuỷ động tương đối:** mô phỏng tương đối tính 1D/2D (Relativistic Euler / SRHD) với bộ giải HLL/HLLC, kiểm chứng bằng bài toán shock tube tương đối tính (Sod tương đối) và hiển thị hệ số Lorentz, mật độ năng lượng.
-
-### 4.2. WebGPU (đề xuất)
-- Thêm đường dựng hình WebGPU thay thế Canvas2D cho các mô phỏng trường và particle quy mô lớn, với fallback tự động về Canvas2D/WASM khi trình duyệt không hỗ trợ.
-- Giai đoạn đầu: đưa bước tính toán lưới (LBM, reaction-diffusion, quantum) và hiển thị texture lên WGSL shader; giữ nguyên giao diện `Simulation` và ABI WASM làm chuẩn đối chiếu kết quả.
-
-### 4.3. Mở rộng API server (đề xuất)
-- Bổ sung REST/JSON có kiểm soát cho `aether-server` (hoặc server mới tuỳ chọn): liệt kê mô phỏng, tạo phiên mô phỏng theo tham số/seed, chạy headless N bước, đọc metrics và xuất ảnh/CSV.
-- Thêm chế độ truyền dữ liệu realtime (SSE/WebSocket) cho telemetry và điều khiển từ xa; giới hạn tài nguyên, xác thực cục bộ và tài liệu OpenAPI.
-
-## 5. Thứ tự ưu tiên đề xuất
+## 3. Thứ tự ưu tiên đề xuất
 
 | Ưu tiên | Hạng mục | Lý do |
 | --- | --- | --- |
-| 1 | Giải thích chỉ số + kiểm thử hồi quy | Giá trị người dùng cao, rủi ro thấp |
-| 2 | Xuất video + trợ năng + hiệu năng bộ nhớ | Cải thiện trực tiếp trải nghiệm studio |
-| 3 | Nâng cấp `slime_mold` (dinh dưỡng, dt thích nghi, vẽ mê cung) | Tận dụng nền toán học đã có |
-| 4 | API server + MHD 2D nâng cấp + SRHD | Mở rộng nghiên cứu và tự động hoá |
-| 5 | Mạng mạch 3D, Fluid 3D, WebGPU | Chi phí kỹ thuật cao, cần đo hiệu năng trước |
+| 1 | Tối ưu cảm ứng di động + kiểm tra trợ năng | Cải thiện trực tiếp trải nghiệm trên điện thoại/máy tính bảng |
+| 2 | Thử nghiệm WASM SIMD128 + đo hiệu năng | Lợi ích cao, rủi ro kiến trúc thấp |
+| 3 | Thêm mô phỏng vật lý (SRHD, fluid 3D, MHD sâu hơn) | Mở rộng chiều sâu khoa học trên engine hiện có |
+| 4 | Nấm nhầy: dinh dưỡng/dt thích nghi + vẽ mê cung | Tận dụng nền 4 chế độ đã có |
+| 5 | WebGPU, Web Worker, xuất video, API hàng loạt | Chi phí kỹ thuật cao, cần đo hiệu năng trước |
 
-## 6. Ghi chú phạm vi
+## 4. Ghi chú phạm vi
 
-Đây là danh sách **đề xuất** để thảo luận và ưu tiên hoá; chưa có mục nào trong tài liệu này được xác nhận là đã lên kế hoạch triển khai hay đã hoàn thành. Mỗi hạng mục khi bắt đầu nên có tài liệu thiết kế ngắn, tiêu chí nghiệm thu (kiểm tra bảo toàn, xác định theo seed, hiệu năng trên WASM) và cập nhật tài liệu tiếng Việt tương ứng.
+Các mục trong phần 2 là **đề xuất** để thảo luận và ưu tiên hoá; chưa có mục nào được xác nhận lên kế hoạch triển khai. Mỗi hạng mục khi bắt đầu nên có tài liệu thiết kế ngắn, tiêu chí nghiệm thu (kiểm tra bảo toàn, xác định theo seed, hiệu năng trên WASM) và cập nhật tài liệu tiếng Việt tương ứng.

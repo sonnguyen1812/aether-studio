@@ -1737,6 +1737,8 @@ Notes on current build status:
 
 ## 62. Izhikevich Spiking Network (`izhikevich_network`)
 
+> **Wave 35**: Full implementation completed in Wave 35.
+
 ### Experiment 124: Coupling Threshold for Synchronized Bursting
 - **Simulation / Preset**: `izhikevich_network` — Tonic Spiking (`tonic_spiking`), Synchronized Burst (`synchronized_burst`), Asynchronous (`asynchronous`)
 - **Parameters to Change**: `coupling` (Synaptic Coupling), `input_current` (Input Current), `excitatory_ratio`
@@ -1938,6 +1940,8 @@ Notes on current build status:
 
 ## 67. Rayleigh–Taylor Instability (`rayleigh_taylor`)
 
+> **Wave 35**: Full implementation completed in Wave 35.
+
 ### Experiment 139: Atwood Number and Buoyancy Growth Rate
 - **Simulation / Preset**: `rayleigh_taylor` — Single-Mode Mushroom (`single_mode`), Bubble & Spike (`bubble_spike`)
 - **Parameters to Change**: `atwood` (Atwood Number), `gravity` (Gravity), `perturbation`, `time_scale`
@@ -2053,4 +2057,84 @@ Notes on current build status:
 - **What to Measure / Observe**: `Mean Radius`, `Resonant Fraction`, and fraction of high-radius/escaping trails.
 - **Physics / Math**: Outside resonant islands, close approaches with the planet exchange gravitational energy and angular momentum (`~1/|r_p - r|^3`), producing horseshoe scattering and diffusion in semi-major axis. At larger `planet_mass`, the Hill sphere expands and scattering becomes strongly chaotic.
 - **Follow-up Question**: How does increasing `planet_mass` shift `Mean Radius` in `scattered` over the same number of `Steps`, and which asteroids are most strongly scattered?
+
+---
+
+## 70. FPU Nonlinear Chain (`fpu_chain`)
+
+### Experiment 148: Fermi's Recurrence and Mode Energy Sharing
+- **Simulation / Preset**: `fpu_chain` — Alpha FPU (`alpha_chain`), Fermi Recurrence (`recurrence`)
+- **Parameters to Change**: `alpha` (Quadratic Nonlinearity), `beta` (Quartic Nonlinearity), `damping`, `time_scale`, `view_mode`
+- **Procedure**:
+  1. Load `recurrence` (`alpha = 0.25, beta = 0.15, damping = 0`) with `view_mode = displacement` and observe the fundamental sine mode spread across the 128-mass chain.
+  2. Track `Recurrence` and `Max Displacement` over time: watch `Recurrence` dip toward `0` as energy spreads into higher modes and then return toward `1.0` (Fermi–Pasta–Ulam–Tsinguta recurrence).
+  3. Lower `alpha` to `0.05` and compare the recurrence period and depth.
+  4. Switch `view_mode` between `displacement`, `velocity`, and `energy` to inspect the spatial redistribution of energy.
+- **What to Measure / Observe**: `Recurrence` (primary metric), `Total Energy`, `Kinetic Energy`, `Potential Energy`, `Energy Drift`, and `Steps`.
+- **Physics / Math**: The FPU Hamiltonian couples nearest-neighbor masses with linear, quadratic (`alpha`), and quartic (`beta`) spring terms. In a purely harmonic chain (`alpha = beta = 0`) normal modes are independent; weak nonlinearity mixes them and transfers energy out of the initial sine mode, yet the near-integrable KAM tori keep the motion quasi-periodic so energy nearly returns (Fermi's recurrence).
+- **Follow-up Question**: How does raising `alpha` or `beta` alter the time to the first recurrence minimum, and what happens to `Recurrence` as nonlinearity increases toward ergodic thermalization?
+
+### Experiment 149: Alpha vs Beta Nonlinearity and Wavepacket Dispersion
+- **Simulation / Preset**: `fpu_chain` — Alpha FPU (`alpha_chain`), Beta FPU (`beta_chain`), Localized Wavepacket (`localized_packet`)
+- **Parameters to Change**: `alpha`, `beta`, `time_scale`, `seed`
+- **Procedure**:
+  1. Compare `alpha_chain` (`alpha = 0.25, beta = 0`) and `beta_chain` (`alpha = 0, beta = 0.3`) at equal `Steps`: compare `Energy Drift`, `Recurrence`, and `Max Displacement`.
+  2. Load `localized_packet` (Gaussian pulse at mid-chain) and watch the packet spread ballistically and shed dispersive ripples.
+  3. Left-click at different positions on the canvas to inject localized velocity kicks.
+  4. Set `alpha = 0, beta = 0` and verify that the initial sine mode oscillates without mode transfer.
+- **What to Measure / Observe**: `Recurrence`, `Total Energy`, `Energy Drift`, and spatial profile in `energy` view.
+- **Physics / Math**: Asymmetric quadratic forces (`alpha`) break reflection symmetry `q -> -q` (generating both even and odd harmonics), whereas symmetric quartic forces (`beta`) preserve `q -> -q` symmetry while still coupling modes. Setting `alpha = beta = 0` recovers the linear chain where every normal mode oscillates at its own frequency without energy exchange.
+- **Follow-up Question**: Why does the purely quadratic chain (`beta = 0`) show asymmetric peak/trough distortion in `displacement` view while the purely quartic chain (`alpha = 0`) remains symmetric?
+
+### Experiment 150: Damping and Thermalized Bath Relaxation
+- **Simulation / Preset**: `fpu_chain` — Thermalized Bath (`thermal`), Fermi Recurrence (`recurrence`)
+- **Parameters to Change**: `damping`, `time_scale`, `seed`, pointer left-click
+- **Procedure**:
+  1. Load `thermal` (`alpha = 0.25, beta = 0.1`) with seeded random initial displacements/velocities and observe erratic multi-mode motion with `Recurrence ≈ 0`.
+  2. Raise `damping` from `0.0` to `0.02` and watch `Total Energy` and `Energy Drift` decay exponentially toward zero.
+  3. Compare `damping = 0.0` on `recurrence` vs `damping = 0.01`: observe whether damping destroys long-time Fermi recurrence.
+  4. Left-click repeatedly on `thermal` to inject localized kicks and observe energy mixing.
+- **What to Measure / Observe**: `Total Energy`, `Kinetic Energy`, `Potential Energy`, `Energy Drift` (%), `Recurrence`, and `Steps`.
+- **Physics / Math**: Velocity damping removes kinetic energy at each substep, driving the chain toward the trivial equilibrium `q = 0, v = 0`. Without damping, symplectic velocity Verlet keeps `Energy Drift` small (`< 5%`), while damping dissipates energy monotonically (`Energy Drift < 0`).
+- **Follow-up Question**: How does the energy decay rate depend on `damping`, and why does `Recurrence` become ill-defined once the chain relaxes to zero?
+
+---
+
+## 71. Discrete Quantum Walk (`quantum_walk`)
+
+### Experiment 151: Ballistic vs Diffusive Spreading and the Role of Decoherence
+- **Simulation / Preset**: `quantum_walk` — Hadamard Ballistic (`hadamard_ballistic`), Dephased / Classical-like (`decoherent`)
+- **Parameters to Change**: `decoherence`, `time_scale`, `view_mode`, `seed`
+- **Procedure**:
+  1. Load `hadamard_ballistic` (`coin_angle = pi/4, decoherence = 0.0`) and record `Spread (σ)` and `Mean Position` at several `Steps` values.
+  2. Verify that `Spread (σ)` grows linearly with `Steps` (`σ ∝ t`, ballistic) with two dominant outer peaks and a central dip.
+  3. Switch to `decoherent` (`decoherence = 0.12`) and track `Spread (σ)` vs `Steps`: observe diffusive `√t` spreading and smoothing of interference peaks.
+  4. Sweep `decoherence` from `0.0` to `0.3` and plot `Spread (σ)` at fixed `Steps`.
+- **What to Measure / Observe**: `Spread (σ)` (primary metric), `Mean Position`, `Norm`, `Peak Probability`, `Inverse IPR`, `Entropy`, and `Steps`.
+- **Physics / Math**: A discrete-time quantum walk evolves `|ψ(t+1)⟩ = S (I ⊗ C(θ)) |ψ(t)⟩`. Unlike a classical coin-toss walk where probabilities add incoherently (`σ ~ √t`), quantum amplitudes interfere constructively at the wavefronts, producing ballistic propagation `σ ~ t`. Random phase kicks (`decoherence > 0`) destroy off-diagonal coherence, suppressing interference and restoring classical diffusion.
+- **Follow-up Question**: At what `decoherence` value does `Spread (σ)` transition from ballistic to diffusive scaling, and does `Norm` remain conserved across all dephasing strengths?
+
+### Experiment 152: Coin Angle, Grover Coin, and Zeno-Like Localization
+- **Simulation / Preset**: `quantum_walk` — Hadamard Ballistic (`hadamard_ballistic`), Grover Coin (`grover_coin`), Localized (`localized`)
+- **Parameters to Change**: `coin_angle`, `view_mode` (probability / phase), `time_scale`
+- **Procedure**:
+  1. Load `hadamard_ballistic` (`coin_angle = 0.785`) and switch `view_mode` between `probability` and `phase`: inspect phase winding across the two wavefronts.
+  2. Load `grover_coin` (`coin_angle ≈ 1.54`) and compare peak sharpness and `Spread (σ)` with Hadamard.
+  3. Load `localized` (`coin_angle = 0.001`): observe that probability stays trapped near the origin (`Spread (σ)` remains small, high `Peak Probability`, high `Inverse IPR`).
+  4. Sweep `coin_angle` across `[0.0, 1.57]` and record `Spread (σ)` at fixed `Steps`.
+- **What to Measure / Observe**: `Spread (σ)`, `Peak Probability`, `Inverse IPR`, `Entropy`, and `Norm`.
+- **Physics / Math**: The generalized coin `C(θ) = [[cos θ, sin θ], [sin θ, -cos θ]]` mixes the left/right coin components before the shift. At `θ = π/4` (Hadamard) it maximizes balanced mixing and ballistic speed `1/√2`; at `θ ≈ π/2` (Grover coin) it strongly mixes the coin; as `θ -> 0`, `C(θ) -> σ_z` leaves the coin state nearly unchanged so the particle oscillates locally in a Zeno-like trapped state.
+- **Follow-up Question**: How does `Inverse IPR` vary with `coin_angle`, and why does `coin_angle = 0` trap the walker at the initial site?
+
+### Experiment 153: Initial Packet Width, Packet Steering, and Entropy
+- **Simulation / Preset**: `quantum_walk` — Wide Gaussian Packet (`wide_packet`), Hadamard Ballistic (`hadamard_ballistic`)
+- **Parameters to Change**: `initial_width`, pointer left-click, `time_scale`, `seed`
+- **Procedure**:
+  1. Load `wide_packet` (`initial_width = 8.0, coin_angle = pi/4`) and compare initial `Spread (σ)` and `Entropy` against `hadamard_ballistic` (`initial_width = 0.0`).
+  2. Run both to the same `Steps` and compare their spread rate (`Δσ / Δt`) and `Entropy`.
+  3. Left-click at different horizontal positions on the canvas to move the packet origin and reset; verify that `Mean Position` tracks the new center.
+  4. Increase `time_scale` from `0.25` to `4.0` and observe how the number of discrete steps per frame changes `Spread (σ)`.
+- **What to Measure / Observe**: `Spread (σ)`, `Mean Position`, `Entropy`, `Peak Probability`, `Norm`, and `Steps`.
+- **Physics / Math**: The initial Gaussian distribution adds spatial variance `σ_0^2` to the walk's ballistic envelope `σ(t)^2 ≈ σ_0^2 + v_ballistic^2 t^2`. The Shannon `Entropy` measures delocalization across the 256 lattice sites and rises as the wave packet spreads toward a broad ballistic distribution, while `Norm = 1` is preserved by the unitary walk.
+- **Follow-up Question**: Does changing `initial_width` from `0` to `8` alter the asymptotic ballistic velocity `Δσ / Δt`, and how does `Entropy` differ between the localized and wide initial states?
 

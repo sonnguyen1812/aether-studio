@@ -718,5 +718,62 @@ export const SIM_TRANSLATIONS_6 = {
       inner_belt: "Vành đai trong",
       scattered: "Đĩa tán xạ"
     }
+  },
+  fpu_chain: {
+    name_vi: "Chuỗi Phi Tuyến FPU",
+    category_vi: "Cơ học",
+    desc_vi: "Mạng Fermi–Pasta–Ulam–Tsingou gồm 128 khối lượng với lò xo phi tuyến bậc hai và bậc bốn: năng lượng bơm vào một mode lan tỏa rồi gần như hồi phục về ban đầu (hồi phục Fermi).",
+    explain_vi: "Chuỗi gồm 128 khối lượng nối với nhau bằng lò xo phi tuyến với hai đầu cố định, được tích phân bằng thuật toán Verlet vận tốc nhiều bước phụ mỗi khung hình theo phương trình q̈ᵢ = (qᵢ₊₁ − 2qᵢ + qᵢ₋₁) + α[(qᵢ₊₁−qᵢ)² − (qᵢ−qᵢ₋₁)²] + β[(qᵢ₊₁−qᵢ)³ − (qᵢ−qᵢ₋₁)³]. Khi thí nghiệm ban đầu tưởng hệ phi tuyến sẽ nhiệt hóa nhanh, Fermi–Pasta–Ulam–Tsingou lại phát hiện năng lượng từ mode sin ban đầu phân tán sang các mode khác rồi gần như quay trở lại mode gốc sau một chu kỳ hồi phục, thể hiện qua chỉ số Recurrence tiến gần 1. Số hạng bậc hai α mô tả bất đối xứng lò xo còn số hạng bậc bốn β mô tả độ cứng phi tuyến đối xứng, trong khi tắt dần làm tiêu hao năng lượng và thanh dưới cùng hiển thị tỉ lệ động năng (cam) và thế năng (xanh). Anh hãy nhấn chuột lên màn hình để truyền xung vận tốc vào một cụm khối lượng, đổi chế độ hiển thị giữa Chuyển vị, Vận tốc và Mật độ năng lượng, hoặc thử các preset Chuỗi Alpha, Chuỗi Beta, Gói sóng khu trú, Bể nhiệt hóa và Hồi phục Fermi để so sánh mức lan tỏa và hồi phục năng lượng.",
+    explain_en: "A fixed-end chain of 128 masses follows q_i'' = (q_{i+1} - 2q_i + q_{i-1}) + alpha[(q_{i+1}-q_i)^2 - (q_i-q_{i-1})^2] + beta[(q_{i+1}-q_i)^3 - (q_i-q_{i-1})^3], integrated with velocity Verlet substeps. Energy injected into a single sine mode disperses into other normal modes and, for weak nonlinearity, nearly returns to the initial state (Fermi's recurrence), tracked by the Recurrence overlap metric and the bottom kinetic/potential energy bar. Alpha and beta control quadratic and quartic nonlinearities, damping dissipates energy, and View Mode switches between Displacement, Velocity, and Energy Density. Click anywhere on the chain to inject a velocity kick and compare the Alpha FPU, Beta FPU, Localized Wavepacket, Thermalized Bath, and Fermi Recurrence presets.",
+    controls_vi: {
+      alpha: "Độ phi tuyến bậc hai α",
+      beta: "Độ phi tuyến bậc bốn β",
+      damping: "Độ tắt dần",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        displacement: "Chuyển vị",
+        velocity: "Vận tốc",
+        energy: "Mật độ năng lượng"
+      }
+    },
+    presets_vi: {
+      alpha_chain: "Chuỗi Alpha FPU",
+      beta_chain: "Chuỗi Beta FPU",
+      localized_packet: "Gói sóng khu trú",
+      thermal: "Bể nhiệt hóa",
+      recurrence: "Hồi phục Fermi"
+    }
+  },
+  quantum_walk: {
+    name_vi: "Bước Ngẫu Nhiên Lượng Tử Rời Rạc",
+    category_vi: "Lượng tử",
+    desc_vi: "Bước ngẫu nhiên lượng tử rời rạc 1D với đồng xu điều chỉnh được: giao thoa cho lan tỏa đạn đạo (σ ∝ t) thay vì khuếch tán cổ điển (σ ∝ √t), còn mất kết hợp khôi phục hành vi khuếch tán.",
+    explain_vi: "Trên chuỗi 256 vị trí rời rạc, hàm sóng lượng tử hai thành phần |L⟩ và |R⟩ biến đổi mỗi bước theo |ψ(t+1)⟩ = S·(I ⊗ C(θ))|ψ(t)⟩, trong đó đồng xu C(θ) trộn hai trạng thái theo ma trận [[cosθ, sinθ], [sinθ, −cosθ]] rồi toán tử dịch chuyển S đưa |L⟩ sang trái và |R⟩ sang phải một ô. Do tính chồng chập lượng tử, các đường biên độ giao thoa triệt tiêu lẫn nhau ở giữa và cộng hưởng ở hai rìa trước, khiến độ lệch chuẩn σ tăng tuyến tính theo số bước (lan tỏa đạn đạo) thay vì căn bậc hai như bước ngẫu nhiên cổ điển. Góc đồng xu θ quyết định độ bất đối xứng và tốc độ lan (θ ≈ π/4 cho Hadamard cân xứng còn θ ≈ π/2 cho đồng xu Grover dồn về một phía, còn θ ≈ 0 giữ gói sóng khu trú gần như hiệu ứng Zeno). Khi bật mất kết hợp, mỗi ô bị xoay pha ngẫu nhiên và sự giao thoa bị phá vỡ dần để quay về lan tỏa khuếch tán kiểu cổ điển. Anh hãy đổi chế độ hiển thị giữa Xác suất và Pha để xem phân bố xác suất hay cấu trúc pha, nhấn chuột lên màn hình để dời tâm gói sóng khởi đầu, và thử các preset Hadamard đạn đạo, Đồng xu Grover, Khu trú, Mất kết hợp và Gói Gauss rộng.",
+    explain_en: "On a 256-site discrete line, a two-component coin state |L>, |R> evolves each step via |psi(t+1)> = S (I x C(theta)) |psi(t)>, where the coin C(theta) mixes left/right amplitudes and the shift S moves |L> left and |R> right by one site. Quantum interference cancels the center and amplifies the two ballistic fronts so the standard deviation sigma grows linearly in time instead of sqrt(t) as in a classical random walk. Varying coin angle theta controls symmetry and spread, decoherence applies random site phase kicks that restore diffusive classical-like spreading, and initial width launches a Gaussian wavepacket. Switch View Mode between Probability and Phase, click the canvas to relocate the starting center, and compare the Hadamard Ballistic, Grover Coin, Localized (Zeno-like), Dephased / Classical-like, and Wide Gaussian Packet presets.",
+    controls_vi: {
+      coin_angle: "Góc đồng xu θ",
+      decoherence: "Độ mất kết hợp",
+      initial_width: "Độ rộng ban đầu",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        probability: "Xác suất",
+        phase: "Pha"
+      }
+    },
+    presets_vi: {
+      hadamard_ballistic: "Hadamard đạn đạo",
+      grover_coin: "Đồng xu Grover",
+      localized: "Khu trú (kiểu Zeno)",
+      decoherent: "Mất kết hợp / Kiểu cổ điển",
+      wide_packet: "Gói Gauss rộng"
+    }
   }
 };

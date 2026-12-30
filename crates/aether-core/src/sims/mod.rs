@@ -25,6 +25,7 @@ pub mod fluid;
 pub mod fourier_optics;
 pub mod fitzhugh_nagumo;
 pub mod fractal;
+pub mod fpu_chain;
 pub mod galton;
 pub mod gpe;
 pub mod grav_wave;
@@ -60,6 +61,7 @@ pub mod plasma_pic;
 pub mod porous_flow;
 pub mod precession;
 pub mod quantum;
+pub mod quantum_walk;
 pub mod rayleigh_benard;
 pub mod quasicrystal;
 pub mod raymarch3d;
@@ -177,6 +179,8 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "rayleigh_taylor" => Some(Box::new(rayleigh_taylor::RayleighTaylorSim::new(width, height, seed))),
         "maxwell_2d" => Some(Box::new(maxwell_2d::Maxwell2dSim::new(width, height, seed))),
         "orbital_resonance" => Some(Box::new(orbital_resonance::OrbitalResonanceSim::new(width, height, seed))),
+        "fpu_chain" => Some(Box::new(fpu_chain::FpuChainSim::new(width, height, seed))),
+        "quantum_walk" => Some(Box::new(quantum_walk::QuantumWalkSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -270,5 +274,7 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &rayleigh_taylor::RayleighTaylorSim::META,
         &maxwell_2d::Maxwell2dSim::META,
         &orbital_resonance::OrbitalResonanceSim::META,
+        &fpu_chain::FpuChainSim::META,
+        &quantum_walk::QuantumWalkSim::META,
     ]
 }

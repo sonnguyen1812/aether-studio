@@ -23,7 +23,7 @@ Giao diện chia thành 3 vùng chính:
 - **Hộp chọn mô phỏng** kèm nhãn lĩnh vực và **nút gắn sao yêu thích** cho mô phỏng hiện tại.
 - **Nút Mô phỏng / Điều khiển**: bật/tắt cột trái và cột phải trên màn hình nhỏ.
 - **Chỉ báo FPS** và **Chỉ báo Credit** (hiển thị khi máy chủ cung cấp `/credit.json`).
-- **Nút đổi ngôn ngữ VI/EN** và **nút đổi giao diện** (chuyển giữa nền tối mặc định và nền giấy Archive Paper; lưu trong `localStorage`).
+- **Nút đổi ngôn ngữ VI/EN**, **nút Lệnh** (mở bảng lệnh nhanh, phím tắt `Ctrl+K` / `Cmd+K`), **nút Chia sẻ liên kết** (sao chép URL dạng `?sim=&preset=&lang=`) và **nút đổi giao diện** (chuyển giữa nền tối mặc định và nền giấy Archive Paper; lưu trong `localStorage`).
 - **Nhóm điều khiển phát**: Bước một khung (`.`), Chạy / Tạm dừng (`Space`), Đặt lại (`R`), Toàn màn hình (`F`).
 
 ### 2.2. Cột trái — Lĩnh vực & Khám phá
@@ -38,20 +38,21 @@ Giao diện chia thành 3 vùng chính:
 
 ### 2.4. Cột phải — Cấu hình, Đo lường & Giải thích
 Từ trên xuống dưới gồm:
-1. **Cấu hình mẫu**: các điểm khởi đầu đã lưu; bấm để nạp hoặc chuyển bằng `[` / `]`.
+1. **Cấu hình mẫu**: các điểm khởi đầu đã lưu; bấm để nạp (đặt lại lịch sử đồ thị) hoặc chuyển bằng `[` / `]`; chỉnh bất kỳ tham số nào sẽ bỏ đánh dấu cấu hình mẫu đang chọn.
 2. **Tham số**: thanh trượt, hộp chọn và công tắc cập nhật trực tiếp vào engine.
 3. **Bảng màu**: đổi bảng màu hiển thị trường (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`).
-4. **Đo lường**:
+4. **Đo lường & Lịch sử chỉ số**:
    - **Đồ thị đo lường**: đường diễn biến chỉ số chính (mặc định giữ 90 mẫu gần nhất) kèm giá trị hiện tại.
    - **Nút sao chép CSV chỉ số**: chép bảng chỉ số hiện tại vào bộ nhớ tạm dạng CSV.
    - **Bảng chỉ số**: giá trị đo lường chi tiết của mô phỏng đang chọn.
+   - **Lịch sử chỉ số**: đồ thị lịch sử riêng cho chỉ số chính (lưu tối đa 300 mẫu gần nhất) kèm nút **Xuất CSV** tải tệp `metric-history-<id>.csv` gồm các cột `step,metric,value`.
 5. **Xuất & Dữ liệu**:
    - **PNG**: tải ảnh khung hình hiện tại (`aether-<id>.png`).
    - **CSV**: tải lịch sử đo lường của đồ thị chính (`aether-<id>-telemetry.csv`, gồm các cột `timestamp_ms,iso_timestamp,<chỉ-số-chính>`).
    - **Xuất trạng thái JSON (Export State JSON)**: tải tệp `aether-state-<id>-<thời-gian>.json` chứa mô phỏng, preset, bảng màu, seed, tham số và toàn bộ sổ thí nghiệm.
    - **Nhập trạng thái JSON (Import State JSON)**: khôi phục trạng thái từ tệp JSON (kiểm tra mã mô phỏng và tùy chọn hợp lệ, kẹp tham số trong miền cho phép và gộp sổ thí nghiệm theo `id`, tối đa 40 mục).
    - **Ghi lại**: ghi mẫu đo lường mỗi 200 ms (cả chỉ số chính lẫn toàn bộ chỉ số hiện tại) rồi tải tệp `aether-recording-<id>-<thời-gian>.csv` (`time_s, metric_key, value`) khi bấm dừng.
-   - **Sao chép URL**: cập nhật và chép liên kết chia sẻ kèm trạng thái hiện tại (mọi thay đổi tự đồng bộ vào hash URL `#sim=...&colormap=...&preset=...&p.<khóa>=...`).
+   - **Chia sẻ liên kết / Sao chép URL**: nút **Chia sẻ liên kết** trên thanh trên cùng hoặc **Sao chép URL** trong bảng Xuất sẽ sao chép liên kết chia sẻ dạng `?sim=<id>&preset=<preset>&lang=<vi|en>` kèm thông báo nổi (toast). Ngoài ra, mọi thay đổi về mô phỏng, bảng màu, cấu hình mẫu và tham số cũng tự đồng bộ trực tiếp vào hash URL `#sim=...&colormap=...&preset=...&p.<khóa>=...`. Khi mở trang, tham số query (`?sim=`, `?preset=`, `?lang=`) được áp dụng trước, sau đó hash (nếu có) sẽ ghi đè.
    - **Ngẫu nhiên hóa hạt giống / tham số**: đổi seed kèm đặt lại, hoặc ngẫu nhiên các thanh trượt (trừ `seed`) rồi đặt lại.
    - **Cấu hình mẫu tiếp theo**: chuyển vòng qua danh sách preset.
 6. **Sổ thí nghiệm (Lab Notebook)**:
@@ -59,6 +60,11 @@ Từ trên xuống dưới gồm:
    - **Xuất / Nhập / Xóa**: tải hoặc nhập tệp `aether-notebook.json` (khi nhập sẽ gộp theo `id` và chấp nhận mảng hoặc `{ snapshots }` / `{ items }`), xóa từng mục hoặc xóa toàn bộ; mỗi mục có nút **Khôi phục** (áp dụng lại cấu hình và đặt lại mô phỏng) và **Xóa**.
 7. **Mô tả**: đoạn giới thiệu ngắn về mô phỏng đang chọn.
 8. **Hiện tượng & Giải thích**: giải thích cơ chế vật lý của hiện tượng quan sát được và các chỉ số chính của mô phỏng, tự cập nhật theo mô phỏng và ngôn ngữ đang chọn.
+
+### 2.5. Bảng lệnh nhanh (Command Palette — `Ctrl+K`)
+- Nhấn **`Ctrl+K`** (hoặc **`Cmd+K`** trên macOS) — hay bấm nút **Lệnh** trên thanh trên cùng — để mở bảng lệnh nhanh; phím tắt này hoạt động ngay cả khi đang gõ trong ô nhập liệu.
+- Gõ từ khóa để tìm kiếm trên toàn bộ mô phỏng (tên, lĩnh vực, mã, mô tả, từ khóa tiếng Việt/Anh) và chạy nhanh các hành động: đổi ngôn ngữ, xuất trạng thái JSON, sao chép liên kết chia sẻ, đặt lại mô phỏng, đổi giao diện, mở trợ giúp, bật/tắt hiển thị đồ thị đo lường và chạy/tạm dừng.
+- Dùng `↑` / `↓` để chọn, `Enter` để thực thi, `Tab` để di chuyển tiêu điểm trong hộp thoại và `Esc` để đóng.
 
 ---
 
@@ -90,7 +96,9 @@ Phím tắt bị bỏ qua khi đang gõ trong ô nhập liệu (`input`, `select
 | `/` | Đưa con trỏ vào ô tìm kiếm mô phỏng |
 | `P` | Chuyển sang bảng màu trường tiếp theo |
 | `?` | Mở / đóng hộp thoại Trợ giúp & Phím tắt |
-| `Esc` | Đóng hộp thoại trợ giúp |
+| `Ctrl+K` / `Cmd+K` | Mở / đóng bảng lệnh nhanh (hoạt động cả khi đang gõ trong ô nhập) |
+| `↑` / `↓`, `Enter` | Di chuyển và chạy lệnh đang chọn trong bảng lệnh nhanh |
+| `Esc` | Đóng bảng lệnh nhanh hoặc hộp thoại trợ giúp |
 
 ---
 

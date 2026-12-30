@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (87 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), the Wave 19 addition (`slime_mold`), the Wave 21 additions (`double_pendulum`, `bz_reaction`, `kelvin_helmholtz`), the Wave 22 additions (`turing`, `hopfield`, `rayleigh_benard`, `ising_3d`), the Wave 23 additions (`lotka_volterra`, `chua_circuit`, `coupled_pendulums`, `izhikevich_network`), the Wave 24 additions (`three_body`, `fitzhugh_nagumo`, `mandelbulb`), the Wave 29 additions (`rossler_attractor`, `rayleigh_taylor`), and the Wave 30 additions (`maxwell_2d`, `orbital_resonance`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (89 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), the Wave 19 addition (`slime_mold`), the Wave 21 additions (`double_pendulum`, `bz_reaction`, `kelvin_helmholtz`), the Wave 22 additions (`turing`, `hopfield`, `rayleigh_benard`, `ising_3d`), the Wave 23 additions (`lotka_volterra`, `chua_circuit`, `coupled_pendulums`, `izhikevich_network`), the Wave 24 additions (`three_body`, `fitzhugh_nagumo`, `mandelbulb`), the Wave 29 additions (`rossler_attractor`, `rayleigh_taylor`), the Wave 30 additions (`maxwell_2d`, `orbital_resonance`), and the Wave 35 additions (`fpu_chain`, `quantum_walk`, with full implementations of `rayleigh_taylor` and `izhikevich_network`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -4450,6 +4450,7 @@ Changing `count`, `amplitude`, `initial_mode`, or `seed` triggers `reset()`.
 
 ## 65. Izhikevich Spiking Network (`izhikevich_network`)
 
+- **Wave 35 status**: Full implementation completed in Wave 35.
 - **Category**: Neuroscience
 - **Render mode**: DrawList (`10 x 10` grid of 100 neuron circles colored by membrane potential and excitatory/inhibitory type, bright flash on spike)
 
@@ -4777,6 +4778,7 @@ Phase-space divergence:
 
 ## 70. Rayleigh–Taylor Instability (`rayleigh_taylor`)
 
+- **Wave 35 status**: Full implementation completed in Wave 35.
 - **Category**: Fluid
 - **Render mode**: Field (RGBA, fixed 96x64 grid resampled to viewport; `coolwarm` colormap)
 
@@ -4973,3 +4975,137 @@ Changing `asteroids`, `planet_radius`, or `seed` resets the asteroid belt.
 - Run **Trojan Clouds** and sweep `planet_mass`: compare libration stability around `L4` at low vs high planet mass.
 - Load **Plutinos (3:2)** and compare asteroid clustering at `r ≈ 3.9` against a uniform **Scattered Disk**.
 - Left-click at different radii to reposition the planet and observe how the 2:1, 3:2, and 3:1 resonance radii shift.
+
+---
+
+## 73. FPU Nonlinear Chain (`fpu_chain`)
+
+- **Category**: Mechanics
+- **Render mode**: DrawList (128-mass chain polyline with strain-scaled nodes, kinetic/potential energy bar)
+
+### Governing Equations
+
+```text
+1D Fermi–Pasta–Ulam–Tsingou lattice (N = 128 masses, fixed ends q_0 = q_127 = 0):
+  q_i'' = (q_{i+1} - 2 q_i + q_{i-1})
+        + alpha * [(q_{i+1} - q_i)^2 - (q_i - q_{i-1})^2]
+        + beta  * [(q_{i+1} - q_i)^3 - (q_i - q_{i-1})^3]
+
+Energy density (per bond):
+  PE = 0.5 dr^2 + (alpha / 3) dr^3 + (beta / 4) dr^4,   KE = 0.5 sum_i v_i^2
+Recurrence correlation:
+  R = (q . q0) / (|q| |q0|)
+```
+
+### Numerical Method
+
+- **Integrator**: Symplectic velocity Verlet with up to 16 substeps per frame (`h = min(dt * time_scale / nsub, 0.015)`), optional linear damping `(1 - damping * h)` applied during velocity kicks.
+- **Boundaries**: Fixed ends `q[0] = q[127] = 0`, `v[0] = v[127] = 0`.
+- **Stability & accuracy**: Fixed ends and symplectic integration conserve total energy to `< 5%` drift at zero damping; weak nonlinearity yields quasi-periodic energy sharing and Fermi's recurrence (`Recurrence` returns near `1.0`).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | alpha_chain, beta_chain, localized_packet, thermal, recurrence | alpha_chain | — |
+| `alpha` | Quadratic Nonlinearity | 0.0..1.0 (step 0.01) | 0.25 | — |
+| `beta` | Quartic Nonlinearity | 0.0..1.0 (step 0.01) | 0.0 | — |
+| `damping` | Damping | 0.0..0.05 (step 0.001) | 0.0 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | displacement, velocity, energy | displacement | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Alpha FPU** (`alpha_chain`): `alpha = 0.25, beta = 0.0`, fundamental sine mode `sin(pi i / 127) * 0.8`.
+- **Beta FPU** (`beta_chain`): `alpha = 0.0, beta = 0.3`, fundamental sine mode `sin(pi i / 127) * 0.6`.
+- **Localized Wavepacket** (`localized_packet`): `alpha = 0.25, beta = 0.05`, Gaussian displacement and velocity pulse centered at `i = 64`.
+- **Thermalized Bath** (`thermal`): `alpha = 0.25, beta = 0.1`, seeded random initial displacements and velocities in `[-0.5, 0.5]`.
+- **Fermi Recurrence** (`recurrence`): `alpha = 0.25, beta = 0.15`, strong fundamental sine mode `sin(pi i / 127) * 0.8`.
+
+### Metrics
+
+- **Recurrence**: Normalized overlap `q . q0 / (|q| |q0|)` with initial displacement (primary metric).
+- **Total Energy / Kinetic Energy / Potential Energy**: Instantaneous mechanical energy terms.
+- **Energy Drift**: Relative energy change from reset baseline (%).
+- **Max Displacement**: Maximum `|q_i|` across the chain.
+- **Steps**: Integration steps executed since reset.
+
+### Interaction Tips
+
+- **Left-click**: Applies a localized velocity kick across up to 5 neighboring sites, scaled by vertical click offset from center.
+- **Mouse wheel**: Unused.
+- Switch `View Mode` between `displacement`, `velocity`, and `energy` to inspect normal-mode energy sharing.
+
+### Experiments
+
+- Load **Alpha FPU** and run until `Recurrence` dips and returns toward `1.0`: observe Fermi's recurrence of mode energy in the weakly nonlinear chain.
+- Compare **Alpha FPU** (`beta = 0`) with **Beta FPU** (`beta = 0.3`): see how quartic nonlinearity changes the timescale of energy equipartition.
+- Load **Thermalized Bath** and raise `damping` to `0.02`: watch `Total Energy` and `Energy Drift` decay smoothly.
+- Left-click at different positions in **Localized Wavepacket** to inject asymmetric momentum and watch dispersive spreading.
+
+---
+
+## 74. Discrete Quantum Walk (`quantum_walk`)
+
+- **Category**: Quantum
+- **Render mode**: DrawList (256-site probability/phase histogram with mean-position marker)
+
+### Governing Equations
+
+```text
+1D discrete-time quantum walk on N = 256 sites with two-component coin state (|L>, |R>):
+  |psi(t+1)> = S (I (x) C(theta)) |psi(t)>
+  C(theta) = [[cos theta, sin theta], [sin theta, -cos theta]]
+  S |x, L> = |x - 1, L>,   S |x, R> = |x + 1, R>
+
+Initial state: (|L> + i |R>)/sqrt(2) centered at x = 128 (or Gaussian of width initial_width)
+Decoherence: random phase kick phi ~ U(-4 pi d, 4 pi d) per site per step
+```
+
+### Numerical Method
+
+- **Stepping**: 1..8 discrete steps per frame (`n = clamp(round(dt * 60 * time_scale), 1, 8)`). Each step applies the 2x2 coin rotation, shifts left/right amplitudes along the 256-site line with absorbing boundaries, and applies optional site-wise dephasing.
+- **Diagnostics**: Exact norm, mean position, RMS spread `sigma`, peak probability, inverse participation ratio (`1 / IPR`), and Shannon entropy.
+- **Stability & accuracy**: With `decoherence = 0`, the coin and shift operators are strictly unitary (`Norm` stays `1.0` to `< 0.05` drift), yielding ballistic spreading `sigma ~ t`. Turning on decoherence suppresses interference and restores diffusive `sqrt(t)` spreading.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Scenario | hadamard_ballistic, grover_coin, localized, decoherent, wide_packet | hadamard_ballistic | — |
+| `coin_angle` | Coin Angle | 0.0..1.57 (step 0.01) | 0.785 | rad |
+| `decoherence` | Decoherence | 0.0..0.3 (step 0.005) | 0.0 | — |
+| `initial_width` | Initial Width | 0.0..20.0 (step 0.5) | 0.0 | sites |
+| `time_scale` | Time Scale | 0.25..4.0 (step 0.25) | 1.0 | — |
+| `view_mode` | View Mode | probability, phase | probability | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Hadamard Ballistic** (`hadamard_ballistic`): `coin_angle = pi/4` (Hadamard coin), `decoherence = 0`, delta initial state; two ballistic outer fronts.
+- **Grover Coin** (`grover_coin`): `coin_angle ≈ 0.98 * pi/2` (Grover-like coin), `decoherence = 0`.
+- **Localized (Zeno-like)** (`localized`): `coin_angle = 0.001`, `decoherence = 0`; minimal coin mixing traps probability near the origin.
+- **Dephased / Classical-like** (`decoherent`): `coin_angle = pi/4`, `decoherence = 0.12`; dephasing destroys interference and yields diffusive spreading.
+- **Wide Gaussian Packet** (`wide_packet`): `coin_angle = pi/4`, `decoherence = 0`, `initial_width = 8.0`.
+
+### Metrics
+
+- **Spread (σ)**: RMS spatial width of `|psi(x)|^2` (primary metric).
+- **Mean Position**: Probability-weighted center of the walk.
+- **Norm**: Total probability `sum |psi|^2` (starts at `1.0`).
+- **Peak Probability / Inverse IPR / Entropy**: Localization and mixing diagnostics.
+- **Steps**: Discrete walk steps executed.
+
+### Interaction Tips
+
+- **Left-click**: Moves the initial packet center to the clicked lattice site and resets the walk.
+- **Mouse wheel**: Unused.
+- Switch `View Mode` between `probability` (bar height) and `phase` (complex phase colouring).
+
+### Experiments
+
+- Run **Hadamard Ballistic** and track `Spread (σ)` vs `Steps`: verify `sigma ~ t` rather than classical `sqrt(t)`.
+- Switch to **Dephased / Classical-like** (`decoherence = 0.12`) and compare `Spread (σ)` growth; observe the transition from ballistic to diffusive spreading.
+- Compare **Hadamard Ballistic** with **Localized (Zeno-like)** (`coin_angle = 0.001`) and **Grover Coin** to see how coin angle shapes the wavefront peaks.
+- Click different positions on the canvas to re-center the walk and observe boundary reflection/truncation near the 256-site edges.

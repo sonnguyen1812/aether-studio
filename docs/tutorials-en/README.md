@@ -1,6 +1,6 @@
 # Aether — Topic Tutorials (English)
 
-A set of **topic-based tutorials** for the **Aether** computational physics studio (80+ simulations, Rust → WebAssembly engine). Each tutorial walks through a group of simulations in the same field, suggests an exploration order, and highlights the phenomena and parameters worth watching.
+A set of **topic-based tutorials** for the **Aether** computational physics studio (89 simulations, Rust → WebAssembly engine). Each tutorial walks through a group of simulations in the same field, suggests an exploration order, and highlights the phenomena and parameters worth watching.
 
 Related documentation:
 - [Aether User Guide](../user-guide.md) — interface, keyboard shortcuts, canvas interaction, Lab Notebook, and export/import.
@@ -11,20 +11,20 @@ Related documentation:
 ## 1. Tutorial list
 
 ### [mechanics.md](mechanics.md) — Classical Mechanics & Rigid Bodies
-- **Topics:** pendulums, coupled oscillations, large-deflection elastic beams, mass-spring cloth, and torque-free rigid-body rotation (Dzhanibekov effect).
-- **Related sims:** [pendulum](../sims-en/pendulum.md), [double_pendulum](../sims-en/double_pendulum.md), [coupled_pendulums](../sims-en/coupled_pendulums.md), [elastic_beam](../sims-en/elastic_beam.md), [cloth](../sims-en/cloth.md), [rigid_body](../sims-en/rigid_body.md).
+- **Topics:** pendulums, coupled oscillations, large-deflection elastic beams, mass-spring cloth, the nonlinear FPU chain, and torque-free rigid-body rotation (Dzhanibekov effect).
+- **Related sims:** [pendulum](../sims-en/pendulum.md), [double_pendulum](../sims-en/double_pendulum.md), [coupled_pendulums](../sims-en/coupled_pendulums.md), [elastic_beam](../sims-en/elastic_beam.md), [fpu_chain](../sims-en/fpu_chain.md), [cloth](../sims-en/cloth.md), [rigid_body](../sims-en/rigid_body.md).
 
 ### [chaos.md](chaos.md) — Chaos & Strange Attractors
 - **Topics:** sensitive dependence on initial conditions, discrete maps and bifurcation diagrams, strange attractors, chaotic billiards, the magnetic pendulum, and fractal worlds.
 - **Related sims:** [chaos_map](../sims-en/chaos_map.md), [lorenz](../sims-en/lorenz.md), [double_pendulum](../sims-en/double_pendulum.md), [billiards](../sims-en/billiards.md), [magnetic_pendulum](../sims-en/magnetic_pendulum.md), [chua_circuit](../sims-en/chua_circuit.md), [rossler_attractor](../sims-en/rossler_attractor.md), [fractal](../sims-en/fractal.md), [mandelbulb](../sims-en/mandelbulb.md), [raymarch3d](../sims-en/raymarch3d.md).
 
 ### [quantum_waves.md](quantum_waves.md) — Quantum Mechanics & Nonlinear Waves
-- **Topics:** Schrödinger wave packets, Bose–Einstein condensates, Bloch oscillations, hydrogen atom orbitals, and nonlinear waves (solitons).
-- **Related sims:** [quantum](../sims-en/quantum.md), [gpe](../sims-en/gpe.md), [bloch](../sims-en/bloch.md), [hydrogen](../sims-en/hydrogen.md), [wave](../sims-en/wave.md), [soliton](../sims-en/soliton.md), [sine_gordon](../sims-en/sine_gordon.md).
+- **Topics:** Schrödinger wave packets, quantum walks, Bose–Einstein condensates, Bloch oscillations, hydrogen atom orbitals, and nonlinear waves (solitons).
+- **Related sims:** [quantum](../sims-en/quantum.md), [quantum_walk](../sims-en/quantum_walk.md), [gpe](../sims-en/gpe.md), [bloch](../sims-en/bloch.md), [hydrogen](../sims-en/hydrogen.md), [wave](../sims-en/wave.md), [soliton](../sims-en/soliton.md), [sine_gordon](../sims-en/sine_gordon.md).
 
 ### [fluids.md](fluids.md) — Fluids & Aerodynamics
 - **Topics:** lattice Boltzmann flow (LBM), SPH fluid particles, Joukowski airfoil flow, point vortices, Kelvin–Helmholtz instability, ocean waves, thermal convection, and the Euler shock tube.
-- **Related sims:** [fluid](../sims-en/fluid.md), [sph](../sims-en/sph.md), [airfoil](../sims-en/airfoil.md), [vortex](../sims-en/vortex.md), [kelvin_helmholtz](../sims-en/kelvin_helmholtz.md), [ocean_wave](../sims-en/ocean_wave.md), [shock_tube](../sims-en/shock_tube.md), [rayleigh_benard](../sims-en/rayleigh_benard.md), [porous_flow](../sims-en/porous_flow.md).
+- **Related sims:** [fluid](../sims-en/fluid.md), [sph](../sims-en/sph.md), [airfoil](../sims-en/airfoil.md), [vortex](../sims-en/vortex.md), [kelvin_helmholtz](../sims-en/kelvin_helmholtz.md), [ocean_wave](../sims-en/ocean_wave.md), [shock_tube](../sims-en/shock_tube.md), [rayleigh_benard](../sims-en/rayleigh_benard.md), [rayleigh_taylor](../sims-en/rayleigh_taylor.md), [porous_flow](../sims-en/porous_flow.md).
 
 ### [biology_emergence.md](biology_emergence.md) — Biology, Patterns & Complex Systems
 - **Topics:** self-organization and emergent behavior: reaction–diffusion, Turing patterns, excitable neurons, flocking, continuous cellular automata, and biological networks.
@@ -32,7 +32,7 @@ Related documentation:
 
 ### [astronomy.md](astronomy.md) — Astronomy, Gravity & Relativity
 - **Topics:** N-body gravity, the three-body problem, 3D orbital mechanics, perihelion precession, black-hole lensing, gravitational waves, and relativistic effects.
-- **Related sims:** [nbody](../sims-en/nbody.md), [three_body](../sims-en/three_body.md), [orbital3d](../sims-en/orbital3d.md), [precession](../sims-en/precession.md), [blackhole](../sims-en/blackhole.md), [grav_wave](../sims-en/grav_wave.md), [relativity](../sims-en/relativity.md), [spiral_galaxy](../sims-en/spiral_galaxy.md).
+- **Related sims:** [nbody](../sims-en/nbody.md), [three_body](../sims-en/three_body.md), [orbital3d](../sims-en/orbital3d.md), [orbital_resonance](../sims-en/orbital_resonance.md), [precession](../sims-en/precession.md), [blackhole](../sims-en/blackhole.md), [grav_wave](../sims-en/grav_wave.md), [relativity](../sims-en/relativity.md), [spiral_galaxy](../sims-en/spiral_galaxy.md).
 
 ### [materials_stats.md](materials_stats.md) — Materials, Statistical Physics & Thermodynamics
 - **Topics:** material structure and statistical physics: crystal growth, Cahn–Hilliard phase separation, phonons, quasicrystals, Ising models, molecular dynamics, heat transfer, and stochastic processes.
@@ -40,7 +40,7 @@ Related documentation:
 
 ### [fields_optics.md](fields_optics.md) — Electromagnetism, Optics & Plasma
 - **Topics:** electric and magnetic fields, FDTD Maxwell waves, geometric and Fourier optics, Chladni plates, seismic waves, MHD, particle/PIC plasmas, and spin waves.
-- **Related sims:** [electrostatic](../sims-en/electrostatic.md), [em_wave](../sims-en/em_wave.md), [rayoptics](../sims-en/rayoptics.md), [fourier_optics](../sims-en/fourier_optics.md), [chladni](../sims-en/chladni.md), [wave](../sims-en/wave.md), [seismic](../sims-en/seismic.md), [mhd](../sims-en/mhd.md), [plasma](../sims-en/plasma.md), [plasma_pic](../sims-en/plasma_pic.md), [spin_wave](../sims-en/spin_wave.md).
+- **Related sims:** [electrostatic](../sims-en/electrostatic.md), [maxwell_2d](../sims-en/maxwell_2d.md), [em_wave](../sims-en/em_wave.md), [rayoptics](../sims-en/rayoptics.md), [fourier_optics](../sims-en/fourier_optics.md), [chladni](../sims-en/chladni.md), [wave](../sims-en/wave.md), [seismic](../sims-en/seismic.md), [mhd](../sims-en/mhd.md), [plasma](../sims-en/plasma.md), [plasma_pic](../sims-en/plasma_pic.md), [spin_wave](../sims-en/spin_wave.md).
 
 ### [slime_mold.md](slime_mold.md) — *Physarum polycephalum* Slime Mold Special
 - **Topics:** a transport network without a brain: foraging, Tero–Nakagaki maze solving, shuttle streaming, and memory/habituation.

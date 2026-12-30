@@ -1,89 +1,84 @@
 # Aether — Bảng tra nhanh (Cheatsheet)
 
-> Tóm tắt 1 trang các phím tắt, thao tác chuột, xuất/nhập dữ liệu, bảng nhanh mô phỏng **Nấm nhầy *Physarum polycephalum*** (`slime_mold`), điểm cuối máy chủ và lệnh kiểm thử.
+> Tóm tắt 1 trang các phím tắt, thao tác chuột, đồ thị lịch sử chỉ số, xuất/nhập dữ liệu, tham số URL chia sẻ, bảng nhanh **Nấm nhầy *Physarum polycephalum*** (`slime_mold`), điểm cuối máy chủ và lệnh kiểm thử. Aether là studio vật lý tính toán trên trình duyệt (Rust + WebAssembly) gồm **89 mô phỏng**.
 
 ## 1. Phím tắt bàn phím
 
-Phím tắt được bỏ qua khi đang nhập liệu (`input` / `select` / `textarea`) hoặc giữ `Ctrl` / `Meta` / `Alt`.
+Phím tắt được bỏ qua khi đang nhập liệu (`input` / `select` / `textarea`) hoặc giữ `Ctrl` / `Meta` / `Alt` (không có bảng lệnh `Ctrl+K`). Riêng `Esc` vẫn đóng hộp thoại Trợ giúp.
 
 | Phím | Chức năng |
 |---|---|
 | `Space` | Chạy / tạm dừng mô phỏng |
 | `R` | Đặt lại mô phỏng |
-| `.` | Tiến một khung (single step) |
-| `F` | Bật / tắt toàn màn hình khung mô phỏng |
-| `T` | Đổi giao diện (nền tối / nền giấy) |
-| `L` | Đổi ngôn ngữ giao diện VI / EN |
-| `S` | Bật / tắt yêu thích mô phỏng hiện tại |
-| `1`–`9` | Chọn nhanh mô phỏng theo thứ tự 1–9 |
+| `.` | Tiến một khung (`1/60 s`) |
+| `F` | Bật / tắt toàn màn hình khung `#stage` |
+| `T` | Đổi giao diện (nền tối / nền giấy Archive Paper, khóa `aether-theme`) |
+| `S` | Bật / tắt yêu thích mô phỏng hiện tại (`aether-favorites-v1`) |
+| `L` | Đổi ngôn ngữ giao diện VI / EN (`aether-lang`) |
+| `1`–`9` | Chọn nhanh mô phỏng theo thứ tự danh sách |
 | `[` / `]` | Chuyển cấu hình mẫu (preset) trước / sau |
-| `/` | Đưa con trỏ vào ô tìm kiếm mô phỏng |
+| `/` | Đưa con trỏ vào và bôi đen ô tìm kiếm (`#sim-search`) |
 | `P` | Chuyển bảng màu trường tiếp theo (12 bảng màu) |
 | `?` | Mở / đóng hộp thoại Trợ giúp & Phím tắt |
 | `Esc` | Đóng hộp thoại Trợ giúp |
 
-## 2. Thao tác chuột trên khung mô phỏng
+## 2. Thao tác chuột, khung vẽ & khám phá
 
-- **Kéo chuột trái**: gửi sự kiện nút 1 cho engine (vẽ trường / kéo vật thể tùy mô phỏng).
-- **Kéo chuột phải**: gửi sự kiện nút 2 cho engine (tác động phụ / vẽ chất xua tùy mô phỏng).
-- **Cuộn chuột (wheel)**: gửi tín hiệu cuộn / thu phóng cho mô phỏng có hỗ trợ điều hướng.
-- Trên màn hình nhỏ, nút **Mô phỏng / Điều khiển** ở thanh trên cùng bật/tắt cột trái và cột phải.
+- **Kéo chuột trái** (bitmask `1`): công cụ chính (nấm nhầy: thả thức ăn; dịch bệnh: lây nhiễm; cháy rừng: đốt).
+- **Kéo chuột phải** (bitmask `2`): công cụ phụ (nấm nhầy: thả chất xua; dịch bệnh: cách ly; cháy rừng: đường cắt lửa).
+- **Cuộn chuột (wheel)**: gửi tín hiệu thu phóng `(offsetX, offsetY, deltaY > 0 ? 1 : 0)` cho mô phỏng hỗ trợ.
+- **Cột di động**: nút **Mô phỏng** (`#btn-toggle-sims`) và **Điều khiển** (`#btn-toggle-controls`) bật/tắt cột trái và cột phải.
+- **Khám phá**: tìm kiếm bên trái, nút lọc **Chỉ yêu thích** (`#fav-filter-btn`), nhóm Yêu thích (`aether-favorites-v1`) và Gần đây (`aether-recent-v1`, tối đa 6 mục).
 
-## 3. Nút ngôn ngữ VI/EN & Panel Hiện tượng
+## 3. Đồ thị lịch sử chỉ số, xuất/nhập & sổ thí nghiệm
 
-- **Nút VI/EN (`#lang-toggle-btn`)** hoặc phím `L`: chuyển qua lại tiếng Việt / English; nút hiển thị ngôn ngữ đích (`EN` khi đang ở `vi`, `VI` khi đang ở `en`). Lựa chọn lưu trong `localStorage` (`aether-lang`) và hỗ trợ tham số URL `?lang=vi` / `?lang=en`.
-- **Panel Hiện tượng & Giải thích (`#explanation-panel`)**: nằm cuối cột phải, tự cập nhật theo mô phỏng và ngôn ngữ đang chọn; giải thích cơ chế vật lý của hiện tượng và ý nghĩa các chỉ số quan sát được.
+- **Đồ thị đo lường chính (`#plot-canvas`)**: đường diễn biến chỉ số chính (`plotKey`), giữ 90 mẫu gần nhất; nút **Sao chép CSV chỉ số** (`#copy-metrics-btn`) chép bảng chỉ số hiện tại dạng `key,value`.
+- **Lịch sử chỉ số (`#metric-history-panel`)**: canvas `#metric-history-canvas` vẽ tối đa **300 mẫu** chỉ số chính (đặt lại khi đổi mô phỏng / preset / đặt lại), hiện thông báo rỗng khi chưa có mẫu; nút **Xuất CSV** (`#metric-history-csv-btn`) tải `metric-history-<id>.csv` (`step,metric,value`).
+- **PNG (`#export-png-btn`)**: tải khung hình hiện tại `aether-<id>.png`.
+- **CSV đo lường (`#export-csv-btn`)**: tải 90 mẫu gần nhất `aether-<id>-telemetry.csv` (`timestamp_ms,iso_timestamp,<plotKey>`).
+- **Ghi lại (`#record-telemetry-btn`)**: lấy mẫu mỗi 200 ms; bấm lần nữa để dừng và tải `aether-recording-<id>-<ts>.csv` (`time_s,metric_key,value`).
+- **Xuất trạng thái JSON (`#export-state-btn`)**: tải `aether-state-<id>-<ts>.json` (`sim`, `preset`, `colormap`, `seed`, `params`, `notebook`).
+- **Nhập trạng thái JSON (`#import-state-btn`)**: kiểm tra mã mô phỏng/tùy chọn, kẹp tham số trong miền, báo số giá trị không hợp lệ bằng toast, gộp sổ thí nghiệm theo `id`.
+- **Ngẫu nhiên hóa**: `#random-seed-btn` (seed 1–9999, đặt lại), `#random-params-btn` (thanh trượt trừ seed, đặt lại), `#next-preset-btn` (preset kế tiếp).
+- **Sổ thí nghiệm (`#notebook-panel`, khóa `aether-notebook-v1`, tối đa 40 mục)**: lưu mô phỏng, preset, bảng màu, tham số, chỉ số và 12 mẫu đồ thị cuối; xuất/nhập `aether-notebook.json` (mảng hoặc `{ snapshots }` / `{ items }`, gộp theo `id`); khôi phục / xóa từng mục hoặc xóa toàn bộ.
 
-## 4. Xuất / nhập dữ liệu & Sổ thí nghiệm
+## 4. Liên kết chia sẻ, tham số URL, ngôn ngữ & bảng
 
-- **PNG (`export-png-btn`)**: tải khung hình hiện tại `aether-<id>.png`.
-- **CSV (`export-csv-btn`)**: tải lịch sử đồ thị chính `aether-<id>-telemetry.csv` (`timestamp_ms,iso_timestamp,<chỉ-số-chính>`).
-- **Xuất trạng thái JSON (`export-state-btn`)**: tải `aether-state-<id>-<thời-gian>.json` gồm mô phỏng, preset, bảng màu, seed, tham số và sổ thí nghiệm.
-- **Nhập trạng thái JSON (`import-state-btn`)**: khôi phục từ tệp JSON (kiểm tra mã mô phỏng/tùy chọn, kẹp tham số trong miền, gộp sổ thí nghiệm theo `id`).
-- **Ghi lại (`record-telemetry-btn`)**: ghi mẫu mỗi 200 ms (chỉ số chính + toàn bộ chỉ số), bấm dừng tải `aether-recording-<id>-<thời-gian>.csv` (`time_s, metric_key, value`).
-- **Sao chép CSV chỉ số (`copy-metrics-btn`)**: chép bảng chỉ số hiện tại vào bộ nhớ tạm dạng CSV.
-- **Sao chép URL (`copy-url-btn`)**: đồng bộ hash `#sim=...&colormap=...&preset=...&p.<khóa>=...` rồi chép liên kết chia sẻ.
-- **Ngẫu nhiên hóa**: nút đổi seed (`random-seed-btn`) hoặc ngẫu nhiên thanh trượt (`random-params-btn`) rồi đặt lại; nút chuyển preset tiếp theo (`next-preset-btn`).
-- **Sổ thí nghiệm (`#notebook-panel`, khóa `aether-notebook-v1`, tối đa 40 mục)**:
-  - **Lưu ảnh chụp**: lưu mô phỏng, preset, bảng màu, tham số, 12 mẫu đồ thị cuối và chỉ số hiện tại vào `localStorage`.
-  - **Xuất / Nhập / Xóa**: xuất/nhập `aether-notebook.json` (chấp nhận mảng hoặc `{ snapshots }` / `{ items }`, gộp theo `id`), xóa từng mục hoặc xóa toàn bộ; mỗi mục có nút **Khôi phục** và **Xóa**.
+- **Nút chia sẻ (`#share-link-btn`, `#copy-url-btn`)**: đồng bộ URL và sao chép `<origin><pathname>?sim=<id>&preset=<preset>&lang=<vi|en>`.
+- **Tham số truy vấn (`applyQueryState`)**: `?sim=<id>`, `?preset=<id>`, `?lang=en|vi` (ghi đè ngôn ngữ khi tải trang).
+- **Tham số hash (`applyHashState`, sự kiện `hashchange`)**: `#sim=<id>&colormap=<tên>&preset=<id>&p.<khóa>=<giá trị>` (chấp nhận `cm=` và khóa trần; kẹp miền số, kiểm tra tùy chọn select). URL trực tiếp tự đồng bộ qua `history.replaceState`.
+- **Thứ tự tải**: áp dụng query trước; hash được áp dụng khi `location.hash.length > 1` hoặc query không chọn được mô phỏng.
+- **Ngôn ngữ (`#lang-toggle-btn`, phím `L`)**: nút hiển thị ngôn ngữ đích (`EN` khi ở `vi`, `VI` khi ở `en`); lưu `aether-lang`; `?lang=` ghi đè. Nút `#theme-toggle-btn` đổi giao diện tối/giấy.
+- **Panel**: `#explanation-panel` (Hiện tượng & Giải thích) dưới `#sim-description`; dải trên khung vẽ hiện phương trình `#equation` và chỉ số trực tiếp `#metric-strip`.
 
 ## 5. Bảng nhanh — Nấm nhầy *Physarum polycephalum* (`slime_mold`)
 
-Lưới toroidal `160 × 120`, bảng màu mặc định `copper`.
+Lĩnh vực **Biology**, lưới toroidal `160 × 120`, bảng màu mặc định `copper`. Đổi `behavior_mode`, `agents` hoặc `seed` sẽ đặt lại mô phỏng.
 
-### 5.1. Bốn chế độ hành vi (`behavior_mode`)
-
-| Chế độ | Cơ chế chính | Chỉ số cần xem (chính in đậm) |
+| Chế độ (`behavior_mode`) | Cơ chế chính | Điểm cần xem |
 |---|---|---|
-| `foraging` | Jones (2010) đa tác nhân PTS + hóa hướng động + củng cố mạch | **Trail Mass**, Food Reached, Active Veins |
-| `maze` | Tero–Nakagaki (`dD/dt = \|Q\|^γ − μD`), Kirchhoff / Poiseuille | **Active Veins**, Path Length, Mean Flow |
-| `streaming` | Nhu động actomyosin, khóa pha Kuramoto, thích nghi bán kính | **Mean Flow**, Flow Reversal, Sync Order, Trail Mass |
-| `memory` | Quen hóa rào cản lặp lại + phục hồi tự phát + dự đoán chu kỳ | **Habituation**, Anticipation, Food Reached |
-
-### 5.2. Năm cấu hình mẫu (Preset)
+| `foraging` | Jones (2010) 3 cảm biến PTS + khuếch tán/phân rã vết + củng cố mạch | Mạng lưới nối 3 cụm thức ăn. |
+| `maze` | Tero–Nakagaki (`dD/dt = \|Q\|^γ − μD`), Kirchhoff / Poiseuille | Đường sáng mọc từ nguồn trên-trái tới đích dưới-phải khi vòng bị cắt. |
+| `streaming` | Lưới `16 × 12`, áp suất Kirchhoff, khóa pha Kuramoto | Mạng nhu động đảo chiều; `Sync Order → 1`. |
+| `memory` | Quen hóa + rào cản đắng lặp lại có cửa sổ ngưng kích thích | Tác nhân vượt nhiều hơn khi `Habituation` tăng; `Anticipation` vọt lên ở cửa sổ ngưng. |
 
 | Preset | Chế độ | Đặc điểm |
 |---|---|---|
-| `foraging_network` | `foraging` | 3 nguồn thức ăn, đàn tác nhân phóng xoắn ốc từ giữa |
-| `chemotaxis` | `foraging` | Thêm tường `repel = 1.0` dọc giữa lưới chia đôi vùng |
-| `maze` | `maze` | Mê cung có vòng (braid ~35% tường mở), nguồn → đích |
-| `shuttle` | `streaming` | Lưới mạch `16 × 12` với dao động nhu động và đảo chiều |
-| `habituation` | `memory` | Rào cản `repel` lặp lại theo `stimulus_period` (mặc định 30) |
+| `foraging_network` | `foraging` | 3 nguồn thức ăn, đàn tác nhân tỏa từ giữa |
+| `chemotaxis` | `foraging` | Thêm dải chất xua thẳng đứng tại `x ≈ W/2` |
+| `maze` | `maze` | Mê cung có vòng (braid), nguồn → đích |
+| `shuttle` | `streaming` | Lưới mạch `16 × 12` nhu động và đảo chiều |
+| `habituation` | `memory` | Rào cản lặp theo `stimulus_period` (mặc định 30) |
 
-### 5.3. Mẹo kéo chuột & tham số chính
+- **Chỉ số**: `Mode`, `Trail Mass`, `Food Reached`, `Active Veins`, `Path Length`, `Mean Flow`, `Flow Reversal`, `Sync Order`, `Habituation`, `Anticipation`, `Steps`.
+- **Đường đồ thị chính**: `Trail Mass` (`foraging`), `Active Veins` (`maze`), `Mean Flow` (`streaming`), `Habituation` (`memory`).
+- **Kéo chuột**: chuột trái thả thức ăn (bán kính 8 ô, biên độ 1.0, kẹp 2.0); chuột phải thả chất xua; bỏ qua ở `maze` và `streaming`.
 
-- **Giữ chuột trái và kéo**: thả / thêm nguồn **thức ăn** (`food`, bán kính 8 ô, biên độ 1.0) — tác nhân bị thu hút.
-- **Giữ chuột phải và kéo**: vẽ vùng **muối / chất xua** (`repel`, bán kính 8 ô, biên độ 1.0) — tác nhân né tránh.
-- Kéo chuột chỉ có tác dụng ở chế độ `foraging` và `memory`; bị bỏ qua ở `maze` và `streaming`.
-- Thử tăng `flow_gamma` lên khoảng `2.0` ở `maze` để hội tụ mạch nhanh hơn; chỉnh `decay` (0.005–0.15) và `diffusion` (0–1) ở `foraging` để thấy sự chuyển đổi giữa mạng dày và mạch mảnh; đổi `stimulus_period` (10–120) ở `memory` để quan sát nhịp quen hóa.
+## 6. Điểm cuối máy chủ & lệnh kiểm thử
 
-## 6. Điểm cuối máy chủ (khi chạy kèm server cục bộ)
-
-- `GET /health`: kiểm tra tình trạng hoạt động của máy chủ.
-- `GET /api/sims`: trả về danh sách mô phỏng hiện có.
-
-## 7. Lệnh build & kiểm thử nhanh
+- `GET /health`: `{"status":"ok","sims":<count>}` (`Cache-Control: no-store`).
+- `GET /api/sims`: mảng JSON siêu dữ liệu mọi mô phỏng (`Cache-Control: no-cache`).
+- `aether-server [port] [web_root]` phục vụ `web/` tĩnh (`GET`/`HEAD`; còn lại `405`), mặc định cổng `4173`, và ánh xạ `.audit/credit_latest.json` thành `/credit.json`.
 
 ```bash
 cargo test --workspace
