@@ -76,7 +76,6 @@ impl SineGordonSim {
     }
     fn build_initial(&mut self) {
         let vel = self.initial_velocity;
-        let h = 1e-4;
         match self.preset.as_str() {
             "breather" => {
                 let eta = 0.5 * self.mass_term.max(0.05).sqrt();

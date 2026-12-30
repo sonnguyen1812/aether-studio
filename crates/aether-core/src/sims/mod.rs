@@ -39,10 +39,13 @@ pub mod ocean_wave;
 pub mod orbital3d;
 pub mod pendulum;
 pub mod percolation;
+pub mod phonon_lattice;
+pub mod phyllotaxis;
 pub mod physarum;
 pub mod plasma;
 pub mod plasma_pic;
 pub mod porous_flow;
+pub mod precession;
 pub mod quantum;
 pub mod quasicrystal;
 pub mod raymarch3d;
@@ -57,6 +60,7 @@ pub mod sine_gordon;
 pub mod soliton;
 pub mod sph;
 pub mod spin_wave;
+pub mod spiral_galaxy;
 pub mod stochastic_resonance;
 pub mod traffic;
 pub mod vortex;
@@ -131,6 +135,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "porous_flow" => Some(Box::new(porous_flow::PorousFlowSim::new(width, height, seed))),
         "heat_engine" => Some(Box::new(heat_engine::HeatEngineSim::new(width, height, seed))),
         "relativity" => Some(Box::new(relativity::RelativitySim::new(width, height, seed))),
+        "spiral_galaxy" => Some(Box::new(spiral_galaxy::SpiralGalaxySim::new(width, height, seed))),
+        "phyllotaxis" => Some(Box::new(phyllotaxis::PhyllotaxisSim::new(width, height, seed))),
+        "phonon_lattice" => Some(Box::new(phonon_lattice::PhononLatticeSim::new(width, height, seed))),
+        "precession" => Some(Box::new(precession::PrecessionSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -201,5 +209,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &porous_flow::PorousFlowSim::META,
         &heat_engine::HeatEngineSim::META,
         &relativity::RelativitySim::META,
+        &spiral_galaxy::SpiralGalaxySim::META,
+        &phyllotaxis::PhyllotaxisSim::META,
+        &phonon_lattice::PhononLatticeSim::META,
+        &precession::PrecessionSim::META,
     ]
 }

@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (61 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), and the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (65 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), and the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -3145,3 +3145,235 @@ Nonlinear wave steepness and breaking criterion:
 - In **Rogue Wave**, watch wave groups focus into a single extreme crest with `Max Crest > 2 Hs` before dispersing.
 - Lower `depth` in **Shallow-Water Breaking** and observe shoaling, steepening, and wave breaking.
 - Increase `steepness` or `nonlinearity` and observe Stokes harmonics and crest sharpening.
+
+---
+
+## 47. Darcy Flow in Porous Media (`porous_flow`)
+
+- **Category**: Fluid
+- **Render mode**: Field (2D heterogeneous porous-media grid resampled to viewport; copper colormap; pressure, Darcy velocity, permeability, or tracer concentration views)
+
+### Governing Equations
+
+```text
+Darcy's law for single-phase incompressible flow through a porous medium:
+  u = -(k / mu) (∇p - rho g)
+  ∇ · u = 0   =>   ∇ · ( (k / mu) ∇p ) = 0   (incompressible steady continuity)
+
+Heterogeneous permeability and Kozeny-Carman scaling:
+  k(x, y) = k_0 (1 - phi)^3 / phi^2 * exp( sigma * f(x, y) )
+  Re = rho |u| d / mu,   Pe = |u| L / D
+
+Tracer transport (advection-diffusion):
+  ∂C/∂t + u · ∇C = D ∇²C
+```
+
+### Numerical Method
+
+- **Pressure solve**: 2D finite-volume/finite-difference discretization of `∇ · (k ∇p) = 0` on a periodic or no-flow/fixed-pressure domain, relaxed with successive over-relaxation (SOR) or solved in Fourier space for homogeneous media.
+- **Flux & transport**: Cell-face Darcy flux `u = -(k / mu) ∇p` computed from cell-centered pressure gradients; tracer concentration `C` advected with semi-Lagrangian or upwind advection-diffusion stepping.
+- **Heterogeneity**: Permeability `k(x, y)` is generated from seeded multi-octave value noise / layered strata / fracture corridors with controllable contrast `sigma`.
+- **Diagnostics**: Total flow rate `Q = sum |u|`, mean permeability, pressure drop, tracer mass conservation, and channeling index.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`channeling`, `layered`, `fracture`, `seepage`, `injection`) |
+| `permeability_contrast` | Permeability Contrast | Variance/ratio of heterogeneous permeability field |
+| `porosity` | Porosity | Medium porosity controlling effective permeability and storage |
+| `pressure_gradient` | Pressure Gradient | Applied macroscopic pressure drop driving Darcy flow |
+| `viscosity` | Viscosity | Fluid dynamic viscosity `mu` |
+| `diffusivity` | Tracer Diffusivity | Molecular diffusion coefficient `D` for tracer advection-diffusion |
+| `view_mode` | View Mode | Displayed field (`pressure`, `velocity`, `permeability`, `tracer`) |
+| `dt` | Time Step | Advection-diffusion time increment |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `seed` | Seed | Seed for heterogeneous permeability realization |
+| `reset` | Reset | Regenerates permeability field and pressure solve |
+
+### Presets
+
+- **Channeling** (`channeling`): High-contrast heterogeneous permeability producing preferential fast flow paths and bypassed zones.
+- **Layered Strata** (`layered`): Alternating high/low permeability horizontal layers demonstrating permeability layering and anisotropy.
+- **Fracture Corridor** (`fracture`): Narrow high-permeability fracture network short-circuiting the domain.
+- **Dam Seepage** (`seepage`): Fixed-pressure upstream/downstream boundaries with no-flow top and bottom driving Darcy seepage.
+- **Well Injection** (`injection`): Central high-pressure injection well pushing a tracer front outward into heterogeneous media.
+
+### Metrics
+
+- **Flow Rate**: Total Darcy flux `Q` across the domain (primary diagnostic).
+- **Pressure Drop**: Difference between maximum and minimum pressure.
+- **Mean Permeability**: Spatial average of `k(x, y)`.
+- **Tracer Mass**: Integral `sum C` (conserved with zero-flux boundaries).
+- **Max Velocity**: Peak Darcy speed `|u|`.
+- **Steps**: Time steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints high- or low-permeability cells (or injects tracer depending on preset) into the medium.
+- **Mouse wheel**: Adjusts brush radius.
+
+### Experiments
+
+- Verify that `Flow Rate` scales linearly with `pressure_gradient` for a fixed permeability field (Darcy's law).
+- Compare `channeling` vs `layered` presets: observe how spatial correlation of `k` controls breakthrough width and bypassed zones.
+- Increase `permeability_contrast` and watch flow concentrate into narrow preferential paths.
+- Trace the tracer front in `injection` and check that `Tracer Mass` stays conserved when `diffusivity = 0`.
+
+---
+
+## 48. Thermodynamic Heat Engine (`heat_engine`)
+
+- **Category**: Thermodynamics
+- **Render mode**: DrawList (piston-cylinder mechanism, `P-V` indicator diagram with shaded work area, heat-reservoir arrows, entropy/energy readouts)
+
+### Governing Equations
+
+```text
+Ideal-gas state equation and first law:
+  P V = n R T
+  dU = dQ - dW,   dW = P dV,   dU = n C_v dT,   gamma = C_p / C_v
+
+Reversible cycle relations:
+  Isothermal:  P V = const,    Delta S = Q / T
+  Isochoric:   V = const,      dQ = n C_v dT
+  Isobaric:    P = const,      dQ = n C_p dT
+  Adiabatic:   P V^gamma = const,   T V^(gamma - 1) = const
+
+Efficiency:
+  Carnot limit:  eta_C = 1 - T_C / T_H
+  Thermal:       eta = W_net / Q_in = 1 - |Q_out| / Q_in
+  Otto cycle:    eta_Otto = 1 - r^(1 - gamma)   (compression ratio r = V_max / V_min)
+  Entropy:       Delta S_total = -Q_in / T_H + |Q_out| / T_C >= 0
+```
+
+### Numerical Method
+
+- **State evolution**: Quasi-static piston-cylinder stroke integration through isothermal, isochoric, adiabatic, and isobaric legs, tracking `(P, V, T, S, Q_in, Q_out, W_net)` with finite-rate heat transfer `dQ/dt = h (T_res - T)` and optional friction/irreversibility.
+- **Cycle animation**: Live piston position driven by volume `V(t)`; `P-V` indicator diagram traces the cycle loop and shades enclosed net work; energy-flow arrows show heat absorbed from `T_H`, work delivered, and heat rejected to `T_C`.
+- **Diagnostics**: Instantaneous efficiency `eta = W_net / Q_in`, Carnot bound `eta_C`, net work per cycle, entropy production `Delta S_total`, and cycle phase label.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Cycle scenario (`carnot`, `otto`, `diesel`, `stirling`, `irreversible`) |
+| `t_hot` | Hot Reservoir T_H | High-temperature reservoir temperature |
+| `t_cold` | Cold Reservoir T_C | Low-temperature reservoir temperature |
+| `compression_ratio` | Compression Ratio | Volume ratio `V_max / V_min` for Otto/Diesel cycles |
+| `gamma` | Adiabatic Index γ | Ratio of specific heats `C_p / C_v` of the working gas |
+| `load` | Mechanical Load | External load / piston resistance controlling work extraction |
+| `irreversibility` | Irreversibility | Finite-time / friction loss controlling entropy generation |
+| `time_scale` | Time Scale | Cycle animation speed multiplier |
+| `reset` | Reset | Resets the engine to the start of the cycle |
+
+### Presets
+
+- **Carnot Cycle** (`carnot`): Two isothermal and two adiabatic strokes; achieves `eta = 1 - T_C / T_H` when reversible.
+- **Otto Cycle** (`otto`): Two adiabatic and two isochoric strokes; efficiency `1 - r^(1 - gamma)`.
+- **Diesel Cycle** (`diesel`): Constant-pressure heat addition with higher compression ratio and longer expansion stroke.
+- **Stirling Cycle** (`stirling`): Two isothermal and two isochoric strokes with regenerator heat exchange.
+- **Irreversible Engine** (`irreversible`): Finite-rate heat transfer and friction generating entropy and lowering efficiency below Carnot.
+
+### Metrics
+
+- **Thermal Efficiency**: `W_net / Q_in * 100%` (primary diagnostic).
+- **Carnot Efficiency**: Theoretical upper bound `(1 - T_C / T_H) * 100%`.
+- **Net Work**: Work per cycle `W_net = Q_in - |Q_out|`.
+- **Heat In / Heat Out**: Absorbed and rejected heat per cycle.
+- **Entropy Production**: `Delta S_total` per cycle (`0` for reversible cycle, `> 0` for irreversible).
+- **Cycle Phase**: Current stroke label (`isothermal`, `adiabatic`, `isochoric`, `isobaric`).
+- **Steps**: Integration steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adjusts piston load or drags the `T_H` / `T_C` reservoir sliders on the diagram.
+- **Mouse wheel**: Adjusts `time_scale` (cycle speed).
+
+### Experiments
+
+- Run **Carnot Cycle** and verify `Thermal Efficiency` equals `1 - T_C / T_H` to within numerical error.
+- Lower `t_cold` or raise `t_hot` and observe how both `Thermal Efficiency` and `Carnot Efficiency` rise.
+- In **Otto Cycle**, increase `compression_ratio` or `gamma` and compare against the analytic `1 - r^(1 - gamma)`.
+- Increase `irreversibility` in **Irreversible Engine**: watch `Entropy Production` become positive and `Thermal Efficiency` drop below the Carnot limit.
+
+---
+
+## 49. Special Relativity Doppler (`relativity`)
+
+- **Category**: Relativity
+- **Render mode**: DrawList (moving emitter/observer worldlines, Lorentz-boosted wavefronts, spacetime light-cone grid, frequency/color-shift and clock readouts)
+
+### Governing Equations
+
+```text
+Lorentz factor and dimensionless speed:
+  beta = v / c,   gamma = 1 / sqrt(1 - beta^2)
+
+Lorentz boost between rest frame (t, x) and moving frame (t', x'):
+  t' = gamma (t - beta x / c),   x' = gamma (x - beta c t)
+  y' = y,   z' = z
+
+Relativistic Doppler shift (emission angle theta in observer frame):
+  D = 1 / (gamma (1 - beta cos theta)) = f_obs / f_0
+  Approaching (theta = 0):   f_obs = f_0 sqrt((1 + beta) / (1 - beta))
+  Receding  (theta = pi):    f_obs = f_0 sqrt((1 - beta) / (1 + beta))
+  Transverse (theta = pi/2): f_obs = f_0 / gamma
+
+Relativistic aberration:
+  cos theta' = (cos theta - beta) / (1 - beta cos theta)
+  sin theta' = sin theta / (gamma (1 - beta cos theta))
+
+Time dilation, length contraction, and relativistic beaming:
+  dt = gamma dtau,   L = L_0 / gamma,   I_obs = I_0 D^4
+```
+
+### Numerical Method
+
+- **Spacetime evolution**: Tracks emitter and observer worldlines in Minkowski coordinates and solves the retarded-emission condition for each emitted wave crest so observed arrival intervals give the exact relativistic Doppler factor `D` without non-relativistic approximations.
+- **Visualization**: Rendered wavefronts compress ahead of a relativistic emitter and stretch behind it; moving-frame clocks tick at `1 / gamma`; optional beaming view shows `D^4` intensity concentration into a forward cone of half-angle `~ 1 / gamma`.
+- **Diagnostics**: Live `gamma`, `beta`, Doppler factor `D`, observed frequency `f_obs`, time-dilation factor, length contraction, and redshift `z = D - 1`.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`approach`, `recede`, `transverse`, `twin_paradox`, `headlight`) |
+| `beta` | Velocity β (v/c) | Dimensionless emitter speed `0 .. 0.99 c` |
+| `emission_freq` | Source Frequency | Rest-frame emission frequency `f_0` |
+| `angle` | Viewing Angle | Observer angle `theta` relative to velocity |
+| `view_mode` | View Mode | Displayed view (`wavefronts`, `doppler`, `spacetime`, `beaming`) |
+| `show_clocks` | Show Clocks | Toggles rest-frame vs moving-frame clock comparison |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `reset` | Reset | Restarts the emitter/observer setup |
+
+### Presets
+
+- **Approaching Emitter** (`approach`): `theta = 0`, wavefronts bunch ahead and blueshift (`f_obs / f_0 = sqrt((1 + beta)/(1 - beta))`).
+- **Receding Emitter** (`recede`): `theta = pi`, wavefronts stretch behind and redshift.
+- **Transverse Doppler** (`transverse`): `theta = pi / 2`, pure time-dilation redshift `f_obs = f_0 / gamma`.
+- **Twin Paradox** (`twin_paradox`): Outbound and inbound relativistic traveler with asymmetric clock aging on reunion.
+- **Relativistic Headlight** (`headlight`): High-`gamma` emitter demonstrating forward beaming `I ∝ D^4` and aberration cone narrowing.
+
+### Metrics
+
+- **Lorentz γ**: Relativistic factor `1 / sqrt(1 - beta^2)`.
+- **Beta (v/c)**: Current emitter speed as fraction of `c`.
+- **Doppler Factor D**: `f_obs / f_0 = 1 / (gamma (1 - beta cos theta))` (primary diagnostic).
+- **Observed Frequency**: Shifted frequency `f_obs`.
+- **Time Dilation**: Moving-frame clock rate `d tau / dt = 1 / gamma`.
+- **Length Contraction**: Contracted length ratio `1 / gamma`.
+- **Redshift z**: `D - 1` (positive for redshift, negative for blueshift).
+- **Steps**: Simulation steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Drags the emitter velocity `beta` or changes viewing angle `theta`.
+- **Mouse wheel**: Adjusts `beta` incrementally.
+
+### Experiments
+
+- Run **Approaching Emitter** and increase `beta` from `0.1` to `0.9`: verify `Observed Frequency` follows `sqrt((1 + beta)/(1 - beta))`.
+- Switch to **Transverse Doppler** at `theta = pi / 2`: confirm `f_obs = f_0 / gamma` (pure time dilation, no classical Doppler term).
+- Compare **Twin Paradox** clocks: check that the traveler ages by `Delta tau = Delta t / gamma` while the stay-at-home twin ages `Delta t`.
+- In **Relativistic Headlight**, raise `beta` and watch the forward beaming cone narrow and intensity rise as `D^4`.

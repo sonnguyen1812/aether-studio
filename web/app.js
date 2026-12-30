@@ -10,7 +10,7 @@ const ICON_STAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" s
 const FAV_KEY = "aether-favorites-v1", RECENT_KEY = "aether-recent-v1";
 function loadIdList(key, max) { try { const a = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(a) ? a.filter((x) => typeof x === "string").slice(0, max) : []; } catch { return []; } }
 function saveIdList(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr)); } catch {} }
-let favorites = loadIdList(FAV_KEY, 64), recents = loadIdList(RECENT_KEY, 6);
+let favorites = loadIdList(FAV_KEY, 64), recents = loadIdList(RECENT_KEY, 6), favFilter = false;
 let recording = false, recordStart = 0, recordTimer = null, recordSim = null, recordRows = [];
 const isPaperTheme = () => document.documentElement.dataset.theme === "paper";
 function initTheme() {
@@ -161,9 +161,24 @@ function buildSidebarSearch() {
   els.simList.parentNode.insertBefore(input, els.simList);
 }
 
+function updateSimEmptyState(visible, needle) {
+  if (!els.simList) return;
+  let empty = $("sim-empty");
+  let msg = "";
+  if (favFilter && !favorites.length) msg = "No favorites yet. Star a simulation (★ or S) to see it here.";
+  else if (favFilter && !visible) msg = needle ? "No matching favorites." : "No favorites yet.";
+  if (!msg) { if (empty) empty.remove(); return; }
+  if (!empty) {
+    empty = el("div", { id: "sim-empty", className: "sim-empty", attrs: { role: "status" },
+      style: "padding:10px 8px;font-size:11.5px;color:var(--muted);line-height:1.45;" });
+    els.simList.appendChild(empty);
+  }
+  empty.textContent = msg;
+}
+
 function filterSimList(query) {
   const needle = String(query || "").trim().toLowerCase();
-  let label = null, hasMatch = false;
+  let label = null, hasMatch = false, visible = 0;
   for (const node of Array.from(els.simList.children)) {
     if (node.classList.contains("sim-group-label")) {
       if (label) label.style.display = hasMatch ? "" : "none";
@@ -171,12 +186,42 @@ function filterSimList(query) {
     } else if (node.classList.contains("sim-item")) {
       const meta = metaList.find((m) => m.id === node.dataset.simId);
       const hay = meta ? `${meta.name} ${meta.category} ${meta.id}`.toLowerCase() : "";
-      const match = !needle || hay.includes(needle);
+      const match = (!needle || hay.includes(needle)) && (!favFilter || favorites.includes(node.dataset.simId));
       node.style.display = match ? "" : "none";
-      if (match) hasMatch = true;
+      if (match) { hasMatch = true; visible++; }
     }
   }
   if (label) label.style.display = hasMatch ? "" : "none";
+  updateSimEmptyState(visible, needle);
+}
+
+function setFavFilter(active) {
+  favFilter = Boolean(active);
+  const btn = $("fav-filter-btn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(favFilter));
+    btn.classList.toggle("active", favFilter);
+    btn.style.color = favFilter ? "var(--copper, #e0a458)" : "";
+    const svg = btn.querySelector("svg");
+    if (svg) svg.style.fill = favFilter ? "currentColor" : "none";
+  }
+  const search = $("sim-search");
+  filterSimList(search ? search.value : "");
+}
+function toggleFavFilter() { setFavFilter(!favFilter); }
+function buildFavFilterToggle() {
+  if ($("fav-filter-btn") || !els.simList) return;
+  const search = $("sim-search");
+  const btn = el("button", {
+    id: "fav-filter-btn", type: "button", className: "preset-btn fav-filter-toggle",
+    html: `${ICON_STAR}<span>Favorites only</span>`,
+    attrs: { "aria-label": "Favorites only", title: "Show favorites only", "aria-pressed": "false" },
+    style: "display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 16px);margin:0 8px 6px;padding:5px 8px;font-size:11.5px;",
+  });
+  btn.addEventListener("click", toggleFavFilter);
+  if (search) search.parentNode.insertBefore(btn, search.nextSibling);
+  else els.simList.parentNode.insertBefore(btn, els.simList);
+  if (favFilter) setFavFilter(true);
 }
 
 function renderSimList() {
@@ -202,7 +247,7 @@ function renderSimList() {
   }
   for (const [cat, items] of groups) addGroup(cat, items);
   const search = $("sim-search");
-  if (search && search.value) filterSimList(search.value);
+  filterSimList(search ? search.value : "");
 }
 function updateFavToggle() {
   const btn = $("fav-toggle-btn");
@@ -1031,6 +1076,7 @@ function exposeDebugApi() {
     copyURL, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot, exportNotebook, importNotebook: importNotebookFile,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
+    get favFilter() { return favFilter; }, setFavFilter, toggleFavFilter,
     toggleRecording, get recording() { return recording; },
     toggleRail,
   };
@@ -1047,7 +1093,7 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); buildFavFilterToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
   applyHashState(location.hash);
   exposeDebugApi();
   if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }

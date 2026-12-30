@@ -25,6 +25,7 @@ All notable changes to Aether are recorded here by version and development phase
 - Wave 14: added `molecular_dynamics` (Lennard-Jones Molecular Dynamics), `plasma_pic` (1D Electrostatic Plasma PIC), `quasicrystal` (Quasicrystal & Diffraction), and `airfoil` (Joukowski Airfoil Flow), bringing the catalog to 53 registered simulations (all implemented).
 - Wave 15: added `shock_tube` (1D Euler Shock Tube), `heat_flow` (2D Heat Conduction), `stochastic_resonance` (Stochastic Resonance), and `grav_wave` (Gravitational Waves Chirp), bringing the catalog to 57 registered simulations (all implemented).
 - Wave 16: added `cahn_hilliard` (Cahn-Hilliard Phase Separation), `sine_gordon` (Sine-Gordon Solitons), `bloch` (Bloch Oscillations), and `ocean_wave` (Nonlinear Ocean Waves), bringing the catalog to 61 registered simulations (all implemented).
+- Wave 17: implemented `bloch` (Bloch Oscillations) and added `porous_flow` (Darcy Flow in Porous Media), `heat_engine` (Thermodynamic Heat Engine), and `relativity` (Special Relativity Doppler), bringing the catalog to 65 registered simulations (all implemented).
 - Added physics-specific methods and optimizations: Barnes-Hut quadtree and leapfrog for `nbody`, D2Q9 LBM for `fluid`, split-step Fourier `quantum` on a fixed 128x128 grid, spatial hash grid for `sph`, fixed/capped internal grids for `physarum`, `lenia`, `reaction`, `electrostatic`, `celauto`, `blackhole`, and `raymarch3d`, and CFL substepping for `wave`.
 
 ### Phase 3: WebAssembly and native CLI
@@ -53,5 +54,5 @@ All notable changes to Aether are recorded here by version and development phase
 - Added `tests/ui_e2e.mjs` (Node 22+ ESM) as a browser UI smoke test against `aether-server` at `http://127.0.0.1:4173/`.
 - Documented the engine in `docs/architecture.md`, `docs/physics.md`, `docs/user-guide.md`, `docs/benchmarks.md`, `docs/simulations.md`, `docs/simulations-extended.md`, `docs/design.md`, and `docs/experiments.md`.
 - Added `docs/performance.md` for runtime architecture, resolution caps, spatial acceleration, profiling commands, and known limits.
-- Updated `README.md` with the full 61-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.
-- Documented the Wave 11–16 simulations in `docs/simulations-extended.md`.
+- Updated `README.md` with the full 65-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.
+- Documented the Wave 11–17 simulations in `docs/simulations-extended.md`.

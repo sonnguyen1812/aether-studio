@@ -665,3 +665,444 @@ Notes on current build status:
 - **What to Measure / Observe**: Lift coefficient `C_L`, drag coefficient `C_D`, `L/D`, stagnation point, circulation `Γ`, and separation point.
 - **Physics / Math**: In incompressible flow, the Kutta condition fixes circulation `Γ` so flow leaves smoothly at the trailing edge, yielding Kutta-Joukowski lift `L' = ρ U Γ` and thin-airfoil lift slope `dC_L/dα ≈ 2π` per radian (until viscous stall). In viscous/lattice-Boltzmann or potential-flow solvers, camber adds zero-angle lift while increasing `α` shifts the stagnation point down and strengthens upper-surface suction until separation destroys lift.
 - **Follow-up Question**: How does adding camber change the zero-lift angle of attack, and why does `C_D` rise sharply past the critical stall angle even as `α` increases?
+
+---
+
+## 36. 1D Euler Shock Tube (`shock_tube`)
+
+### Experiment 44: Sod Shock Structure, Wave Speeds, and CFL Stability
+- **Simulation / Preset**: `shock_tube` — Sod Shock Tube (`sod`)
+- **Parameters to Change**: `dt` (Time Step), `gamma` (Gamma), `time_scale` (Time Scale)
+- **Procedure**:
+  1. Load `sod` (`left_rho = 1.0`, `left_p = 1.0`, `right_rho = 0.125`, `right_p = 0.1`, `γ = 1.4`, `dt = 0.001`).
+  2. Observe the kymograph: rarefaction fan expanding left, contact discontinuity, and right-moving shock.
+  3. Read `Shock Speed`, `Max Density`, `Max Pressure`, and `CFL` once the shock is well formed.
+  4. Reset and sweep `gamma` from `1.1` to `1.67`, then raise `dt` to `0.005` and compare `CFL` and wave sharpness.
+- **What to Measure / Observe**: `Shock Speed`, `Max Density`, `Max Pressure`, `CFL`, and whether the contact and shock remain crisp.
+- **Physics / Math**: The 1D compressible Euler equations `∂U/∂t + ∂F(U)/∂x = 0` with `U = [ρ, ρu, E]` and `p = (γ - 1)(E - ρu²/2)` are integrated with HLL fluxes and CFL substepping `h_cfl = 0.4 DX / max(|u| + c)`, where `c = sqrt(γ p / ρ)`. Lower `γ` makes the gas more compressible, reducing sound speed and changing shock speed and post-shock compression ratio `(γ + 1)/(γ - 1)`.
+- **Follow-up Question**: How does the measured Sod `Shock Speed` compare with the exact Riemann shock speed, and at what `dt` does `CFL` reach the stability ceiling?
+
+### Experiment 45: Strong Shock Compression and Blast-Wave Decay
+- **Simulation / Preset**: `shock_tube` — Strong Shock (`strong_shock`) and Blast Wave (`blast_wave`)
+- **Parameters to Change**: `left_p` (Left Pressure), `right_p` (Right Pressure), `left_rho`, `right_rho`
+- **Procedure**:
+  1. Load `strong_shock` (`left_rho = 4.0`, `left_p = 100.0`, `right_p = 0.01`) and record `Shock Speed` and `Max Density`.
+  2. Compare against `sod` at the same `Steps`; note the higher shock speed and density jump.
+  3. Switch to `blast_wave` (`left_p = 50.0`, `right_rho = 1.0`) and watch the pressure wave steepen and propagate.
+  4. Lower `right_p` toward `0.01` or raise `left_p` to `200` and track `CFL` as the maximum wave speed grows.
+- **What to Measure / Observe**: `Shock Speed`, `Max Density`, `Max Pressure`, `CFL`, and shock-front steepness.
+- **Physics / Math**: For a strong shock (`p_L ≫ p_R`), the Rankine-Hugoniot compression ratio approaches `(γ + 1)/(γ - 1) = 6` for `γ = 1.4`, and shock speed scales as `sqrt(p_L / ρ_R)`. Because `h_cfl ∝ 1 / max(|u| + c)`, stronger shocks shrink the stable substep and increase the number of internal substeps per frame.
+- **Follow-up Question**: Does the post-shock density approach the ideal `γ = 1.4` limit of `6×` the right-state density, and how does numerical diffusion broaden the shock front?
+
+### Experiment 46: Shu-Osher High-Resolution Features and Contact Discontinuity
+- **Simulation / Preset**: `shock_tube` — Shu-Osher (`shu_osher`) and Contact Discontinuity (`contact_discontinuity`)
+- **Parameters to Change**: `gamma`, `dt`, `time_scale`, pointer pressure injection
+- **Procedure**:
+  1. Load `shu_osher` (`left_rho = 3.857143`, `left_p = 10.33333`, `right_rho = 1.0`, `right_p = 1.0`) and observe the post-shock oscillations behind the shock.
+  2. Load `contact_discontinuity` (`left_rho = 5.0`, `right_rho = 1.0`, equal pressures) and note a pure advected density jump with no shock or rarefaction.
+  3. Click or drag on the kymograph to inject localized Gaussian pressure pulses and watch them split into left/right acoustic waves.
+  4. Compare `dt = 0.0004` vs `0.005` on how sharply the contact jump survives.
+- **What to Measure / Observe**: `Max Density`, `Max Pressure`, `CFL`, contact-front width, and oscillation amplitude in the post-shock region.
+- **Physics / Math**: A contact discontinuity carries `[ρ] ≠ 0` with `[p] = [u] = 0`, so it moves at the local fluid velocity without generating acoustic waves; HLL flux adds numerical diffusion proportional to the upwind dissipation, smearing the contact over time. In `shu_osher`, the shock interacts with entropy/density waves, generating small-scale post-shock oscillations that test shock-capturing resolution.
+- **Follow-up Question**: Why does the contact discontinuity broaden faster than the shock, and how does reducing `dt` affect that numerical diffusion?
+
+---
+
+## 37. 2D Heat Flow (`heat_flow`)
+
+### Experiment 47: Thermal Diffusion and Gradient Energy Decay
+- **Simulation / Preset**: `heat_flow` — Uniform Rod (`uniform_rod`)
+- **Parameters to Change**: `diffusivity` (Diffusivity), `conductivity` (Conductivity), `time_scale` (Time Scale), `view_mode` (View Mode)
+- **Procedure**:
+  1. Load `uniform_rod` with a hot center strip (`T = 25`) on a cold domain and switch `view_mode` to `temperature`.
+  2. Record `Gradient Energy`, `Max Temp`, `Min Temp`, and `Mean Temp` at early and later times.
+  3. Sweep `diffusivity` from `0.05` to `4.0` and note how fast `Gradient Energy` decays.
+  4. Switch `view_mode` to `flux` to inspect the heat-flux magnitude `k |∇T|` along the front.
+- **What to Measure / Observe**: `Mean Temp`, `Max Temp`, `Min Temp`, `Gradient Energy`, and thermal-front spread.
+- **Physics / Math**: The PDE `∂T/∂t = ∇·(k(x,y) ∇T) + S(x,y)` discretizes fluxes as `0.5(k_i + k_j)(T_j - T_i)`. Heat diffuses until `∇T → 0`, driving `Gradient Energy = Σ|∇T|²` monotonically downward while `Mean Temp` stays conserved when there is no sink or source.
+- **Follow-up Question**: How does doubling `diffusivity` change the half-life of `Gradient Energy`, and does it match the diffusive timescale `τ ~ L² / D`?
+
+### Experiment 48: Composite Wall Interface Flux and Steady Resistance
+- **Simulation / Preset**: `heat_flow` — Composite Wall (`composite_wall`)
+- **Parameters to Change**: `conductivity` (Conductivity), `diffusivity`, `sink_temp` (Sink Temp), `view_mode`
+- **Procedure**:
+  1. Load `composite_wall` (three vertical layers `k = 0.25, 2.5, 0.7`, hot left `22`, cold right `sink_temp`).
+  2. Switch `view_mode` to `conductivity` to map the three layers, then to `temperature`.
+  3. Run to steady state and record `Max Temp`, `Min Temp`, `Mean Temp`, and `Gradient Energy`.
+  4. Vary `conductivity` multiplier and `sink_temp` (`-10` to `20`) and observe how steep the temperature drop becomes in the low-`k` layer.
+- **What to Measure / Observe**: `Mean Temp`, `Max Temp`, `Min Temp`, `Gradient Energy`, and where the largest temperature gradient sits.
+- **Physics / Math**: In series steady conduction, heat flux `q = -k ∂T/∂x` is constant across layers, so `∂T/∂x ∝ 1/k`; the low-conductivity layer (`k = 0.25`) carries the largest temperature drop and highest gradient energy. The interface flux uses the arithmetic mean conductivity `0.5(k_L + k_R)`.
+- **Follow-up Question**: Does the steady temperature drop across each layer scale inversely with `k` as predicted by thermal resistance `R = L / k`?
+
+### Experiment 49: Heat Sink, Cold Spot, and Brush Painting
+- **Simulation / Preset**: `heat_flow` — Heat Sink (`heat_sink`), Cold Spot (`cold_spot`), Moving Source (`moving_source`)
+- **Parameters to Change**: `source_strength` (Source Strength), `sink_temp` (Sink Temp), `resolution` (Resolution), pointer brush
+- **Procedure**:
+  1. Load `heat_sink` (`k = 4×` circular sink at `x = 0.75`, source at top-left) and watch the plume bend toward the sink.
+  2. Record `Max Temp` and `Min Temp` with `sink_temp = 0` vs `sink_temp = 15`.
+  3. Load `cold_spot` and left-drag to heat (+8) / right-drag to cool (-8) across the domain.
+  4. Switch `resolution` between `64` and `96` and compare boundary sharpness and runtime.
+- **What to Measure / Observe**: `Mean Temp`, `Max Temp`, `Min Temp`, `Gradient Energy`, and sink capture efficiency.
+- **Physics / Math**: A fixed-temperature sink acts as a Dirichlet boundary condition (`T = sink_temp` inside radius `sink_r`), clamping local temperature every substep. High-conductivity regions (`4× k`) channel flux preferentially by Fick/Fourier's law, while brush painting adds discrete heat impulses (`±8`) that relax diffusively.
+- **Follow-up Question**: How does raising `sink_temp` toward the source temperature change the steady `Max Temp` and `Gradient Energy`?
+
+---
+
+## 38. Stochastic Resonance (`stochastic_resonance`)
+
+### Experiment 50: Noise-Induced Switching in a Driven Double Well
+- **Simulation / Preset**: `stochastic_resonance` — Stochastic Resonance (`stochastic_resonance`)
+- **Parameters to Change**: `noise` (Noise), `drive_amp` (Drive Amplitude), `drive_freq` (Drive Frequency), `barrier` (Barrier)
+- **Procedure**:
+  1. Load `stochastic_resonance` (`drive_amp = 0.9`, `drive_freq = 0.35`, `noise = 0.25`, `barrier = 1.0`).
+  2. Observe particles hopping between the two wells and the mean-position trace oscillating with the drive.
+  3. Sweep `noise` from `0.0` through `0.1`, `0.25`, `0.5`, to `1.0`; record `Switching Rate` and `Synchronization`.
+  4. At each `noise` value, compare the mean trajectory against the yellow drive trace.
+- **What to Measure / Observe**: `Switching Rate`, `Synchronization`, `Mean Position`, `Energy`, and phase locking between particle hops and drive peaks.
+- **Physics / Math**: Each particle obeys underdamped Langevin dynamics in `V(x) = barrier(x² - 1)² - drive_amp·x·cos(2π f t)`, with force `-4·barrier·x(x² - 1) + df - damping·v` plus Gaussian white noise of variance `2·noise·h`. Too little noise cannot cross the barrier `ΔV = barrier`; too much noise randomizes hops; intermediate noise maximizes periodic switching and `Synchronization`.
+- **Follow-up Question**: Does `Synchronization` peak at an intermediate `noise` value for fixed `drive_amp = 0.9`, and how does `barrier` shift that optimum?
+
+### Experiment 51: Pure Kramers Escape Without Periodic Driving
+- **Simulation / Preset**: `stochastic_resonance` — Kramers Escape (`kramers_escape`)
+- **Parameters to Change**: `noise` (Noise), `barrier` (Barrier), `damping` (Damping), `particle_count` (Particles)
+- **Procedure**:
+  1. Load `kramers_escape` (`drive_amp = 0.0`, `noise = 0.75`, `barrier = 1.5`, `damping = 0.4`).
+  2. Record `Switching Rate` over a long window; verify particles hop symmetrically between wells (`Mean Position ≈ 0`).
+  3. Lower `noise` to `0.2` and `0.05` and observe how exponentially rare transitions become.
+  4. Raise `barrier` to `3.0` at fixed `noise` and compare the switching rate drop.
+- **What to Measure / Observe**: `Switching Rate`, `Mean Position`, `Synchronization`, and `Energy`.
+- **Physics / Math**: With `drive_amp = 0`, barrier crossing is thermally activated Kramers escape with rate `r ∝ exp(-ΔV / D)`, where `ΔV = barrier` and `D ∝ noise² / damping`. Lowering `noise` or raising `barrier` reduces the escape rate exponentially, while overdamped damping slows diffusion across the barrier.
+- **Follow-up Question**: How does `Switching Rate` scale with `noise` and `barrier` in the low-noise regime, and does it follow the Arrhenius/Kramers exponential trend?
+
+### Experiment 52: Bistable Switching, Synchronization, and Pointer Kicks
+- **Simulation / Preset**: `stochastic_resonance` — Bistable Switch (`bistable_switch`), Synchronization (`synchronization`), Periodic Escapes (`periodic_escapes`)
+- **Parameters to Change**: `drive_amp`, `noise`, `damping`, `trail_length`, pointer clicks/wheel
+- **Procedure**:
+  1. Compare `bistable_switch` (`amp = 1.4, noise = 0.15`) and `periodic_escapes` (`amp = 1.8, noise = 0.08`) to see coherent periodic escapes with little noise.
+  2. Load `synchronization` (`amp = 1.5, noise = 0.35`) and measure `Synchronization`.
+  3. Click the left or right half of the view to apply a directional velocity kick (`±3.5`) or scroll the wheel (`±1.5`).
+  4. Increase `damping` to `1.5` and note how quickly particles relax after a kick and how `Energy` changes.
+- **What to Measure / Observe**: `Switching Rate`, `Synchronization`, `Mean Position`, `Energy`, and particle trail spread.
+- **Physics / Math**: For `drive_amp` large enough to tilt the double well nearly past its saddle, the system enters the deterministic/periodic escape regime where all particles switch in phase with the cosine drive (`Synchronization → 1`). Pointer impulses add an instantaneous momentum kick `Δv` to every particle toward one side, while damping `-damping·v` controls relaxation timescale `1 / damping`.
+- **Follow-up Question**: At what `drive_amp` do periodic escapes begin even with near-zero noise, and how does damping change the lag between drive phase and well switching?
+
+---
+
+## 39. Gravitational Wave Chirp (`grav_wave`)
+
+### Experiment 53: Binary Inspiral Chirp Frequency and Rate
+- **Simulation / Preset**: `grav_wave` — Chirp (`chirp`) and Binary Inspiral (`binary_inspiral`)
+- **Parameters to Change**: `mass1` (Primary Mass), `mass2` (Secondary Mass), `time_scale` (Time Scale), `view_mode` (View Mode)
+- **Procedure**:
+  1. Load `chirp` (`m1 = 0.8, m2 = 0.7, e = 0, D = 0.8, f_scale = 1.5, time_scale = 2.0`, `view_mode = chirp`).
+  2. Observe the spiral arms tighten and the bottom chirp waveform rise in pitch and amplitude.
+  3. Record `GW Frequency`, `Chirp Rate`, `Strain Amplitude`, and `Separation` over time.
+  4. Raise `time_scale` to `3.0`, then lower `mass2` to `0.3` and compare how much slower inspiral and frequency growth become.
+- **What to Measure / Observe**: `GW Frequency`, `Chirp Rate`, `Strain Amplitude`, `Separation`, and chirp waveform steepening.
+- **Physics / Math**: Orbital frequency `f_orb = sqrt(M/a³)·freq_scale` with total mass `M = m1 + m2` gives quadrupole GW frequency `f_gw = 2 f_orb`. Peters' law drives inspiral `da/dt ∝ (64/5) m1 m2 M / [a³ (1 - e²)^{7/2}]`, so `f_gw` and `Chirp Rate` rise sharply as separation `a` shrinks toward the merger cutoff `a = 0.28`.
+- **Follow-up Question**: Does `GW Frequency` scale as `a^{-3/2}` during inspiral, and how does doubling `mass1 + mass2` shift the initial frequency?
+
+### Experiment 54: Ringdown Damping After Merger
+- **Simulation / Preset**: `grav_wave` — Ringdown (`ringdown`)
+- **Parameters to Change**: `view_mode` (Ringdown), `mass1`, `mass2`, `distance`, `time_scale`
+- **Procedure**:
+  1. Load `ringdown` (`m1 = 0.7, m2 = 0.6, a = 0.32`, `view_mode = ringdown`).
+  2. Watch the post-merger quadrupole pattern decay exponentially, then auto-reset after `ringdown > 3.0`.
+  3. Record `GW Frequency` and `Strain Amplitude` during the ringdown decay.
+  4. Vary `distance` between `0.5` and `3.0` and confirm how the initial strain amplitude scales.
+- **What to Measure / Observe**: `GW Frequency`, `Strain Amplitude` decay envelope, `Separation`, and ringdown duration before reset.
+- **Physics / Math**: After `a` reaches the cutoff `0.28`, the simulation enters ringdown mode where the amplitude factor multiplies by `exp(-2.5·t_rd)` while separation stays fixed. This models quasinormal-mode damping of the merged remnant; strain also scales inversely with `distance` (`h ∝ 1/D`).
+- **Follow-up Question**: What is the observed e-folding time of `Strain Amplitude` during ringdown, and does halving `distance` exactly double it?
+
+### Experiment 55: Eccentricity and Extreme Mass Ratio Waveforms
+- **Simulation / Preset**: `grav_wave` — Circular Orbit (`circular_orbit`) and Extreme Mass Ratio (`extreme_mass_ratio`)
+- **Parameters to Change**: `eccentricity` (Eccentricity), `mass1`, `mass2`, `distance`, `frequency_scale`, `view_mode`
+- **Procedure**:
+  1. Load `circular_orbit` (`m1 = 0.6, m2 = 0.5, e = 0, f_scale = 0.7, time_scale = 0.25`) and observe steady quadrupole strain.
+  2. Load `extreme_mass_ratio` (`m1 = 1.8, m2 = 0.2, e = 0.2`) and compare the smaller companion's fast orbit and strain pattern.
+  3. Raise `eccentricity` to `0.7` on `binary_inspiral` and track how `Chirp Rate` and inspiral speed up via the `(1 - e²)^{-7/2}` factor.
+  4. Click in the viewport to set arbitrary phase and separation `a` (`0.25` to `2.0`).
+- **What to Measure / Observe**: `GW Frequency`, `Strain Amplitude`, `Chirp Rate`, `Separation`, and symmetry of the quadrupole radiation pattern.
+- **Physics / Math**: Strain amplitude carries an eccentricity enhancement `1/(1 - e²)` while `da/dt` scales as `(1 - e²)^{-7/2}`, so eccentric binaries radiate faster and inspiral sooner. In the extreme mass-ratio limit `m1 ≫ m2`, the total mass `M` sets frequency while the small companion orbits near the center of mass, producing an asymmetric `m = 2` quadrupole field.
+- **Follow-up Question**: How much faster does an `e = 0.7` binary inspiral than a circular one with the same masses, and why do eccentric orbits emit at harmonics beyond `2 f_orb`?
+
+---
+
+## 40. Cahn-Hilliard Phase Separation (`cahn_hilliard`)
+
+### Experiment 56: Spinodal Decomposition and Free Energy Descent
+- **Simulation / Preset**: `cahn_hilliard` — Spinodal Decomposition (`spinodal`)
+- **Parameters to Change**: `kappa` (Interface kappa), `mobility` (Mobility M), `noise` (Noise amplitude), `dt`, `time_scale`
+- **Procedure**:
+  1. Load `spinodal` (`mean_c = 0`, `noise = 0.2`, `kappa = 1.0`, `M = 1.0`) and watch fine random noise self-organize into interleaved `+1` / `-1` domains.
+  2. Record `Free Energy`, `Interface Length`, `Domain Count`, and `Mean Composition` as coarsening proceeds.
+  3. Switch `view_mode` to `mu` to inspect chemical-potential gradients along interfaces.
+  4. Raise `kappa` to `2.5` and compare initial domain wavelength and coarsening speed.
+- **What to Measure / Observe**: `Free Energy` (decreases), `Interface Length`, `Mean Composition` (conserved), `Domain Count` (decreases during coarsening).
+- **Physics / Math**: `∂c/∂t = M ∇²μ` with `μ = c³ - c - κ∇²c` is evolved semi-implicitly in Fourier space. Inside the spinodal region (`|c| < 1/√3`), modes with `0 < k² < 1/κ` grow; the fastest-growing wavelength `λ* = 2π sqrt(2κ / (1 - 3 c̄²))` sets the initial feature size, and `κ` controls interfacial thickness and energy penalty.
+- **Follow-up Question**: How does doubling `kappa` shift the initial domain spacing, and does `Mean Composition` remain constant to machine precision?
+
+### Experiment 57: Composition Asymmetry, Droplets, and Wetting Films
+- **Simulation / Preset**: `cahn_hilliard` — Droplets (`droplets`), Wetting Film (`wetting`), Bicontinuous (`bicontinuous`)
+- **Parameters to Change**: `mean_c` (Mean composition), `noise`, `kappa`, pointer brush
+- **Procedure**:
+  1. Load `droplets` (`mean_c = -0.35`, circular `+0.8` seeds in `-0.8` matrix) and observe droplets round and coarsen via Ostwald ripening.
+  2. Load `wetting` (`mean_c = -0.5`, `+0.8` bands near top/bottom walls) and watch wetting layers form at the boundaries.
+  3. Load `bicontinuous` (`mean_c = 0.0`, `kappa = 1.5`) and compare connected labyrinthine domains against isolated droplets.
+  4. Left-drag to inject `+1` phase and right-drag to erase (`-1`) across the periodic grid.
+- **What to Measure / Observe**: `Free Energy`, `Interface Length`, `Domain Count`, `Mean Composition`, and droplet roundness vs connected stripe topology.
+- **Physics / Math**: Near `mean_c = 0`, equal phase fractions favor symmetric bicontinuous/percolating structures; off-center `mean_c` favors isolated minority droplets (`Domain Count` drops as large droplets grow at small ones' expense). Periodic boundaries preserve total composition exactly (`∫c dx = const`).
+- **Follow-up Question**: In `droplets`, does `Domain Count` decrease over time while `Mean Composition` stays fixed, and what drives Ostwald ripening?
+
+### Experiment 58: Coarsening Law and Mobility Scaling
+- **Simulation / Preset**: `cahn_hilliard` — Coarsening (`coarsening`)
+- **Parameters to Change**: `mobility` (Mobility M), `kappa`, `dt`, `time_scale`
+- **Procedure**:
+  1. Load `coarsening` (`kappa = 2.0`, `dt = 0.15`, `time_scale = 2.0`) and observe domain growth over a long run.
+  2. Track `Domain Count` and `Interface Length` as functions of `Steps`.
+  3. Set `mobility = 0.25`, then `4.0`, and compare how quickly `Interface Length` shrinks.
+  4. Raise `dt` to `0.5` and check stability and `Free Energy` monotonicity.
+- **What to Measure / Observe**: `Free Energy`, `Interface Length` decay, `Domain Count` vs time, and stability at large `dt`.
+- **Physics / Math**: Coarsening is driven by curvature reduction (`μ ≈ -κ∇²c` along interfaces), giving the Lifshitz-Slyozov-Wagner scaling `L(t) ~ (M κ t)^{1/3}` so `Interface Length ~ t^{-1/3}`. The semi-implicit spectral update divides by `1 + dt·M·k²(1 + κ k²)`, keeping large `dt` stable for stiff high-`k` modes.
+- **Follow-up Question**: Does `Interface Length` decay as `t^{-1/3}` in the scaling regime, and how does multiplying `mobility` by 8 change the coarsening timescale?
+
+---
+
+## 41. Sine-Gordon Solitons (`sine_gordon`)
+
+### Experiment 59: Kink-Antikink Collision and Energy Conservation
+- **Simulation / Preset**: `sine_gordon` — Kink-Antikink Collision (`kink_antikink`)
+- **Parameters to Change**: `initial_velocity` (Initial Velocity), `wave_speed` (Wave Speed), `mass_term` (Mass Term), `damping` (Damping)
+- **Procedure**:
+  1. Load `kink_antikink` (`c = 1.0`, `m = 1.0`, `damping = 0.0`, `v = 0.4`).
+  2. Watch the kink and antikink travel toward each other on the periodic ring, collide, and re-emerge (or annihilate into radiation at low speed).
+  3. Record `Soliton Energy`, `Kink Count`, `Max Amplitude`, and `Speed` before and after collision.
+  4. Increase `initial_velocity` to `0.8` and repeat; then enable `damping = 0.05` and track energy decay.
+- **What to Measure / Observe**: `Soliton Energy` (conserved at `damping = 0`), `Kink Count`, `Max Amplitude`, and whether kinks survive or annihilate.
+- **Physics / Math**: The sine-Gordon equation `u_tt = c² u_xx - m sin(u) - γ u_t` is integrated with velocity-Verlet leapfrog on a periodic ring (`L = 64`, `N = 256`). A kink `u(x) = 4 atan(exp(±x/w))` has rest width `w = 1/√m` and Lorentz-contracted width `w/γ`, where `γ = 1/sqrt(1 - (v/c)²)`; total topological charge is conserved unless a kink-antikink pair annihilates into phonons at low collision speed.
+- **Follow-up Question**: At what collision velocity do the kink and antikink fail to pass through each other, and how does `mass_term` change the threshold?
+
+### Experiment 60: Breather Oscillation and Frequency
+- **Simulation / Preset**: `sine_gordon` — Breather Oscillation (`breather`)
+- **Parameters to Change**: `mass_term` (Mass Term), `damping` (Damping), `dt`, `wave_speed`
+- **Procedure**:
+  1. Load `breather` (`initial_velocity = 0.0`, `mass_term = 1.0`, `damping = 0.0`).
+  2. Observe the localized oscillating bound state that neither disperses nor travels.
+  3. Record `Max Amplitude` and `Soliton Energy` over several oscillation periods; note amplitude breathing.
+  4. Increase `mass_term` to `2.0`, then set `damping = 0.05` and measure how `Soliton Energy` decays.
+- **What to Measure / Observe**: `Soliton Energy`, `Max Amplitude`, oscillation frequency of the breather peak, and `Speed`.
+- **Physics / Math**: The sine-Gordon breather is a bound kink-antikink pair with internal oscillation frequency `ω_b = √m · cos(α)` (below the phonon mass gap `√m`), where `α` controls the initial breather velocity profile `v(x) = 4η / cosh(η x)`. With `damping = 0`, leapfrog conserves energy; `damping > 0` adds `-γ u_t` and dissipates the breather toward `u = 0`.
+- **Follow-up Question**: How does doubling `mass_term` shift the breather oscillation frequency, and why does the breather frequency stay below `√m`?
+
+### Experiment 61: Phonon Packets, Kink-Kink Collisions, and Chain Dynamics
+- **Simulation / Preset**: `sine_gordon` — Phonon Wave Packet (`phonon_packet`), Kink-Kink Collision (`kink_collision`), Sine-Gordon Chain (`sine_gordon_chain`)
+- **Parameters to Change**: `wave_speed`, `mass_term`, `initial_velocity`, `seed`, `damping`, pointer kink injection
+- **Procedure**:
+  1. Load `phonon_packet` and observe a dispersive wave packet spreading with group speed set by `c` and `m`.
+  2. Load `kink_collision` (`v = 0.45`) and track two same-sign kinks colliding and passing through with a phase shift.
+  3. Load `sine_gordon_chain` (`v = 0.35`) with four alternating kinks/antikinks and watch multiple collisions.
+  4. Click on the kymograph to inject a new kink pulse at the pointer position; set `damping = 0.02` and observe decay.
+- **What to Measure / Observe**: `Max Amplitude`, `Soliton Energy`, `Kink Count`, `Speed`, and phase shift after collisions.
+- **Physics / Math**: Linearized sine-Gordon phonons satisfy `ω² = c² k² + m`, so small-amplitude packets disperse while traveling at group velocity `v_g = c² k / ω < c`. Same-sign kinks repel softly during collision and re-emerge with unchanged speed and energy (elastic soliton scattering) plus a small spatial phase shift; pointer clicks superpose a step `4 atan(exp(d/w))` that spawns a kink-antikink pair.
+- **Follow-up Question**: Does the phonon packet spread faster when `mass_term` is reduced toward zero, and do same-sign kinks preserve `Kink Count` after collision?
+
+---
+
+## 42. Bloch Oscillations (`bloch`)
+
+### Experiment 62: Bloch Oscillation Period and Electric Field
+- **Simulation / Preset**: `bloch` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Electric field `E` (or tilt `F`), lattice spacing `a`, bandwidth `J`, `hbar`
+- **Procedure**:
+  1. Once implemented, initialize a wave packet on a 1D tight-binding lattice in a constant electric field `E`.
+  2. Observe the wave packet accelerate, Bragg-reflect at the Brillouin zone edge, and oscillate spatially.
+  3. Sweep `E` upward and measure the Bloch period `T_B = 2π ħ / (q E a)`.
+  4. Compare a broad wave packet with a localized site excitation and inspect spreading vs breathing.
+- **What to Measure / Observe**: Bloch period `T_B`, oscillation amplitude `L_B = ΔE_band / (q E)`, group velocity `v_g`, and wave-packet width.
+- **Physics / Math**: Under a uniform force `F = q E`, crystal momentum evolves linearly `ħ dk/dt = F`, so `v_g = (1/ħ) dε/dk` oscillates at Bloch frequency `ω_B = F a / ħ` with period `T_B = 2π ħ / (q E a)`. In a tight-binding band `ε(k) = -2J cos(ka)`, the wave packet undergoes coherent breathing at `ω_B` and remains localized over a Wannier-Stark ladder.
+- **Follow-up Question**: Does the measured oscillation period scale as `1/E` and `1/a`, and how does increasing bandwidth `J` change the oscillation amplitude?
+
+### Experiment 63: Wannier-Stark Localization and Damping/Decoherence
+- **Simulation / Preset**: `bloch` — (Pending implementation; canonical model target)
+- **Parameters to Change**: `E`, dephasing/relaxation rate `γ`, temperature/noise, lattice length `L`
+- **Procedure**:
+  1. Start with a delocalized Bloch state or broad packet and turn on `E`.
+  2. Measure the inverse participation ratio / width to verify localization to a few Wannier-Stark states.
+  3. Increase dephasing `γ` and observe the decay of Bloch oscillations and transition toward diffusive transport.
+  4. Vary `E` and map the localization length vs field strength.
+- **What to Measure / Observe**: Packet width / localization length, damping time of `⟨x⟩(t)`, mean drift velocity, and steady-state spread.
+- **Physics / Math**: The Wannier-Stark Hamiltonian `H = -J Σ(|n⟩⟨n+1| + h.c.) + q E a Σ n |n⟩⟨n|` has ladders of localized eigenstates separated by `q E a`, with localization length `L_W ~ 2J / (q E a)`. Coupling to dephasing or phonons destroys phase coherence over `T_2`, damping Bloch oscillations and yielding steady drift/diffusion.
+- **Follow-up Question**: How does the localization length scale with `J / (q E a)`, and at what dephasing rate does the oscillation contrast drop to half?
+
+### Experiment 64: AC-Driven Bloch Dynamics and Resonant Tunneling
+- **Simulation / Preset**: `bloch` — (Pending implementation; canonical model target)
+- **Parameters to Change**: DC field `E_dc`, AC drive amplitude and frequency `ω_ac`, lattice bias/step
+- **Procedure**:
+  1. Add a small AC modulation `E(t) = E_dc + E_ac cos(ω t)` to the static field.
+  2. Sweep `ω` through the Bloch frequency `ω_B = q E_dc a / ħ` and look for resonant enhancement of mean position or current.
+  3. Compare `ω = ω_B` against off-resonant `ω = 0.5 ω_B` and `2 ω_B`.
+  4. Vary `E_ac` and observe photon-assisted tunneling / dynamic localization.
+- **What to Measure / Observe**: Mean displacement per cycle, oscillation amplitude, resonant peak width, and packet width.
+- **Physics / Math**: Photon-assisted tunneling occurs when `n ħ ω ≈ q E_dc a` matches Wannier-Stark level spacing. In the high-frequency limit, a strong AC field renormalizes the effective hopping `J_eff = J J_0(q E_ac a / (ħ ω))` (dynamic localization), where `J_0` is the zeroth-order Bessel function and its zeros suppress transport.
+- **Follow-up Question**: Where in `E_ac / ω` does the dynamic-localization zero appear, and does it match the first zero of `J_0`?
+
+---
+
+## 43. Nonlinear Ocean Waves (`ocean_wave`)
+
+### Experiment 65: Gravity-Capillary Dispersion and Wave Period
+- **Simulation / Preset**: `ocean_wave` — Swell (`swell`) and Capillary Ripples (`capillary_ripples`)
+- **Parameters to Change**: `wavelength` (Wavelength), `gravity` (Gravity), `capillary` (Capillary), `wave_height` (Wave Height)
+- **Procedure**:
+  1. Load `swell` (`λ = 48 m`, `h = 0.7 m`, `g = 9.81`, `σ = 0.074`) and record `Period`, `Steepness`, and `Wave Energy`.
+  2. Lower `wavelength` to `8 m` and then `4 m`; observe `Period` shortening and the transition toward capillary influence.
+  3. Load `capillary_ripples` (`λ = 5 m`, `σ = 0.15`) and compare against setting `capillary = 0`.
+  4. Set `gravity = 0` with `capillary > 0` to isolate pure capillary waves.
+- **What to Measure / Observe**: `Period` (`2π / ω`), `Steepness` (`h k`), `Wave Energy` (`J/m²`), and wave-pattern scale.
+- **Physics / Math**: The dispersion relation `ω² = g k + σ k³` with `k = 2π / λ` gives phase speed `c_p = sqrt(g/k + σ k)`. Gravity dominates long waves (`k → 0`), while capillary tension `σ` dominates short wavelengths below `λ_c = 2π sqrt(σ / (ρ g)) ≈ 1.7 cm` for water. `Wave Energy` scales as `0.5 g Σ A_i²`, and steepness `h k` controls Stokes nonlinearity.
+- **Follow-up Question**: At what wavelength do gravity and capillary terms contribute equally, and how does setting `gravity = 0` change the `Period` scaling with `λ`?
+
+### Experiment 66: Storm Sea, Spectrum Width, and Directional Spreading
+- **Simulation / Preset**: `ocean_wave` — Storm Sea (`storm_sea`) and Ship Wake (`ship_wake`)
+- **Parameters to Change**: `wind_speed` (Wind Speed), `spectrum_width` (Spectrum Width), `wave_height`, `seed`
+- **Procedure**:
+  1. Load `storm_sea` (`h = 1.8 m`, `λ = 22 m`, `wind = 24 m/s`, `spectrum_width = 0.9`).
+  2. Record `Steepness`, `Wave Energy`, and `Period`; observe irregular crossed wave crests and foam highlighting.
+  3. Reduce `spectrum_width` to `0.1` and compare the regular wave train against the broad storm spectrum.
+  4. Lower `wind_speed` to `2 m/s` and vary `seed` to see how directional phases reorganize the interference pattern.
+- **What to Measure / Observe**: `Steepness`, `Wave Energy`, `Period`, foam/crest density, and buoy trajectories.
+- **Physics / Math**: Twelve directional components with spread angle proportional to `spectrum_width` and wind amplification `1 + 0.8·wind/30` are superposed. Larger `spectrum_width` distributes wave energy across directions and frequencies, creating short-crested interference and steeper local crests (`foam` rendering highlights high slopes) rather than a single plane wave.
+- **Follow-up Question**: Why does widening `spectrum_width` raise peak local steepness without changing the reported `Wave Energy`, and how does `wind_speed` scale total energy?
+
+### Experiment 67: Rogue Wave Steepening and Impulse Disturbances
+- **Simulation / Preset**: `ocean_wave` — Rogue Wave (`rogue_wave`) and Ship Wake (`ship_wake`)
+- **Parameters to Change**: `wave_height`, `wavelength`, `capillary`, `time_scale`, pointer click
+- **Procedure**:
+  1. Load `rogue_wave` (`h = 2.6 m`, `λ = 36 m`, `wind = 14 m/s`) and observe localized constructive peaks exceeding surrounding crests.
+  2. Raise `wave_height` toward `4.0 m` and watch `Steepness` approach nonlinear breaking limits.
+  3. Load `ship_wake` and click on the surface to inject expanding radial impulse rings.
+  4. Vary `time_scale` from `0.3` to `3.0` to watch ring expansion and buoy advection slower/faster.
+- **What to Measure / Observe**: `Steepness`, `Wave Energy`, `Wave Height`, radial ring expansion speed, and buoy orbital drift.
+- **Physics / Math**: The height field adds a Stokes-like second harmonic `0.5·steep·cos²θ·sinθ` where `steep = min(h k, 0.85)`, producing sharper crests and flatter troughs. Pointer impulses inject a decaying ring `A·exp(-0.25(r - 3t)²)·cos(3(r - 3t))·(1 - t/6)` that propagates radially at speed `3` and decays over `6 s`.
+- **Follow-up Question**: How does the impulse ring's radial speed compare with the linear gravity-wave group velocity at the dominant wavelength?
+
+---
+
+## 44. Darcy Flow in Porous Media (`porous_flow`)
+
+### Experiment 68: Darcy Flux and Pressure-Driven Permeability
+- **Simulation / Preset**: `porous_flow` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Permeability `k`, viscosity `μ`, pressure drop `Δp`, domain length `L`
+- **Procedure**:
+  1. Once implemented, apply a fixed pressure drop across a homogeneous porous slab and solve for the pressure field and Darcy velocity `q = -(k/μ) ∇p`.
+  2. Measure total flux per unit width and verify linear scaling with `Δp`.
+  3. Sweep permeability `k` and viscosity `μ` independently.
+  4. Compare the resulting flux with the analytical 1D Darcy prediction.
+- **What to Measure / Observe**: Darcy flux `q`, pressure gradient `|∇p|`, effective permeability, and flow rate.
+- **Physics / Math**: Darcy's law `q = -(k/μ) ∇p` coupled with incompressibility `∇·q = 0` yields the elliptic pressure equation `∇·((k/μ) ∇p) = 0`. In 1D steady flow, flux is constant and pressure drops linearly, with discharge proportional to `k Δp / (μ L)`.
+- **Follow-up Question**: Does doubling `k` or halving `μ` exactly double the flux, and how does the pressure profile deviate once `k(x,y)` becomes heterogeneous?
+
+### Experiment 69: Heterogeneous Permeability and Preferential Channeling
+- **Simulation / Preset**: `porous_flow` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Permeability contrast `k_high / k_low`, correlation length / layering, porosity `φ`
+- **Procedure**:
+  1. Generate a heterogeneous permeability field with high- and low-permeability zones or layers.
+  2. Solve for pressure and velocity, and visualize streamlines / flux magnitude.
+  3. Raise the permeability contrast and observe flow concentrating into high-`k` channels.
+  4. Compare an isotropic random field against horizontal vs vertical layered strata.
+- **What to Measure / Observe**: Effective permeability `k_eff`, flux concentration, tortuosity, pressure contours, and breakthrough time.
+- **Physics / Math**: In layered media, flow parallel to layers averages permeability arithmetically (`⟨k⟩`), while flow perpendicular to layers gives the harmonic mean `⟨1/k⟩^{-1}`. High-contrast channels dominate total flux (`q ∝ k`), creating preferential paths and trapping fluid in low-`k` pockets.
+- **Follow-up Question**: Why does a horizontally layered medium conduct more flux than the same layers oriented vertically, and how large is the contrast?
+
+### Experiment 70: Tracer Advection, Breakthrough, and Reynolds Regime
+- **Simulation / Preset**: `porous_flow` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Injection rate, molecular diffusion `D_m`, dispersivity, particle count, porosity
+- **Procedure**:
+  1. Inject tracer particles or concentration at the inlet and advect them with the Darcy velocity field plus dispersion.
+  2. Record the breakthrough curve at the outlet and its arrival-time spread.
+  3. Increase injection speed to compare advective-dominated vs diffusive spreading.
+  4. Check the particle/grain Reynolds number `Re = ρ q d / μ` and note when Darcy's linear regime breaks down.
+- **What to Measure / Observe**: Breakthrough time, tracer front width, recovery fraction, dispersion coefficient, and `Re`.
+- **Physics / Math**: Tracer transport obeys advection-dispersion `∂c/∂t + ∇·(q c) = ∇·(D ∇c)` with mechanical dispersion proportional to pore velocity. Faster flow sharpens arrival but broadens longitudinal dispersion through velocity heterogeneity; Darcy's law remains valid while `Re = ρ q d / μ < 1` (laminar creeping flow).
+- **Follow-up Question**: How does increasing permeability contrast widen the breakthrough curve even at fixed mean velocity, and where does the Darcy approximation fail?
+
+---
+
+## 45. Thermodynamic Heat Engine (`heat_engine`)
+
+### Experiment 71: Carnot Cycle Efficiency and Reservoir Temperatures
+- **Simulation / Preset**: `heat_engine` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Hot reservoir `T_h`, cold reservoir `T_c`, compression/expansion ratio, working gas `γ`
+- **Procedure**:
+  1. Once implemented, run an ideal Carnot cycle between `T_h` and `T_c` and record heat absorbed `Q_h`, heat rejected `Q_c`, and net work `W = Q_h - Q_c`.
+  2. Compute efficiency `η = W / Q_h` and compare with `1 - T_c / T_h`.
+  3. Vary `T_c` upward toward `T_h` and observe how efficiency falls to zero.
+  4. Inspect the `P–V` loop and `T–S` diagram to verify isothermal and adiabatic legs.
+- **What to Measure / Observe**: Efficiency `η`, net work `W`, `Q_h`, `Q_c`, entropy change per cycle, and `P–V` loop area.
+- **Physics / Math**: For an ideal gas in a reversible Carnot cycle (two isotherms + two adiabats `T V^{γ-1} = const`), `Q_h = n R T_h ln(V_2/V_1)`, `Q_c = n R T_c ln(V_3/V_4)`, and `η_Carnot = 1 - T_c/T_h`. By the second law, no cycle between the same reservoirs can exceed this bound, and reversible cycles satisfy `ΔS_total = 0`.
+- **Follow-up Question**: How does `η` change when `T_h` is raised by 50% vs lowering `T_c` by 50%, and why is the absolute-temperature ratio essential?
+
+### Experiment 72: Otto / Stirling Cycles and Compression Ratio
+- **Simulation / Preset**: `heat_engine` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Compression ratio `r`, heat addition, working fluid `γ`, regeneration efficiency
+- **Procedure**:
+  1. Compare a constant-volume heat-addition Otto cycle against an isothermal-regenerator Stirling cycle.
+  2. Sweep compression ratio `r` from `2` to `10` and measure net work per cycle and efficiency.
+  3. Compare `η` against ideal predictions `η_Otto = 1 - r^{1-γ}` and `η_Stirling = 1 - T_c/T_h`.
+  4. Add finite-time or non-adiabatic losses and observe efficiency degradation.
+- **What to Measure / Observe**: Efficiency `η`, net work `W`, peak pressure/temperature, and loss fraction per cycle.
+- **Physics / Math**: In an ideal Otto cycle, adiabatic compression raises temperature before isochoric heating, yielding `η = 1 - r^{1-γ}`; a perfectly regenerated Stirling cycle achieves Carnot efficiency `1 - T_c/T_h`, whereas irreversibilities (finite heat transfer, friction, non-reversible regeneration) reduce work and generate entropy.
+- **Follow-up Question**: How does raising `γ` from `1.4` to `1.67` change Otto efficiency at `r = 8`, and how much does imperfect regeneration penalize Stirling efficiency?
+
+### Experiment 73: Entropy Production, Irreversibility, and Work Extraction
+- **Simulation / Preset**: `heat_engine` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Piston speed / cycle time, heat-transfer coefficient, friction, `T_h`, `T_c`
+- **Procedure**:
+  1. Run a cycle very slowly (quasistatic limit) and measure `η` and total entropy production `ΔS_tot`.
+  2. Speed up the piston stroke so heat transfer and gas relaxation become finite-time.
+  3. Record work per cycle and `ΔS_tot` across cycle durations.
+  4. Add mechanical friction or a thermal leak between reservoirs and measure the resulting efficiency loss.
+- **What to Measure / Observe**: Work per cycle `W`, efficiency `η`, entropy generated per cycle, heat leak, and temperature gap `T_h - T_c`.
+- **Physics / Math**: Total entropy change per cycle is `ΔS_tot = -Q_h/T_h + Q_c/T_c + S_gen ≥ 0`. In the quasistatic limit `S_gen → 0` and `η → η_Carnot`; finite-time operation requires a temperature difference to drive heat transfer, raising `S_gen`, increasing `Q_c`, and reducing extractable work (entropy production = lost available work `T_c ΔS_tot`).
+- **Follow-up Question**: Does maximum power extraction occur at an intermediate cycle speed rather than the quasistatic limit, and how does `W` trade off against `η`?
+
+---
+
+## 46. Special Relativity Doppler (`relativity`)
+
+### Experiment 74: Longitudinal Relativistic Doppler Shift
+- **Simulation / Preset**: `relativity` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Source speed `β = v/c`, emission frequency `f_0`, observer/source approach vs recession
+- **Procedure**:
+  1. Once implemented, emit periodic wavefronts from a source moving along the line of sight.
+  2. Measure received frequency for approaching (`β > 0`) and receding (`β < 0`) motion.
+  3. Sweep `β` from `0.0` through `0.5`, `0.8`, to `0.95` and compare against classical Doppler predictions.
+  4. Verify that the geometric Doppler factor combines with time dilation `γ = 1 / sqrt(1 - β²)`.
+- **What to Measure / Observe**: Observed frequency `f_obs`, Doppler factor `D`, wavelength compression/stretching, and wavefront spacing.
+- **Physics / Math**: Relativistic longitudinal Doppler shift is `f_obs = f_0 · sqrt((1 + β)/(1 - β))` for approach and `f_0 · sqrt((1 - β)/(1 + β))` for recession, equivalent to `D = 1 / [γ(1 - β cos θ)]`. At `β → 1`, wavefronts bunch tightly ahead of the source and stretch behind, producing a blue-shift ahead and red-shift behind.
+- **Follow-up Question**: At `β = 0.8`, what is the ratio between approaching and receding observed frequencies, and how does it compare with the non-relativistic formula?
+
+### Experiment 75: Transverse Doppler Shift and Time Dilation
+- **Simulation / Preset**: `relativity` — (Pending implementation; canonical model target)
+- **Parameters to Change**: Angle `θ` between velocity and observation direction, `β`, clock proper time
+- **Procedure**:
+  1. Set the observer perpendicular to the source velocity (`θ = 90°`) at fixed `β`.
+  2. Measure the observed frequency and compare it with the rest frequency `f_0`.
+  3. Rotate `θ` continuously from `0°` to `180°` and plot `f_obs(θ)`.
+  4. Compare the `θ = 90°` shift with the classical prediction (which is zero).
+- **What to Measure / Observe**: Observed frequency at `θ = 90°`, angular Doppler curve `f_obs(θ)`, and clock-tick rate.
+- **Physics / Math**: With time dilation, the transverse Doppler factor is `D = 1/γ = sqrt(1 - β²)`, so even at `θ = 90°` the received frequency is red-shifted by `sqrt(1 - β²)` purely from moving-clock time dilation. For general angle, `D = sqrt(1 - β²) / (1 - β cos θ)`, which is red-shifted at `90°` and blue-shifted only when `cos θ > β`.
+- **Follow-up Question**: At what angle `θ` does the observed frequency equal `f_0` when `β = 0.6`, and why is it not `90°`?
+
+### Experiment 76: Relativistic Aberration and Beaming
+- **Simulation / Preset**: `relativity` — (Pending implementation; canonical model target)
+- **Parameters to Change**: `β`, isotropic emission pattern, observer frame tilt, intensity/amplitude weighting
+- **Procedure**:
+  1. Emit isotropic rays or a spherical wave in the source rest frame and transform to the lab frame at increasing `β`.
+  2. Observe rays bunching forward into a narrow cone as `β → 1`.
+  3. Measure the half-angle containing half the emitted photons / power.
+  4. Compare observed intensity in forward vs backward directions.
+- **What to Measure / Observe**: Aberration angle `cos θ' = (cos θ - β)/(1 - β cos θ)`, beaming half-angle, forward/backward intensity ratio, and apparent source shape.
+- **Physics / Math**: Lorentz transformation of light directions gives aberration `cos θ' = (cos θ - β)/(1 - β cos θ)` and solid-angle compression `dΩ' = dΩ / [γ²(1 - β cos θ)²]`. Combined with photon energy shift `D`, intensity is beamed as `D^4` (or `D^3` for specific intensity), concentrating radiation into a forward cone of width `~ 1/γ`.
+- **Follow-up Question**: At `β = 0.9` (`γ ≈ 2.29`), what fraction of solid angle lies inside the forward `1/γ` cone, and how does that relate to relativistic beaming in astrophysical jets?
+

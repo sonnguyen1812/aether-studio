@@ -794,6 +794,13 @@ pub fn run_convergence() {
     let heat_flow_json = conservation_study("heat_flow", &[], 60);
     let stochastic_json = conservation_study("stochastic_resonance", &[], 60);
     let grav_wave_json = conservation_study("grav_wave", &[], 60);
+    let cahn_hilliard_json = conservation_study("cahn_hilliard", &[], 60);
+    let sine_gordon_json = conservation_study("sine_gordon", &[], 60);
+    let bloch_json = conservation_study("bloch", &[], 60);
+    let ocean_wave_json = conservation_study("ocean_wave", &[], 60);
+    let porous_flow_json = conservation_study("porous_flow", &[], 60);
+    let heat_engine_json = conservation_study("heat_engine", &[], 60);
+    let relativity_json = conservation_study("relativity", &[], 60);
 
     let rk_rows_json: Vec<String> = dts
         .iter()
@@ -827,7 +834,7 @@ pub fn run_convergence() {
         .collect();
 
     let json = format!(
-        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json}}}",
+        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json}}}",
         jf(omega), jf(t_end), rk_rows_json.join(","), jopt(rk_mean),
         jf(omega), jf(t_end), verlet_rows_json.join(","), jopt(verlet_mean), verlet_bounded,
         fft_rows_json.join(","), jf(fft_max_err),
@@ -875,6 +882,10 @@ pub fn run_convergence() {
         ("quasicrystal", &quasicrystal_json), ("airfoil", &airfoil_json),
         ("shock_tube", &shock_tube_json), ("heat_flow", &heat_flow_json),
         ("stochastic_resonance", &stochastic_json), ("grav_wave", &grav_wave_json),
+        ("cahn_hilliard", &cahn_hilliard_json), ("sine_gordon", &sine_gordon_json),
+        ("bloch", &bloch_json), ("ocean_wave", &ocean_wave_json),
+        ("porous_flow", &porous_flow_json), ("heat_engine", &heat_engine_json),
+        ("relativity", &relativity_json),
     ] {
         println!("  {name}: {js}");
     }

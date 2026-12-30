@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 61 registered simulations (all implemented), listed below.
+  - `sims/`: 65 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,7 +16,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (61 registered)
+## Simulations (65 registered)
 
 ### Gravity (4)
 
@@ -27,7 +27,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `orbital3d` | 3D Orbital Mechanics | DrawList | Perspective 3D orbital sandbox with symplectic leapfrog gravity and projected 3D orbit trails |
 | `grav_wave` | Gravitational Waves Chirp | DrawList | Quadrupole binary inspiral: chirp mass, frequency/phase evolution, strain waveform, orbit trails, merger/ringdown; GW150914/BNS/SMBH/EMRI presets |
 
-### Fluid (7)
+### Fluid (8)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `shock_tube` | 1D Euler Shock Tube | Field (RGBA) | 1D compressible Euler finite-volume solver with HLL/Rusanov flux and CFL substepping; density/pressure/velocity kymograph and profile; Sod, Lax, blast, strong-shock, rarefaction presets |
 | `heat_flow` | 2D Heat Conduction | Field (RGBA) | 2D explicit heat equation on a 5-point Laplacian with Dirichlet/Neumann/periodic boundaries; hot-spot, hot-plate, insulated, ring, two-source presets; temperature and flux views |
 | `ocean_wave` | Nonlinear Ocean Waves | Field (RGBA) | 2D spectral/directional nonlinear ocean surface wave solver (JONSWAP spectrum, Stokes/weakly nonlinear dispersion, wave steepness, breaking dissipation); significant wave height and elevation/steepness views |
+| `porous_flow` | Darcy Flow in Porous Media | Field (RGBA) | 2D Darcy flow through heterogeneous porous media; permeability field, pressure Poisson solve, Darcy flux, and tracer transport; channeling, layered, fracture, seepage, injection presets |
 
 ### Waves (3)
 
@@ -168,6 +169,18 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `chladni` | Chladni Plate Modes | Field (RGBA) | Rectangular and circular plate eigenmodes with modal superposition and sand settling on nodal lines |
+
+### Thermodynamics (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `heat_engine` | Thermodynamic Heat Engine | DrawList | Quasi-static piston-cylinder cycles (Carnot, Otto, Diesel, Stirling); P-V indicator diagram, work shading, heat flows, entropy; live thermal vs Carnot efficiency |
+
+### Relativity (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `relativity` | Special Relativity Doppler | DrawList | Lorentz-boosted wavefronts and worldlines; relativistic Doppler shift, aberration, time dilation, length contraction, relativistic beaming; approaching, receding, transverse, twin paradox, headlight presets |
 
 Field simulations (`render_field`) write RGBA pixels into `AetherEngine::pixel_buf` using scientific colormaps. DrawList simulations (`render_drawlist`) emit flat `f32` arrays in screen pixels: segments `[x1, y1, x2, y2, r, g, b, a]` and circles `[x, y, radius, r, g, b, a]`. Simulations implementing both methods render in field mode when `render_field` returns `true`.
 
@@ -302,7 +315,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 61 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 65 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

@@ -1697,3 +1697,129 @@ fn grav_wave_chirp_frequency_increases_and_strain_decays_with_distance() {
     assert!(h1.is_finite() && h2.is_finite() && h1 > 0.0 && h2 > 0.0);
     assert!(h2 < h1, "strain should decrease with distance: d=1 -> {h1}, d=2 -> {h2}");
 }
+
+
+#[test]
+fn cahn_hilliard_mean_composition_conserved_and_free_energy_decays() {
+    use aether_core::sims::cahn_hilliard::CahnHilliardSim;
+
+    let mut sim = CahnHilliardSim::new(128, 128, 42);
+    sim.apply_preset("spinodal");
+    sim.set_param("mean_c", ParamValue::Float(0.25));
+    sim.reset();
+
+    let mean0 = metric_f64(&sim, "Mean Composition");
+    let fe0 = metric_f64(&sim, "Free Energy");
+    let len0 = metric_f64(&sim, "Interface Length");
+    assert!(mean0.is_finite() && (mean0 - 0.25).abs() < 1e-6, "initial mean composition off: {mean0}");
+    assert!(fe0.is_finite() && fe0 > 0.0, "bad initial free energy: {fe0}");
+    assert!(len0.is_finite() && len0 >= 0.0, "bad initial interface length: {len0}");
+    assert_eq!(metric_f64(&sim, "Steps"), 0.0);
+
+    for _ in 0..250 {
+        sim.step(1.0 / 60.0);
+    }
+
+    let mean1 = metric_f64(&sim, "Mean Composition");
+    let fe1 = metric_f64(&sim, "Free Energy");
+    let len1 = metric_f64(&sim, "Interface Length");
+    let domains = metric_f64(&sim, "Domain Count");
+    assert!(mean1.is_finite() && (mean1 - mean0).abs() < 1e-4, "mean composition drifted: {mean0} -> {mean1}");
+    assert!(fe1.is_finite() && fe1 > 0.0 && fe1 < fe0, "free energy should decay: {fe0} -> {fe1}");
+    assert!(len1.is_finite() && len1 > len0, "interface length should grow: {len0} -> {len1}");
+    assert!(domains > 0.0, "expected phase domains after spinodal decomposition: {domains}");
+    assert_eq!(metric_f64(&sim, "Steps"), 250.0);
+    let (primary_name, primary_val) = sim.primary_metric().expect("cahn_hilliard primary metric");
+    assert_eq!(primary_name, "Free Energy");
+    assert!((primary_val - fe1).abs() < 1e-3, "primary metric mismatch: {primary_val} vs {fe1}");
+
+    let mut out = vec![0u8; 128 * 128 * 4];
+    assert!(sim.render_field(&mut out, 128, 128, "copper"));
+    assert!(out.chunks_exact(4).all(|p| p[3] == 255));
+    let first = [out[0], out[1], out[2]];
+    assert!(out.chunks_exact(4).any(|p| [p[0], p[1], p[2]] != first), "cahn_hilliard render should be non-uniform");
+}
+
+#[test]
+fn sine_gordon_kink_antikink_collision_stays_finite_and_bounded() {
+    use aether_core::sims::sine_gordon::SineGordonSim;
+
+    let mut sim = SineGordonSim::new(320, 240, 42);
+    sim.apply_preset("kink_antikink");
+    sim.set_param("damping", ParamValue::Float(0.0));
+
+    let e0 = metric_f64(&sim, "Soliton Energy");
+    let amp0 = metric_f64(&sim, "Max Amplitude");
+    assert!(e0.is_finite() && e0 > 0.0, "bad initial soliton energy: {e0}");
+    assert!(amp0.is_finite() && amp0 > 0.0, "bad initial amplitude: {amp0}");
+
+    let mut max_e = e0;
+    let mut max_amp = amp0;
+    for _ in 0..160 {
+        sim.step(1.0 / 60.0);
+        let e = metric_f64(&sim, "Soliton Energy");
+        let amp = metric_f64(&sim, "Max Amplitude");
+        let speed = metric_f64(&sim, "Speed");
+        assert!(e.is_finite() && e >= 0.0, "non-finite soliton energy: {e}");
+        assert!(amp.is_finite(), "non-finite max amplitude: {amp}");
+        assert!(speed.is_finite() && speed >= 0.0, "non-finite speed: {speed}");
+        max_e = max_e.max(e);
+        max_amp = max_amp.max(amp);
+    }
+    assert!(max_e < 4.0 * e0, "sine-Gordon energy blew up: {max_e} vs {e0}");
+    assert!(max_amp.is_finite() && max_amp < 20.0, "amplitude blew up: {max_amp}");
+    assert!(metric_f64(&sim, "Steps") >= 160.0);
+    let (primary_name, primary_val) = sim.primary_metric().expect("sine_gordon primary metric");
+    assert_eq!(primary_name, "Soliton Energy");
+    assert!(primary_val.is_finite() && primary_val >= 0.0);
+
+    let mut buf = vec![0u8; 160 * 120 * 4];
+    assert!(sim.render_field(&mut buf, 160, 120, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let colors: HashSet<[u8; 3]> = buf.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(colors.len() >= 4, "sine_gordon render should be non-uniform, got {} colors", colors.len());
+}
+
+#[test]
+fn ocean_wave_phase_speed_matches_dispersion_and_amplitude_increases_energy() {
+    use aether_core::sims::ocean_wave::{dispersion_omega, OceanWaveSim};
+
+    let gravity = 9.81f32;
+    let capillary = 0.074f32;
+    let k = 0.4f32;
+    let omega = dispersion_omega(k, gravity, capillary);
+    let cp = omega / k;
+    let expected_cp = ((gravity / k) + capillary * k).sqrt();
+    assert!((cp - expected_cp).abs() < 1e-4, "phase speed mismatch: {cp} vs {expected_cp}");
+    assert!((cp * cp - (gravity / k + capillary * k)).abs() < 1e-4);
+
+    let mut swell = OceanWaveSim::new(128, 96, 7);
+    swell.apply_preset("swell");
+    swell.set_param("gravity", ParamValue::Float(gravity as f64));
+    swell.set_param("capillary", ParamValue::Float(capillary as f64));
+    let k0 = std::f32::consts::TAU / 48.0f32;
+    let expected_period = (std::f32::consts::TAU / dispersion_omega(k0, gravity, capillary)) as f64;
+    let period = metric_f64(&swell, "Period");
+    assert!((period - expected_period).abs() < 0.02, "wave period mismatch: {period} vs {expected_period}");
+    let height = metric_f64(&swell, "Wave Height");
+    assert!((height - 0.7).abs() < 1e-2, "unexpected swell wave height: {height}");
+
+    let mut lo = OceanWaveSim::new(128, 96, 11);
+    lo.set_param("wave_height", ParamValue::Float(0.5));
+    let mut hi = OceanWaveSim::new(128, 96, 11);
+    hi.set_param("wave_height", ParamValue::Float(1.8));
+    let e_lo = metric_f64(&lo, "Wave Energy");
+    let e_hi = metric_f64(&hi, "Wave Energy");
+    assert!(e_lo.is_finite() && e_lo > 0.0, "bad low-amplitude wave energy: {e_lo}");
+    assert!(e_hi.is_finite() && e_hi > e_lo * 2.0, "higher amplitude should increase energy: {e_lo} -> {e_hi}");
+    assert!((lo.primary_metric().expect("ocean_wave primary metric").1 - e_lo).abs() < 0.05);
+
+    swell.step(0.016);
+    assert_eq!(metric_f64(&swell, "Steps"), 1.0);
+    assert!(metric_f64(&swell, "Steepness").is_finite());
+    let mut buf = vec![0u8; 128 * 96 * 4];
+    assert!(swell.render_field(&mut buf, 128, 96, "ocean"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let first = [buf[0], buf[1], buf[2]];
+    assert!(buf.chunks_exact(4).any(|px| [px[0], px[1], px[2]] != first), "ocean_wave render should be non-uniform");
+}

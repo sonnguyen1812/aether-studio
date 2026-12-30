@@ -256,6 +256,63 @@ const result = await page.evaluate(async () => {
     if (afterFav !== beforeFav) fail("favorite star did not restore aria-pressed");
   }
 
+  // Favorites-only filter button smoke check: must exist, toggle without throwing, and restore state.
+  {
+    const favFilterBtn =
+      document.getElementById("fav-filter-btn") ||
+      document.getElementById("fav-only-btn") ||
+      document.getElementById("favorites-only-btn") ||
+      document.getElementById("favorites-filter-btn") ||
+      document.getElementById("btn-fav-filter") ||
+      document.getElementById("btn-fav-only") ||
+      document.getElementById("filter-favorites-btn") ||
+      document.getElementById("fav-filter-toggle") ||
+      document.getElementById("sim-fav-filter") ||
+      Array.from(document.querySelectorAll("button, [role='button'], input[type='checkbox']")).find((b) =>
+        b.id !== "fav-toggle-btn" && (
+          /fav.*(filter|only)|(filter|only).*fav/i.test(b.id || "") ||
+          /fav.*(filter|only)|(filter|only).*fav/i.test(typeof b.className === "string" ? b.className : "") ||
+          /favorites?.*(only|filter)|(only|filter).*favorites?|show\s*(only\s*)?favorites?/i.test(
+            ((b.getAttribute("aria-label") || "") + " " + (b.getAttribute("title") || "") + " " + (b.textContent || "")).trim()
+          )
+        )
+      );
+    if (!favFilterBtn) fail("missing favorites-only filter button");
+    else {
+      const snapshot = () => {
+        const simList = document.getElementById("sim-list");
+        const visibleSims = Array.from(document.querySelectorAll("#sim-list .sim-item"))
+          .filter((n) => n.style.display !== "none" && !n.hidden && getComputedStyle(n).display !== "none").length;
+        return {
+          pressed: favFilterBtn.getAttribute("aria-pressed"),
+          checked: favFilterBtn.checked,
+          cls: typeof favFilterBtn.className === "string" ? favFilterBtn.className : "",
+          hidden: favFilterBtn.hidden,
+          visibleSims,
+          listText: simList ? (simList.textContent || "") : "",
+        };
+      };
+      const same = (a, b) => a.pressed === b.pressed && a.checked === b.checked && a.cls === b.cls && a.hidden === b.hidden && a.visibleSims === b.visibleSims && a.listText === b.listText;
+      const errCountBefore = (window.__e2eErrors || []).length;
+      try {
+        const before = snapshot();
+        favFilterBtn.click();
+        await sleep(30);
+        const mid = snapshot();
+        if (same(before, mid)) fail("favorites-only filter button did not toggle state");
+        favFilterBtn.click();
+        await sleep(30);
+        const after = snapshot();
+        if (!same(before, after)) fail("favorites-only filter button did not restore state");
+      } catch (err) {
+        fail("favorites-only filter button threw: " + (err && err.message ? err.message : String(err)));
+      }
+      if ((window.__e2eErrors || []).length > errCountBefore) {
+        fail("favorites-only filter button produced page errors: " + (window.__e2eErrors || []).slice(errCountBefore).join("; "));
+      }
+    }
+  }
+
   const themeBtn = document.getElementById("theme-toggle-btn");
   if (!themeBtn) fail("missing #theme-toggle-btn");
   else {
