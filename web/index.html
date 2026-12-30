@@ -2,11 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Aether — Computational Physics Studio</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <meta name="theme-color" content="#d18a45" />
+  <meta name="theme-color" content="#161a1e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Aether" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -23,10 +27,6 @@
         <span id="sim-category" class="sim-category"></span>
       </div>
       <div class="topbar-right">
-        <div class="mobile-rail-toggles" role="group" aria-label="Panel toggles" data-i18n-aria="panelToggles">
-          <button id="btn-toggle-sims" class="preset-btn rail-toggle" type="button" data-rail-target="rail-left" aria-controls="rail-left" aria-expanded="true" aria-label="Toggle simulations panel" title="Toggle simulations panel" data-i18n="simulations" data-i18n-title="toggleSimsPanel" data-i18n-aria="toggleSimsPanel">Mô phỏng</button>
-          <button id="btn-toggle-controls" class="preset-btn rail-toggle" type="button" data-rail-target="rail-right" aria-controls="rail-right" aria-expanded="true" aria-label="Toggle controls panel" title="Toggle controls panel" data-i18n="controls" data-i18n-title="toggleControlsPanel" data-i18n-aria="toggleControlsPanel">Điều khiển</button>
-        </div>
         <div id="fps-badge" class="fps-badge" role="status" aria-live="off" aria-label="Frames per second" title="Frames per second" data-i18n-title="fpsLabel" data-i18n-aria="fpsLabel"><span id="fps-val">60</span> FPS</div>
         <button id="lang-toggle-btn" class="preset-btn lang-toggle-btn" type="button" title="Switch language (VI/EN)" aria-label="Switch language" data-i18n-title="langToggleLabel" data-i18n-aria="langToggleLabel">EN</button>
         <button id="command-palette-btn" class="preset-btn command-palette-btn" type="button" title="Open command palette (Ctrl+K)" aria-label="Open command palette (Ctrl+K)" aria-haspopup="dialog" aria-controls="command-palette" aria-expanded="false" data-i18n="commandPaletteButton" data-i18n-title="commandPaletteButtonTitle" data-i18n-aria="commandPaletteButtonTitle">Lệnh</button>
@@ -52,7 +52,17 @@
     </header>
 
     <div class="workspace">
+      <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop" hidden></div>
       <aside id="rail-left" class="rail-left" aria-label="Simulations" data-i18n-aria="simulations">
+        <div class="sheet-header" data-sheet="rail-left">
+          <div class="sheet-grab" aria-hidden="true"></div>
+          <div class="sheet-header-row">
+            <span class="sheet-title" data-i18n="simulations">Mô phỏng</span>
+            <button id="btn-close-sims" class="sheet-icon-btn" type="button" aria-label="Close panel" title="Close panel" data-i18n-aria="sheetClose" data-i18n-title="sheetClose">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
         <div class="rail-heading" data-i18n="disciplines">Lĩnh vực</div>
         <nav id="sim-list" class="sim-list" aria-label="Simulation list" data-i18n-aria="simListAria"></nav>
         <div class="rail-foot">
@@ -66,53 +76,112 @@
       <main class="stage-column">
         <div id="stage" class="stage">
           <canvas id="sim-canvas" tabindex="0" role="img" aria-label="Simulation canvas" data-i18n-aria="canvasAria"></canvas>
+          <div id="stage-touch-tools" class="stage-touch-tools" role="group" aria-label="Canvas touch tools" data-i18n-aria="touchToolsAria">
+            <button id="btn-touch-secondary" class="stage-tool-btn" type="button" aria-pressed="false" title="Toggle secondary touch action" aria-label="Toggle secondary touch action" data-i18n-title="touchSecondaryTitle" data-i18n-aria="touchSecondaryTitle">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+              <span data-i18n="touchSecondary">Phụ</span>
+            </button>
+            <button id="btn-touch-zoom-out" class="stage-tool-btn icon-only" type="button" title="Zoom out" aria-label="Zoom out" data-i18n-title="touchZoomOut" data-i18n-aria="touchZoomOut">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button id="btn-touch-zoom-in" class="stage-tool-btn icon-only" type="button" title="Zoom in" aria-label="Zoom in" data-i18n-title="touchZoomIn" data-i18n-aria="touchZoomIn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button id="btn-exit-fullscreen" class="stage-tool-btn exit-fs-btn" type="button" hidden title="Exit fullscreen" aria-label="Exit fullscreen" data-i18n-title="exitFullscreen" data-i18n-aria="exitFullscreen">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+            </button>
+          </div>
           <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite" data-i18n="loading">Đang khởi tạo engine…</div>
         </div>
         <div class="stage-strip">
           <div id="equation" class="equation" aria-label="Governing equation" data-i18n-aria="equationAria"></div>
-          <div id="metric-strip" class="metric-strip" aria-live="polite" aria-label="Live metrics" data-i18n-aria="metricsAria"></div>
+          <div id="metric-strip" class="metric-strip" aria-label="Live metrics" data-i18n-aria="metricsAria"></div>
         </div>
       </main>
 
       <aside id="rail-right" class="rail-right" aria-label="Controls and telemetry" data-i18n-aria="controls">
-        <section class="panel-block">
+        <div class="sheet-header" data-sheet="rail-right">
+          <div class="sheet-grab" aria-hidden="true"></div>
+          <div class="sheet-header-row">
+            <span class="sheet-title" data-i18n="controls">Điều khiển</span>
+            <div class="sheet-header-actions">
+              <button id="btn-expand-controls" class="sheet-icon-btn" type="button" aria-pressed="false" aria-label="Expand panel" title="Expand panel" data-i18n-aria="sheetExpand" data-i18n-title="sheetExpand">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
+              <button id="btn-close-controls" class="sheet-icon-btn" type="button" aria-label="Close panel" title="Close panel" data-i18n-aria="sheetClose" data-i18n-title="sheetClose">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="mobile-right-tabs" class="mobile-sheet-tabs" role="tablist" aria-label="Controls" data-i18n-aria="controls">
+            <button type="button" class="sheet-tab active" role="tab" aria-selected="true" data-tab="tune" data-i18n="mobileTabTune">Điều chỉnh</button>
+            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-tab="data" data-i18n="mobileTabData">Số liệu</button>
+            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-tab="learn" data-i18n="mobileTabLearn">Giải thích</button>
+            <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-tab="tools" data-i18n="mobileTabTools">Công cụ</button>
+          </div>
+        </div>
+        <section class="panel-block" data-mobile-tab="tune">
           <div class="block-title" data-i18n="presets">Cấu hình mẫu</div>
           <div id="preset-list" class="preset-list" role="group" aria-label="Presets" data-i18n-aria="presetsAria"></div>
         </section>
-        <section class="panel-block">
+        <section class="panel-block" data-mobile-tab="tune">
           <div class="block-title" data-i18n="parameters">Tham số</div>
           <div id="controls-list" class="controls-list" role="group" aria-label="Parameters" data-i18n-aria="parametersAria"></div>
         </section>
-        <section class="panel-block">
+        <section class="panel-block" data-mobile-tab="tune">
           <div class="block-title" data-i18n="palette">Bảng màu</div>
           <label class="select-row">
             <span data-i18n="fieldColormap">Bảng màu trường</span>
             <select id="colormap-select" aria-label="Field colormap" data-i18n-aria="fieldColormap"></select>
           </label>
         </section>
-        <section class="panel-block">
+        <section class="panel-block" data-mobile-tab="data">
           <div class="block-title" data-i18n="telemetry">Đo lường</div>
           <div id="plot-header" class="plot-header"></div>
           <canvas id="plot-canvas" class="plot-canvas" width="560" height="160" role="img" aria-label="Telemetry history plot" data-i18n-aria="plotAria"></canvas>
           <div id="metrics-table" class="metrics-table" role="group" aria-label="Current metrics" data-i18n-aria="metricsTableAria"></div>
         </section>
-        <section class="panel-block desc-block">
+        <section class="panel-block desc-block" data-mobile-tab="learn">
           <p id="sim-description" class="sim-description"></p>
         </section>
-        <section class="panel-block explanation-block" id="explanation-panel">
+        <section class="panel-block explanation-block" id="explanation-panel" data-mobile-tab="learn">
           <div class="block-title" data-i18n="explanationTitle">Hiện tượng &amp; Giải thích</div>
           <div id="sim-explanation" class="sim-explanation" aria-live="polite"></div>
         </section>
-        <section class="panel-block metric-history-block" id="metric-history-panel">
+        <section class="panel-block metric-history-block" id="metric-history-panel" data-mobile-tab="data">
           <div class="metric-history-head">
             <div class="block-title" data-i18n="metricHistoryTitle">Lịch sử chỉ số</div>
             <button id="metric-history-csv-btn" class="preset-btn metric-history-csv-btn" type="button" data-i18n="metricHistoryExportCsv" data-i18n-title="metricHistoryExportCsvTitle" data-i18n-aria="metricHistoryExportCsvTitle" title="Export metric history as CSV" aria-label="Export metric history as CSV">Xuất CSV</button>
           </div>
-          <canvas id="metric-history-canvas" class="metric-history-canvas" width="260" height="96" role="img" aria-label="Primary metric history chart" data-i18n-aria="metricHistoryChartAria"></canvas>
+          <canvas id="metric-history-canvas" class="metric-history-canvas" width="360" height="96" role="img" aria-label="Primary metric history chart" data-i18n-aria="metricHistoryChartAria"></canvas>
           <div id="metric-history-empty" class="metric-history-empty" data-i18n="metricHistoryEmpty">Chưa có mẫu chỉ số</div>
         </section>
       </aside>
     </div>
+
+    <nav id="mobile-bottom-bar" class="mobile-bottom-bar" aria-label="Mobile navigation" data-i18n-aria="mobileBottomNav">
+      <button id="btn-toggle-sims" class="mob-nav-btn rail-toggle" type="button" data-rail-target="rail-left" aria-controls="rail-left" aria-expanded="false" aria-label="Toggle simulations panel" title="Toggle simulations panel" data-i18n-title="toggleSimsPanel" data-i18n-aria="toggleSimsPanel">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span data-i18n="simulations">Mô phỏng</span>
+      </button>
+      <button id="mob-btn-play" class="mob-nav-btn primary" type="button" aria-label="Pause or play" title="Play / Pause (Space)" data-i18n-title="playTitle" data-i18n-aria="playTitle">
+        <svg id="mob-icon-pause" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
+        <svg id="mob-icon-play" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="mob-play-label" data-i18n="mobilePause">Dừng</span>
+      </button>
+      <button id="mob-btn-reset" class="mob-nav-btn" type="button" aria-label="Reset simulation" title="Reset (R)" data-i18n-title="resetTitle" data-i18n-aria="resetTitle">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        <span data-i18n="mobileReset">Đặt lại</span>
+      </button>
+      <button id="btn-toggle-controls" class="mob-nav-btn rail-toggle" type="button" data-rail-target="rail-right" aria-controls="rail-right" aria-expanded="false" aria-label="Toggle controls panel" title="Toggle controls panel" data-i18n-title="toggleControlsPanel" data-i18n-aria="toggleControlsPanel">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span data-i18n="controls">Điều khiển</span>
+      </button>
+      <button id="mob-btn-more" class="mob-nav-btn" type="button" aria-haspopup="dialog" aria-controls="command-palette" aria-label="Open command palette (Ctrl+K)" title="Open command palette (Ctrl+K)" data-i18n-title="commandPaletteButtonTitle" data-i18n-aria="commandPaletteButtonTitle">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        <span data-i18n="mobileMore">Khác</span>
+      </button>
+    </nav>
   </div>
   <div id="help-overlay" class="help-overlay" hidden>
     <div class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-describedby="help-intro" tabindex="-1">

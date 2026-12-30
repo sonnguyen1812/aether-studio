@@ -3,13 +3,46 @@
 // Requires `aether-server` serving web/ at http://127.0.0.1:4173/.
 // Usage: node tests/ui_e2e.mjs
 
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 const BASE_URL = "http://127.0.0.1:4173/";
 const MARKER = "__AETHER_E2E__";
+
+function runDevBrowser(scriptPath, timeoutMs = 180000) {
+  return new Promise((resolve, reject) => {
+    const isWin = process.platform === "win32";
+    const cmd = isWin ? "cmd.exe" : "dev-browser";
+    const args = isWin
+      ? ["/d", "/c", "dev-browser", "--timeout", "120", "run", scriptPath]
+      : ["--timeout", "120", "run", scriptPath];
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    let done = false;
+    const finish = (status, err) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { child.stdout.destroy(); } catch {}
+      try { child.stderr.destroy(); } catch {}
+      if (err) reject(err);
+      else resolve({ status, stdout, stderr });
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      finish(1, new Error(`dev-browser timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d) => { stdout += d; });
+    child.stderr.on("data", (d) => { stderr += d; });
+    child.on("error", (err) => finish(1, err));
+    child.on("exit", (code) => setTimeout(() => finish(code ?? 0, null), 120));
+  });
+}
 
 const BROWSER_SCRIPT = `const page = await browser.getPage("aether-e2e");
 const errors = [];
@@ -110,7 +143,14 @@ const result = await page.evaluate(async () => {
   else {
     if (help.style.display === "none") fail("help overlay did not open on ?");
     const helpText = (help.textContent || "").toLowerCase();
-    if (!helpText.includes("shortcut") || !helpText.includes("play") || !helpText.includes("reset") || !helpText.includes("step") || !helpText.includes("fullscreen") || !helpText.includes("controls")) {
+    const hasHelpKeywords =
+      (helpText.includes("shortcut") || helpText.includes("phím tắt")) &&
+      (helpText.includes("play") || helpText.includes("chạy")) &&
+      (helpText.includes("reset") || helpText.includes("đặt lại")) &&
+      (helpText.includes("step") || helpText.includes("bước")) &&
+      (helpText.includes("fullscreen") || helpText.includes("toàn màn hình")) &&
+      (helpText.includes("controls") || helpText.includes("điều khiển") || helpText.includes("mô phỏng"));
+    if (!hasHelpKeywords) {
       fail("help overlay content missing shortcuts/features: " + JSON.stringify((help.textContent || "").slice(0, 120)));
     }
     key("Escape");
@@ -173,13 +213,13 @@ const result = await page.evaluate(async () => {
       const beforeCm = cmSel.value;
       const errCountBefore = (window.__e2eErrors || []).length;
       try {
-        key("p", "KeyP");
+        key("c", "KeyC");
         await sleep(20);
-        if (cmSel.value === beforeCm) fail("P shortcut did not cycle colormap");
+        if (cmSel.value === beforeCm) fail("C shortcut did not cycle colormap");
         cmSel.value = beforeCm;
         cmSel.dispatchEvent(new Event("change", { bubbles: true }));
         await sleep(20);
-        if (cmSel.value !== beforeCm) fail("P shortcut did not restore colormap " + beforeCm);
+        if (cmSel.value !== beforeCm) fail("C shortcut did not restore colormap " + beforeCm);
       } catch (err) {
         fail("P shortcut threw: " + (err && err.message ? err.message : String(err)));
       }
@@ -208,7 +248,8 @@ const result = await page.evaluate(async () => {
     } else if (afterItems < 1) {
       fail("notebook list empty after snapshot click");
     } else {
-      const delBtn = notebookList.querySelector('.notebook-item button[aria-label="Delete snapshot"]');
+      const delBtn = notebookList.querySelector('.notebook-item button[data-action="delete"]') ||
+        notebookList.querySelector('.notebook-item button[aria-label="Delete snapshot"]');
       if (delBtn) delBtn.click();
     }
   }
@@ -380,10 +421,10 @@ const result = await page.evaluate(async () => {
   const fpsBadge = document.getElementById("fps-badge");
   if (!fpsBadge) fail("missing #fps-badge");
   else {
-    const hasNumericFps = await waitFor(() => /\d+(\.\d+)?/.test(fpsBadge.textContent || ""), 1500);
+    const hasNumericFps = await waitFor(() => /\\d+(\\.\\d+)?/.test(fpsBadge.textContent || ""), 1500);
     if (!hasNumericFps) fail("#fps-badge has no numeric text: " + JSON.stringify(fpsBadge.textContent));
     else {
-      const m = (fpsBadge.textContent || "").match(/\d+(\.\d+)?/);
+      const m = (fpsBadge.textContent || "").match(/\\d+(\\.\\d+)?/);
       if (!m || !Number.isFinite(Number(m[0]))) fail("#fps-badge text is not numeric: " + JSON.stringify(fpsBadge.textContent));
     }
   }
@@ -394,31 +435,34 @@ const result = await page.evaluate(async () => {
     const expEl = document.getElementById("sim-explanation");
     if (!langBtn) fail("missing #lang-toggle-btn");
     if (!expEl) fail("missing #sim-explanation");
-    if (document.documentElement.lang !== "vi") fail("default documentElement.lang is " + JSON.stringify(document.documentElement.lang) + ", expected \"vi\"");
+    if (document.documentElement.lang !== "vi") fail("default documentElement.lang is " + JSON.stringify(document.documentElement.lang) + ", expected 'vi'");
     if (expEl && !(expEl.textContent || "").trim()) fail("#sim-explanation has empty text");
     const prevSim = A.sim;
     try {
-      if (!A.selectSim("slime_mold")) fail("selectSim(\"slime_mold\") returned false");
+      if (!A.selectSim("slime_mold")) fail("selectSim('slime_mold') returned false");
       else {
         await sleep(30);
         const viText = (expEl?.textContent || "").trim();
-        if (!viText.includes("Physarum")) fail("slime_mold explanation missing \"Physarum\": " + JSON.stringify(viText.slice(0, 120)));
-        if (!viText.includes("Sinh học")) fail("slime_mold explanation missing Vietnamese category \"Sinh học\": " + JSON.stringify(viText.slice(0, 120)));
+        const viCat = (document.getElementById("sim-category")?.textContent || "").trim();
+        if (!viText.includes("Physarum")) fail("slime_mold explanation missing 'Physarum': " + JSON.stringify(viText.slice(0, 120)));
+        if (!viCat.includes("Sinh học") && !viText.includes("Sinh học")) fail("slime_mold missing Vietnamese category 'Sinh học': cat=" + JSON.stringify(viCat));
         if (typeof A.setLang !== "function") fail("missing window.__aether.setLang");
         else {
           A.setLang("en");
           await sleep(30);
           const enText = (expEl?.textContent || "").trim();
-          if (enText === viText || enText.includes("Sinh học")) fail("setLang(\"en\") did not change explanation to English: " + JSON.stringify(enText.slice(0, 120)));
+          const enCat = (document.getElementById("sim-category")?.textContent || "").trim();
+          if (enText === viText || enCat.includes("Sinh học")) fail("setLang('en') did not change explanation to English: " + JSON.stringify(enText.slice(0, 120)));
           const enLabel = (langBtn?.textContent || "").trim();
-          if (enLabel.toUpperCase() !== "VI") fail("lang button label after setLang(\"en\") is " + JSON.stringify(enLabel) + ", expected \"VI\"");
+          if (enLabel.toUpperCase() !== "VI") fail("lang button label after setLang('en') is " + JSON.stringify(enLabel) + ", expected 'VI'");
           A.setLang("vi");
           await sleep(30);
           const restoredText = (expEl?.textContent || "").trim();
-          if (restoredText !== viText || !restoredText.includes("Physarum") || !restoredText.includes("Sinh học")) {
-            fail("setLang(\"vi\") did not restore Vietnamese explanation: " + JSON.stringify(restoredText.slice(0, 120)));
+          const restoredCat = (document.getElementById("sim-category")?.textContent || "").trim();
+          if (restoredText !== viText || !restoredText.includes("Physarum") || (!restoredCat.includes("Sinh học") && !restoredText.includes("Sinh học"))) {
+            fail("setLang('vi') did not restore Vietnamese explanation: " + JSON.stringify(restoredText.slice(0, 120)));
           }
-          if (document.documentElement.lang !== "vi") fail("documentElement.lang after setLang(\"vi\") is " + JSON.stringify(document.documentElement.lang));
+          if (document.documentElement.lang !== "vi") fail("documentElement.lang after setLang('vi') is " + JSON.stringify(document.documentElement.lang));
         }
       }
     } catch (err) {
@@ -462,6 +506,7 @@ async function main() {
   try {
     const res = await fetch(BASE_URL, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await res.text();
   } catch (err) {
     console.error(`ERROR: aether-server is not reachable at ${BASE_URL} (${err.message})`);
     console.error("Start it first, e.g.: cargo run --release -p aether-server");
@@ -472,19 +517,13 @@ async function main() {
   await fs.writeFile(tmpPath, BROWSER_SCRIPT, "utf8");
   let proc;
   try {
-    proc = spawnSync("dev-browser", ["--timeout", "120", "run", tmpPath], {
-      encoding: "utf8",
-      shell: process.platform === "win32",
-      timeout: 180000,
-    });
-  } finally {
-    await fs.rm(tmpPath, { force: true }).catch(() => {});
-  }
-
-  if (proc.error) {
-    console.error(`ERROR: failed to run dev-browser: ${proc.error.message}`);
+    proc = await runDevBrowser(tmpPath, 180000);
+  } catch (err) {
+    console.error(`ERROR: failed to run dev-browser: ${err.message}`);
     console.error("Install it with: npm install -g dev-browser && dev-browser install");
     process.exit(1);
+  } finally {
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
   }
 
   const line = (proc.stdout || "").split(/\r?\n/).filter((l) => l.includes(MARKER)).pop();

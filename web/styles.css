@@ -3122,3 +3122,928 @@ html[data-theme="paper"] .export-png-btn:hover:not(:disabled) {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Mobile-First Shell, Touch Ergonomics, Bottom Sheets & Landscape Drawers
+   ========================================================================== */
+
+:root {
+  --vvh: 100dvh;
+  --mobile-topbar-h: 57px;
+  --mobile-bottombar-h: 57px;
+}
+
+/* Guarantee hidden attribute hides SVGs and buttons even under flex/block rules */
+[hidden] {
+  display: none !important;
+}
+
+/* Canvas touch & selection lock (all viewports) */
+#sim-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Base classes replacing removed JS inline styles */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.sim-search-input {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 0 8px 6px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.fav-filter-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 16px);
+  margin: 0 8px 6px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+}
+.export-action-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  padding: 8px 10px;
+}
+.copy-metrics-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  align-self: flex-start;
+}
+.notebook-btn {
+  flex: 1 1 auto;
+  font-size: 11.5px;
+  padding: 8px 10px;
+}
+.export-actions {
+  padding: 0;
+}
+.metric-row,
+.metric-row .mk,
+.metric-row .mv {
+  min-width: 0;
+}
+.metric-row .mk {
+  overflow-wrap: anywhere;
+}
+
+/* Unified toast positioning (no inline JS overrides) */
+#aether-toast.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 340;
+  max-width: min(420px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--copper);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+#aether-toast.toast.visible {
+  opacity: 1;
+}
+#aether-toast.toast.error {
+  border-color: var(--terracotta);
+}
+html[data-theme="paper"] #aether-toast.toast {
+  background: var(--stage);
+  color: var(--text);
+  box-shadow: 0 8px 20px rgba(29, 34, 38, 0.16);
+}
+
+/* Modal scroll lock & overscroll containment */
+body.modal-open {
+  overflow: hidden !important;
+}
+.rail-right,
+.sim-list,
+.help-dialog,
+.command-palette-list {
+  overscroll-behavior: contain;
+}
+
+/* Desktop defaults: hide mobile-only chrome */
+.mobile-bottom-bar,
+.mobile-sheet-backdrop,
+.sheet-header {
+  display: none;
+}
+
+/* Floating on-canvas touch tools (hidden on desktop except Exit Fullscreen) */
+.stage-touch-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 12;
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+body.pseudo-fullscreen .stage-touch-tools,
+.stage:fullscreen .stage-touch-tools,
+.stage:-webkit-full-screen .stage-touch-tools {
+  display: flex;
+}
+.stage-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: rgba(20, 24, 28, 0.9);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+.stage-tool-btn.icon-only {
+  padding: 8px;
+}
+.stage-tool-btn.active,
+.stage-tool-btn[aria-pressed="true"] {
+  background: var(--copper-wash);
+  border-color: var(--copper);
+  color: var(--copper);
+}
+.stage-tool-btn[hidden] {
+  display: none;
+}
+html[data-theme="paper"] .stage-tool-btn {
+  background: rgba(244, 239, 228, 0.94);
+  color: var(--text);
+  border-color: var(--line-strong);
+  box-shadow: 0 4px 12px rgba(29, 34, 38, 0.14);
+}
+html[data-theme="paper"] .stage-tool-btn.active,
+html[data-theme="paper"] .stage-tool-btn[aria-pressed="true"] {
+  background: var(--copper-wash);
+  border-color: var(--copper);
+  color: var(--copper-dim);
+}
+
+/* Pseudo-fullscreen fallback (iOS Safari + mobile browsers) */
+body.pseudo-fullscreen #stage {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  border: none;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--stage);
+}
+body.pseudo-fullscreen .stage-touch-tools {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* Tablet wrap safety (761px - 1020px) */
+@media (max-width: 1020px) and (min-width: 761px) {
+  .topbar {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .topbar-right {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .sim-select {
+    min-width: 140px;
+  }
+}
+
+/* Coarse pointer ergonomics everywhere (portrait + landscape phones & tablets) */
+@media (pointer: coarse) {
+  button,
+  .icon-btn,
+  .preset-btn,
+  .mob-nav-btn,
+  .sheet-tab,
+  .sheet-icon-btn,
+  .stage-tool-btn {
+    touch-action: manipulation;
+  }
+  select,
+  .sim-select,
+  #colormap-select,
+  input[type="search"],
+  input[type="text"],
+  textarea,
+  .sim-search-input,
+  .command-palette-input {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  .icon-btn,
+  .fav-toggle,
+  .theme-toggle-btn,
+  .help-close,
+  .command-palette-close,
+  .sheet-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  .preset-btn,
+  .sim-item,
+  .command-palette-item,
+  .stage-tool-btn {
+    min-height: 44px;
+  }
+  .select-row {
+    min-height: 44px;
+  }
+  input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  input[type="range"] {
+    height: 44px;
+    margin: 0;
+    touch-action: pan-y;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -11px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+  }
+  .stage-touch-tools {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   Compact Mobile Shell: Portrait <= 760px AND Landscape Phones <= 960x500
+   ========================================================================== */
+@media (max-width: 760px), (max-height: 500px) and (max-width: 960px) {
+  html,
+  body {
+    overflow: hidden;
+    height: 100%;
+    overscroll-behavior: none;
+  }
+  #app {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* 1. Single-row slim topbar */
+  .topbar {
+    height: auto;
+    min-height: var(--mobile-topbar-h);
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+    flex-shrink: 0;
+  }
+  .brand {
+    flex-shrink: 0;
+  }
+  .brand-name {
+    font-size: 16px;
+  }
+  .brand-sub,
+  .sim-category,
+  #fps-badge,
+  #command-palette-btn,
+  #share-link-btn,
+  #toolbar-export-png-btn,
+  #export-png-status,
+  #theme-toggle-btn,
+  .topbar .transport,
+  .topbar .mobile-rail-toggles {
+    display: none !important;
+  }
+  .sim-selector-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0;
+    gap: 6px;
+    display: flex;
+    align-items: center;
+  }
+  .sim-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 30px 8px 10px;
+    text-overflow: ellipsis;
+  }
+  .topbar-right {
+    width: auto;
+    margin-left: 0;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  #lang-toggle-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .fav-toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  /* 2. Full-height canvas-first stage */
+  .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .stage-column {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px 4px;
+    gap: 6px;
+  }
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    padding: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .stage-touch-tools {
+    display: flex;
+    right: 8px;
+    bottom: 8px;
+  }
+  .stage-strip {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 2px;
+    min-height: 0;
+  }
+  .equation {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    text-overflow: clip;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .equation::-webkit-scrollbar {
+    display: none;
+  }
+  .metric-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 10px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .metric-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .metric-pill {
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+
+  /* 3. Fixed thumb-zone bottom bar */
+  .mobile-bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    flex-shrink: 0;
+    height: calc(var(--mobile-bottombar-h) + env(safe-area-inset-bottom));
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line-strong);
+    z-index: 140;
+  }
+  .mob-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    min-width: 0;
+    padding: 6px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.15;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .mob-nav-btn span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mob-nav-btn.primary {
+    color: var(--copper);
+    background: var(--copper-wash);
+  }
+  .mob-nav-btn.rail-toggle[aria-expanded="true"] {
+    color: var(--copper);
+    background: var(--copper-wash);
+    border-color: var(--line-strong);
+  }
+  .mob-nav-btn.rail-toggle[aria-expanded="false"] {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  html[data-theme="paper"] .mobile-bottom-bar {
+    background: var(--surface);
+    border-top-color: var(--line-strong);
+  }
+  html[data-theme="paper"] .mob-nav-btn {
+    color: var(--muted);
+  }
+  html[data-theme="paper"] .mob-nav-btn.primary,
+  html[data-theme="paper"] .mob-nav-btn.rail-toggle[aria-expanded="true"] {
+    color: var(--copper-dim);
+    background: var(--copper-wash);
+  }
+
+  /* 4. Backdrop & slide-up bottom sheets for #rail-left and #rail-right */
+  .mobile-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    bottom: calc(var(--mobile-bottombar-h) + env(safe-area-inset-bottom));
+    background: rgba(11, 14, 17, 0.56);
+    z-index: 120;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+  .mobile-sheet-backdrop.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .mobile-sheet-backdrop[hidden] {
+    display: none;
+  }
+
+  .rail-left,
+  .rail-right {
+    position: fixed;
+    left: env(safe-area-inset-left);
+    right: env(safe-area-inset-right);
+    bottom: calc(var(--mobile-bottombar-h) + env(safe-area-inset-bottom));
+    width: auto;
+    border: none;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 12px 12px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    z-index: 130;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  html[data-theme="paper"] .rail-left,
+  html[data-theme="paper"] .rail-right {
+    box-shadow: 0 -8px 24px rgba(29, 34, 38, 0.16);
+  }
+  .rail-left {
+    height: min(76dvh, calc(var(--vvh, 100dvh) - var(--mobile-topbar-h) - var(--mobile-bottombar-h) - 8px));
+    max-height: 76dvh;
+  }
+  .rail-right {
+    height: min(46dvh, calc(var(--vvh, 100dvh) - var(--mobile-topbar-h) - var(--mobile-bottombar-h) - 8px));
+    max-height: 48dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    transition: height 180ms ease, max-height 180ms ease;
+  }
+  .rail-right.sheet-expanded {
+    height: min(82dvh, calc(var(--vvh, 100dvh) - var(--mobile-topbar-h) - var(--mobile-bottombar-h) - 8px));
+    max-height: 82dvh;
+  }
+  .rail-right.sheet-expanded #btn-expand-controls svg {
+    transform: rotate(180deg);
+  }
+  .rail-heading,
+  .rail-foot {
+    display: none;
+  }
+
+  /* Sticky sheet header */
+  .sheet-header {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 6px 10px 8px;
+    gap: 6px;
+    touch-action: none;
+  }
+  .sheet-grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    margin: 0 auto;
+  }
+  .sheet-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sheet-title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sheet-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .sheet-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* Segmented 4-tab bar inside #rail-right */
+  .mobile-sheet-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .sheet-tab {
+    min-height: 44px;
+    padding: 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .sheet-tab.active,
+  .sheet-tab[aria-selected="true"] {
+    background: var(--copper-wash);
+    border-color: var(--copper);
+    color: var(--copper);
+  }
+  html[data-theme="paper"] .sheet-tab.active,
+  html[data-theme="paper"] .sheet-tab[aria-selected="true"] {
+    color: var(--copper-dim);
+  }
+
+  /* Tab filtering for #rail-right sections on compact screens */
+  #rail-right[data-mobile-tab="tune"] > section.panel-block:not([data-mobile-tab="tune"]),
+  #rail-right[data-mobile-tab="data"] > section.panel-block:not([data-mobile-tab="data"]),
+  #rail-right[data-mobile-tab="learn"] > section.panel-block:not([data-mobile-tab="learn"]),
+  #rail-right[data-mobile-tab="tools"] > section.panel-block:not([data-mobile-tab="tools"]) {
+    display: none;
+  }
+
+  /* Give #sim-list generous scroll space inside #rail-left */
+  #rail-left .sim-search-input {
+    margin: 8px 10px 6px;
+    width: calc(100% - 20px);
+    min-height: 44px;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  #rail-left .fav-filter-toggle {
+    margin: 0 10px 6px;
+    width: calc(100% - 20px);
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  #rail-left .sim-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 10px 14px;
+  }
+  .sim-item {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  /* Clean mobile controls inside #rail-right */
+  .panel-block {
+    padding: 10px 12px;
+  }
+  .preset-list {
+    gap: 8px;
+  }
+  .preset-btn,
+  .export-action-btn,
+  .notebook-btn,
+  .copy-metrics-btn,
+  .metric-history-csv-btn {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .control-head {
+    font-size: 13px;
+  }
+  select,
+  #colormap-select {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 10px;
+  }
+  input[type="range"] {
+    height: 44px;
+    margin: 0;
+    touch-action: pan-y;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -11px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+  }
+  .notebook-list {
+    max-height: 220px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Modals sized to visualViewport so soft keyboard never hides content */
+  .help-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    height: var(--vvh, 100dvh);
+  }
+  .help-dialog {
+    max-height: calc(var(--vvh, 100dvh) - 24px);
+    padding: 16px;
+  }
+  .command-palette-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 10px 10px;
+    height: var(--vvh, 100dvh);
+    align-items: flex-start;
+  }
+  .command-palette-dialog {
+    width: 100%;
+    max-height: calc(var(--vvh, 100dvh) - 24px);
+  }
+  .command-palette-item {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .command-palette-item-label {
+    flex: 1 1 60%;
+    min-width: 0;
+  }
+  .command-palette-item-sub {
+    font-size: 11px;
+  }
+
+  /* Toast sits cleanly above bottom bar */
+  #aether-toast.toast {
+    bottom: calc(var(--mobile-bottombar-h) + 12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Narrow phones (<= 460px): hide brand text in topbar so sim selector gets maximum room */
+@media (max-width: 460px) {
+  .topbar .brand {
+    display: none;
+  }
+}
+
+/* Landscape phone refinement (e.g. 844x390): side drawers instead of bottom sheets so canvas stays visible */
+@media (max-height: 500px) and (max-width: 960px) {
+  :root {
+    --mobile-topbar-h: 53px;
+    --mobile-bottombar-h: 52px;
+  }
+  .topbar {
+    padding: 4px 10px;
+  }
+  .sim-select,
+  #lang-toggle-btn,
+  .fav-toggle {
+    min-height: 44px;
+    height: 44px;
+  }
+  .equation {
+    display: none;
+  }
+  .mob-nav-btn {
+    flex-direction: row;
+    gap: 5px;
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+  .rail-left,
+  .rail-right {
+    top: var(--mobile-topbar-h);
+    bottom: calc(var(--mobile-bottombar-h) + env(safe-area-inset-bottom));
+    height: auto !important;
+    max-height: none !important;
+    width: min(360px, 52vw);
+    border-radius: 0;
+    border-top: none;
+  }
+  .rail-left {
+    left: env(safe-area-inset-left);
+    right: auto;
+    border-right: 1px solid var(--line-strong);
+  }
+  .rail-right {
+    left: auto;
+    right: env(safe-area-inset-right);
+    border-left: 1px solid var(--line-strong);
+  }
+  .sheet-grab,
+  #btn-expand-controls {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-right,
+  .mobile-sheet-backdrop,
+  #aether-toast.toast {
+    transition: none !important;
+  }
+}
+
+/* Lab notebook item styling (replaces legacy inline 10.5px styles) */
+.notebook-empty {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.notebook-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px dotted var(--line);
+  font-size: 11.5px;
+}
+.notebook-item-info {
+  min-width: 0;
+  flex: 1;
+}
+.notebook-item-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notebook-item-time {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.notebook-item-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.notebook-item-btn {
+  font-size: 11px;
+  padding: 6px 10px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .notebook-item-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+/* Stack feature description rows cleanly in Help dialog on narrow phones */
+@media (max-width: 520px) {
+  .help-dialog li:not(:has(kbd)) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-bottom: 8px;
+  }
+  .help-dialog li:not(:has(kbd)) > span:first-child {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .help-dialog li:not(:has(kbd)) > span:last-child {
+    color: var(--muted);
+    line-height: 1.45;
+  }
+}

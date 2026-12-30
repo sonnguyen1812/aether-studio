@@ -5,6 +5,11 @@ const COLORMAPS = [
 ];
 const $ = (id) => document.getElementById(id);
 const THEME_KEY = "aether-theme";
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+const compactQuery = window.matchMedia("(max-width: 760px), (max-height: 500px) and (max-width: 960px)");
+const coarseQuery = window.matchMedia("(pointer: coarse)");
+const isCompactViewport = () => compactQuery.matches || window.innerWidth <= 760;
 const ICON_SUN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 const ICON_MOON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 const ICON_STAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
@@ -28,17 +33,37 @@ function applyStaticI18n() {
   }
 }
 const isPaperTheme = () => document.documentElement.dataset.theme === "paper";
+let plotThemeCache = null;
+function refreshPlotThemeCache() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
+  const paper = isPaperTheme();
+  plotThemeCache = {
+    plotBg: v("--plot-bg", v("--surface", paper ? "#f4efe4" : "#0b0e11")),
+    plotGrid: v("--plot-grid", v("--line", paper ? "rgba(42, 36, 28, 0.16)" : "rgba(154, 164, 160, 0.14)")),
+    plotLine: v("--plot-line", v("--cyanotype", paper ? "#1f6f8b" : "#6fb3c8")),
+    plotLabel: v("--muted", paper ? "rgba(42, 36, 28, 0.85)" : "rgba(154, 164, 160, 0.85)"),
+    histBg: v("--ink", paper ? "#f2ede2" : "#111417"),
+    histGrid: v("--line", paper ? "rgba(42, 36, 28, 0.18)" : "rgba(154, 164, 160, 0.16)"),
+    histLine: v("--cyanotype", paper ? "#226c82" : "#6fb3c8"),
+    histLabel: v("--muted", paper ? "#5d6668" : "#9aa4a0"),
+  };
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute("content", paper ? "#e8e1d3" : "#161a1e");
+}
 function initTheme() {
   let saved = null;
   try { saved = localStorage.getItem(THEME_KEY); } catch {}
   if (saved === "paper") document.documentElement.dataset.theme = "paper";
   else document.documentElement.removeAttribute("data-theme");
+  refreshPlotThemeCache();
 }
 function applyTheme(theme, persist = true) {
   const paper = theme === "paper";
   if (paper) document.documentElement.dataset.theme = "paper";
   else document.documentElement.removeAttribute("data-theme");
   if (persist) { try { localStorage.setItem(THEME_KEY, paper ? "paper" : "dark"); } catch {} }
+  refreshPlotThemeCache();
   const btn = $("theme-toggle-btn");
   if (btn) { btn.innerHTML = paper ? ICON_MOON : ICON_SUN; btn.setAttribute("aria-pressed", String(paper)); }
   drawPlot();
@@ -49,10 +74,9 @@ function buildThemeToggle() {
   const topbarRight = document.querySelector(".topbar-right");
   if (!topbarRight || $("theme-toggle-btn")) return;
   const btn = el("button", {
-    id: "theme-toggle-btn", type: "button", className: "preset-btn",
+    id: "theme-toggle-btn", type: "button", className: "preset-btn theme-toggle-btn",
     html: isPaperTheme() ? ICON_MOON : ICON_SUN,
     attrs: { "aria-label": t("themeToggleLabel"), title: t("themeToggleLabel"), "aria-pressed": String(isPaperTheme()) },
-    style: "display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;flex-shrink:0;",
   });
   btn.addEventListener("click", toggleTheme);
   const transport = topbarRight.querySelector(".transport");
@@ -61,13 +85,14 @@ function buildThemeToggle() {
 initTheme();
 
 let wasm = null, metaList = [], currentMeta = null, currentSim = null;
-let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0, lastFpsUiAt = 0;
+let running = true, frameDirty = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0, lastFpsUiAt = 0;
 let plotHistory = [], plotTimes = [], plotKey = null;
 const METRIC_HISTORY_MAX = 300;
 let metricHistory = [], metricHistoryName = null, metricHistoryStep = 0;
-let stageW = 800, stageH = 600, scratchPtr = 0;
+let stageW = 800, stageH = 600, stageDpr = 1, resizeRaf = 0, scratchPtr = 0;
 let paramState = {}, activePresetId = null, urlTimer = null;
-let loopStarted = false, eventsWired = false, helpOverlay = null, lastMetrics = [];
+let loopStarted = false, eventsWired = false, helpOverlay = null, helpPrevFocus = null, lastMetrics = [];
+let mobileRightTab = "tune", touchSecondary = false, pseudoFullscreen = false;
 
 const els = {
   canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
@@ -79,6 +104,12 @@ const els = {
   simDescription: $("sim-description"), btnPlay: $("btn-play"), btnStep: $("btn-step"),
   btnReset: $("btn-reset"), btnFullscreen: $("btn-fullscreen"),
   iconPause: $("icon-pause"), iconPlay: $("icon-play"),
+  mobBtnPlay: $("mob-btn-play"), mobIconPause: $("mob-icon-pause"), mobIconPlay: $("mob-icon-play"),
+  mobPlayLabel: $("mob-play-label"), mobBtnReset: $("mob-btn-reset"), mobBtnMore: $("mob-btn-more"),
+  sheetBackdrop: $("mobile-sheet-backdrop"), mobileRightTabs: $("mobile-right-tabs"),
+  btnCloseSims: $("btn-close-sims"), btnCloseControls: $("btn-close-controls"), btnExpandControls: $("btn-expand-controls"),
+  btnTouchSecondary: $("btn-touch-secondary"), btnTouchZoomIn: $("btn-touch-zoom-in"),
+  btnTouchZoomOut: $("btn-touch-zoom-out"), btnExitFullscreen: $("btn-exit-fullscreen"),
   commandPalette: $("command-palette"), commandPaletteDialog: $("command-palette-dialog"),
   commandPaletteInput: $("command-palette-input"), commandPaletteList: $("command-palette-list"),
   commandPaletteEmpty: $("command-palette-empty"), commandPaletteBtn: $("command-palette-btn"),
@@ -109,15 +140,15 @@ const memoryU8 = (ptr, len) => new Uint8Array(wasm.memory.buffer, ptr, len);
 const memoryF32 = (ptr, len) => new Float32Array(wasm.memory.buffer, ptr, len);
 
 function writeScratch(str) {
-  const bytes = new TextEncoder().encode(str);
+  const bytes = textEncoder.encode(str);
   const len = Math.min(bytes.length, wasm.aether_scratch_len());
   memoryU8(scratchPtr, len).set(bytes.subarray(0, len));
   return len;
 }
-const setParamF64 = (key, val) => wasm.aether_set_param_f64(scratchPtr, writeScratch(key), val);
-const setParamBool = (key, val) => wasm.aether_set_param_bool(scratchPtr, writeScratch(key), val ? 1 : 0);
+const setParamF64 = (key, val) => { wasm.aether_set_param_f64(scratchPtr, writeScratch(key), val); frameDirty = true; };
+const setParamBool = (key, val) => { wasm.aether_set_param_bool(scratchPtr, writeScratch(key), val ? 1 : 0); frameDirty = true; };
 function setParamStr(key, val) {
-  const kb = new TextEncoder().encode(key), vb = new TextEncoder().encode(val);
+  const kb = textEncoder.encode(key), vb = textEncoder.encode(val);
   const max = wasm.aether_scratch_len();
   const klen = Math.min(kb.length, max);
   const vlen = Math.min(vb.length, Math.max(0, max - klen));
@@ -125,8 +156,9 @@ function setParamStr(key, val) {
   buf.set(kb.subarray(0, klen), 0);
   buf.set(vb.subarray(0, vlen), klen);
   wasm.aether_set_param_str(scratchPtr, klen, scratchPtr + klen, vlen);
+  frameDirty = true;
 }
-const applyPreset = (id) => wasm.aether_apply_preset(scratchPtr, writeScratch(id));
+const applyPreset = (id) => { wasm.aether_apply_preset(scratchPtr, writeScratch(id)); frameDirty = true; };
 
 function hideLoading() {
   els.loading.classList.add("hidden");
@@ -155,20 +187,32 @@ async function initWasm() {
   if (typeof instance.exports?.aether_create !== "function") throw new Error("Invalid WASM module: missing aether exports");
   wasm = instance.exports;
   scratchPtr = wasm.aether_scratch_ptr();
-  metaList = JSON.parse(new TextDecoder().decode(memoryU8(wasm.aether_list_meta_ptr(), wasm.aether_list_meta_len())));
+  metaList = JSON.parse(textDecoder.decode(memoryU8(wasm.aether_list_meta_ptr(), wasm.aether_list_meta_len())));
   if (!Array.isArray(metaList) || !metaList.length) throw new Error("Simulation metadata is empty");
   hideLoading();
 }
 
-function resizeCanvas() {
-  const rect = els.stage.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  stageW = Math.max(200, Math.floor(rect.width));
-  stageH = Math.max(200, Math.floor(rect.height));
-  els.canvas.width = Math.floor(stageW * dpr);
-  els.canvas.height = Math.floor(stageH * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+function resizeCanvas(force = false) {
+  const rect = els.canvas.getBoundingClientRect();
+  const rawW = rect.width > 0 ? rect.width : els.stage.clientWidth;
+  const rawH = rect.height > 0 ? rect.height : els.stage.clientHeight;
+  const nextW = Math.max(120, Math.floor(rawW));
+  const nextH = Math.max(120, Math.floor(rawH));
+  const dprCap = isCompactViewport() ? 1.5 : 2;
+  const nextDpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  if (!force && nextW === stageW && nextH === stageH && nextDpr === stageDpr && els.canvas.width === Math.floor(nextW * nextDpr)) return;
+  stageW = nextW;
+  stageH = nextH;
+  stageDpr = nextDpr;
+  els.canvas.width = Math.floor(stageW * stageDpr);
+  els.canvas.height = Math.floor(stageH * stageDpr);
+  ctx.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
   if (wasm) wasm.aether_resize(stageW, stageH);
+  frameDirty = true;
+}
+function scheduleResizeCanvas() {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resizeCanvas(false); });
 }
 
 function buildSidebarSearch() {
@@ -176,11 +220,8 @@ function buildSidebarSearch() {
   const rail = document.querySelector(".rail-left");
   if (!rail || !els.simList) return;
   const input = el("input", {
-    id: "sim-search", type: "search",
+    id: "sim-search", type: "search", className: "sim-search-input",
     attrs: { placeholder: t("searchPlaceholder"), "aria-label": t("searchAria") },
-    style: "display:block;width:calc(100% - 16px);margin:0 8px 6px;padding:6px 8px;" +
-      "background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong);" +
-      "border-radius:var(--radius);font-family:var(--font-sans);font-size:12px;",
   });
   input.addEventListener("input", () => filterSimList(input.value));
   els.simList.parentNode.insertBefore(input, els.simList);
@@ -241,7 +282,6 @@ function buildFavFilterToggle() {
     id: "fav-filter-btn", type: "button", className: "preset-btn fav-filter-toggle",
     html: `${ICON_STAR}<span>${t("favoritesOnly")}</span>`,
     attrs: { "aria-label": t("favoritesOnly"), title: t("favoritesOnlyTitle"), "aria-pressed": "false" },
-    style: "display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 16px);margin:0 8px 6px;padding:5px 8px;font-size:11.5px;",
   });
   btn.addEventListener("click", toggleFavFilter);
   if (search) search.parentNode.insertBefore(btn, search.nextSibling);
@@ -258,7 +298,10 @@ function renderSimList() {
     for (const m of items) {
       const btn = el("button", { className: "sim-item" + (m.id === currentSim ? " active" : "") }, el("span", { text: simText(m).name }), el("span", { className: "sim-item-dot" }));
       btn.dataset.simId = m.id;
-      btn.addEventListener("click", () => selectSim(m.id));
+      btn.addEventListener("click", () => {
+        selectSim(m.id);
+        if (isCompactViewport()) setRailCollapsed("rail-left", true);
+      });
       els.simList.appendChild(btn);
     }
   };
@@ -329,15 +372,14 @@ function buildExportGroup() {
     if (file) await importStateFile(file);
   });
   const mkBtn = (id, label, icon, handler) => {
-    const btn = el("button", { id, type: "button", className: "preset-btn", html: `${icon}<span>${label}</span>`,
-      style: "flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;padding:6px 10px;" });
+    const btn = el("button", { id, type: "button", className: "preset-btn export-action-btn", html: `${icon}<span>${label}</span>` });
     btn.addEventListener("click", handler);
     return btn;
   };
   let actions = rail.querySelector(".export-actions");
   if (!actions) {
-    actions = el("div", { className: "export-actions", style: "padding:0;" });
-    const section = el("section", { id: "export-panel", className: "panel-block" }, el("div", { className: "block-title", text: t("export") }), actions);
+    actions = el("div", { className: "export-actions" });
+    const section = el("section", { id: "export-panel", className: "panel-block", attrs: { "data-mobile-tab": "tools" } }, el("div", { className: "block-title", text: t("export") }), actions);
     const desc = rail.querySelector(".desc-block");
     if (desc) rail.insertBefore(section, desc); else rail.appendChild(section);
   }
@@ -448,13 +490,14 @@ async function copyURL() {
   let ok = false;
   try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(shareUrl); ok = true; } } catch {}
   if (!ok) {
-    const ta = el("textarea", { style: "position:fixed;left:-9999px;top:0;" });
+    const ta = el("textarea", { attrs: { readonly: "" }, style: "position:fixed;left:-9999px;top:0;font-size:16px;" });
     ta.value = shareUrl; document.body.appendChild(ta); ta.select();
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
   }
   const label = $("copy-url-btn")?.querySelector("span");
   if (label) { const prev = label.textContent; label.textContent = ok ? t("copied") : t("copyFailed"); setTimeout(() => { label.textContent = prev; }, 1400); }
+  showToast(ok ? t("shareCopied") : t("copyFailed"), !ok);
   return ok;
 }
 async function shareLink() {
@@ -465,27 +508,24 @@ async function shareLink() {
     btn.textContent = ok ? t("copied") : t("copyFailed");
     setTimeout(() => { btn.textContent = prev; }, 1400);
   }
-  showToast(ok ? t("shareCopied") : t("copyFailed"), !ok);
   return ok;
 }
 let toastNode = null, toastTimer = null;
 function showToast(msg, isError = false) {
   if (!toastNode) {
-    toastNode = el("div", { id: "aether-toast", className: "toast", attrs: { role: "status", "aria-live": "polite" },
-      style: "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;padding:8px 14px;border-radius:var(--radius,6px);background:var(--surface,#14181c);border:1px solid var(--line-strong,#333);color:var(--text,#eee);font-family:var(--font-sans,sans-serif);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;transition:opacity .2s;opacity:0;" });
+    toastNode = el("div", { id: "aether-toast", className: "toast", attrs: { role: "status", "aria-live": "polite" } });
     document.body.appendChild(toastNode);
   }
   toastNode.textContent = msg;
-  toastNode.style.borderColor = isError ? "var(--terracotta,#c8553d)" : "var(--copper,#e0a458)";
-  toastNode.style.opacity = "1";
+  toastNode.classList.toggle("error", Boolean(isError));
+  toastNode.classList.add("visible");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { if (toastNode) toastNode.style.opacity = "0"; }, 1800);
+  toastTimer = setTimeout(() => { if (toastNode) toastNode.classList.remove("visible"); }, isError ? 3000 : 1900);
 }
 function buildCopyMetricsButton() {
   if ($("copy-metrics-btn") || !els.plotHeader?.parentNode) return;
-  const btn = el("button", { id: "copy-metrics-btn", type: "button", className: "preset-btn",
-    attrs: { title: t("copyMetricsTitle"), "aria-label": t("copyMetricsTitle") },
-    style: "display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;padding:4px 8px;margin:0 0 6px;align-self:flex-start;" },
+  const btn = el("button", { id: "copy-metrics-btn", type: "button", className: "preset-btn copy-metrics-btn",
+    attrs: { title: t("copyMetricsTitle"), "aria-label": t("copyMetricsTitle") } },
     el("span", { text: t("copyMetrics") }));
   btn.addEventListener("click", copyMetricsCsv);
   els.plotHeader.insertAdjacentElement("afterend", btn);
@@ -498,7 +538,7 @@ async function copyMetricsCsv() {
   let ok = false;
   try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(csv); ok = true; } } catch {}
   if (!ok) {
-    const ta = el("textarea", { style: "position:fixed;left:-9999px;top:0;" });
+    const ta = el("textarea", { attrs: { readonly: "" }, style: "position:fixed;left:-9999px;top:0;font-size:16px;" });
     ta.value = csv; document.body.appendChild(ta); ta.select();
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
@@ -716,33 +756,33 @@ function renderNotebook() {
   if (!list) return;
   const items = loadNotebook();
   list.innerHTML = "";
-  if (!items.length) { list.appendChild(el("div", { text: t("noSnapshots"), style: "font-size:11.5px;color:var(--muted);padding:4px 0;" })); return; }
-  const btn = (text, fn, attrs) => { const b = el("button", { type: "button", className: "preset-btn", text, attrs, style: "font-size:10.5px;padding:3px 6px;" }); b.addEventListener("click", fn); return b; };
+  if (!items.length) { list.appendChild(el("div", { className: "notebook-empty", text: t("noSnapshots") })); return; }
+  const btn = (text, fn, attrs) => { const b = el("button", { type: "button", className: "preset-btn notebook-item-btn", text, attrs }); b.addEventListener("click", fn); return b; };
   for (const item of items) {
     const meta = metaList.find((m) => m.id === item.sim);
     const title = meta ? simText(meta).name : (item.simName || item.sim || t("snapshot"));
-    const info = el("div", { style: "min-width:0;flex:1;" },
-      el("div", { text: title, style: "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" }),
-      el("div", { text: item.timestamp ? new Date(item.timestamp).toLocaleString() : "", style: "color:var(--muted);font-size:10.5px;" }));
-    list.appendChild(el("div", { className: "notebook-item", style: "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11px;" },
-      info, el("div", { style: "display:flex;gap:4px;flex-shrink:0;" },
-        btn(t("restore"), () => restoreSnapshot(item)),
-        btn(t("delete"), () => saveNotebook(loadNotebook().filter((x) => x.id !== item.id)), { "aria-label": t("deleteSnapshotAria") }))));
+    const info = el("div", { className: "notebook-item-info" },
+      el("div", { className: "notebook-item-title", text: title }),
+      el("div", { className: "notebook-item-time", text: item.timestamp ? new Date(item.timestamp).toLocaleString() : "" }));
+    list.appendChild(el("div", { className: "notebook-item" },
+      info, el("div", { className: "notebook-item-actions" },
+        btn(t("restore"), () => restoreSnapshot(item), { "data-action": "restore" }),
+        btn(t("delete"), () => saveNotebook(loadNotebook().filter((x) => x.id !== item.id)), { "data-action": "delete", "aria-label": t("deleteSnapshotAria") }))));
   }
 }
 function buildNotebookSection() {
   const rail = document.querySelector(".rail-right");
   if (!rail || $("notebook-panel")) return;
-  const mk = (id, label, fn) => { const b = el("button", { id, type: "button", className: "preset-btn", text: label, style: "flex:1 1 auto;font-size:11px;padding:6px 8px;" }); b.addEventListener("click", fn); return b; };
+  const mk = (id, label, fn) => { const b = el("button", { id, type: "button", className: "preset-btn notebook-btn", text: label }); b.addEventListener("click", fn); return b; };
   const fileInput = el("input", { id: "notebook-import-file", type: "file", attrs: { accept: "application/json,.json", "aria-label": t("importNotebookAria") }, style: "display:none;" });
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     fileInput.value = "";
     if (file) await importNotebookFile(file);
   });
-  const section = el("section", { id: "notebook-panel", className: "panel-block" },
+  const section = el("section", { id: "notebook-panel", className: "panel-block", attrs: { "data-mobile-tab": "tools" } },
     el("div", { className: "block-title", text: t("labNotebook") }),
-    el("div", { className: "notebook-actions", style: "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" },
+    el("div", { className: "notebook-actions" },
       mk("notebook-save-btn", t("saveSnapshot"), saveSnapshot),
       mk("notebook-export-btn", t("exportNotebook"), exportNotebook),
       mk("notebook-import-btn", t("importNotebook"), () => fileInput.click()),
@@ -799,7 +839,7 @@ function selectSim(id, opts = {}) {
   colormapId = cmIdx >= 0 ? cmIdx : Math.max(0, COLORMAPS.indexOf(meta.defaultColormap || "viridis"));
   els.colormapSelect.value = COLORMAPS[colormapId];
   document.querySelectorAll(".sim-item").forEach((n) => n.classList.toggle("active", n.dataset.simId === meta.id));
-  renderPresets(); renderControls(); renderExplanation(); updateMetrics(true); scheduleUrlUpdate();
+  renderPresets(); renderControls(); renderExplanation(); frameDirty = true; updateMetrics(true); scheduleUrlUpdate();
   return true;
 }
 
@@ -1072,7 +1112,7 @@ function updateMetrics(force = false) {
   const now = performance.now();
   if (!force && now - lastMetricsAt < 160) return;
   lastMetricsAt = now;
-  const text = new TextDecoder().decode(memoryU8(wasm.aether_metrics_ptr(), wasm.aether_metrics_len()));
+  const text = textDecoder.decode(memoryU8(wasm.aether_metrics_ptr(), wasm.aether_metrics_len()));
   let data;
   try { data = JSON.parse(text); } catch { return; }
   const metrics = data.metrics || [];
@@ -1096,6 +1136,7 @@ function updateMetrics(force = false) {
       }
     }
   }
+  const rightVisible = !document.getElementById("rail-right")?.classList.contains("rail-collapsed");
   if (data.plotKey && typeof data.plotValue === "number") {
     plotKey = data.plotKey;
     plotHistory.push(data.plotValue);
@@ -1106,24 +1147,20 @@ function updateMetrics(force = false) {
       metricHistoryStep += 1;
       metricHistory.push({ step: metricHistoryStep, metric: metricHistoryName, value: data.plotValue });
       if (metricHistory.length > METRIC_HISTORY_MAX) metricHistory.shift();
-      drawMetricHistory();
+      if (rightVisible) drawMetricHistory();
     }
     updatePlotHeader(metricLabel(plotKey), fmtNum(data.plotValue));
-    drawPlot();
+    if (rightVisible) drawPlot();
   } else {
     updatePlotHeader(null, "");
   }
 }
 
 function drawPlot() {
+  if (!els.plotCanvas || els.plotCanvas.hidden || els.plotCanvas.offsetParent === null) return;
+  if (!plotThemeCache) refreshPlotThemeCache();
   const w = els.plotCanvas.width, h = els.plotCanvas.height;
-  const cs = getComputedStyle(document.documentElement);
-  const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
-  const paper = isPaperTheme();
-  const bg = v("--plot-bg", v("--surface", paper ? "#f4efe4" : "#0b0e11"));
-  const grid = v("--plot-grid", v("--line", paper ? "rgba(42, 36, 28, 0.16)" : "rgba(154, 164, 160, 0.14)"));
-  const line = v("--plot-line", v("--cyanotype", paper ? "#1f6f8b" : "#6fb3c8"));
-  const label = v("--muted", paper ? "rgba(42, 36, 28, 0.85)" : "rgba(154, 164, 160, 0.85)");
+  const { plotBg: bg, plotGrid: grid, plotLine: line, plotLabel: label } = plotThemeCache;
   plotCtx.clearRect(0, 0, w, h);
   plotCtx.fillStyle = bg; plotCtx.fillRect(0, 0, w, h);
   plotCtx.strokeStyle = grid; plotCtx.lineWidth = 1;
@@ -1158,14 +1195,11 @@ function resetMetricHistory() {
 
 function drawMetricHistory() {
   if (!metricHistoryCtx || !els.metricHistoryCanvas) return;
+  if (els.metricHistoryEmpty) els.metricHistoryEmpty.hidden = metricHistory.length > 0;
+  if (els.metricHistoryCanvas.hidden || els.metricHistoryCanvas.offsetParent === null) return;
+  if (!plotThemeCache) refreshPlotThemeCache();
   const w = els.metricHistoryCanvas.width, h = els.metricHistoryCanvas.height;
-  const cs = getComputedStyle(document.documentElement);
-  const v = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
-  const paper = isPaperTheme();
-  const bg = v("--ink", paper ? "#f2ede2" : "#111417");
-  const grid = v("--line", paper ? "rgba(42, 36, 28, 0.18)" : "rgba(154, 164, 160, 0.16)");
-  const line = v("--cyanotype", paper ? "#226c82" : "#6fb3c8");
-  const label = v("--muted", paper ? "#5d6668" : "#9aa4a0");
+  const { histBg: bg, histGrid: grid, histLine: line, histLabel: label } = plotThemeCache;
   metricHistoryCtx.clearRect(0, 0, w, h);
   metricHistoryCtx.fillStyle = bg;
   metricHistoryCtx.fillRect(0, 0, w, h);
@@ -1238,26 +1272,130 @@ function exportMetricHistoryCsv() {
   return true;
 }
 
+function syncPlayUi() {
+  // SVGElement does not reflect HTMLElement.prototype.hidden; toggle the DOM attribute directly.
+  els.iconPause?.toggleAttribute("hidden", !running);
+  els.iconPlay?.toggleAttribute("hidden", running);
+  els.mobIconPause?.toggleAttribute("hidden", !running);
+  els.mobIconPlay?.toggleAttribute("hidden", running);
+  if (els.mobPlayLabel) els.mobPlayLabel.textContent = running ? t("mobilePause") : t("mobilePlay");
+  els.mobBtnPlay?.setAttribute("aria-pressed", String(running));
+}
 function togglePlay() {
   running = !running;
-  els.iconPause.hidden = !running;
-  els.iconPlay.hidden = running;
+  syncPlayUi();
+  frameDirty = true;
 }
 function resetSim() {
   if (!wasm) return;
-  wasm.aether_reset(); plotHistory = []; plotTimes = []; resetMetricHistory(); updateMetrics(true);
+  wasm.aether_reset(); plotHistory = []; plotTimes = []; resetMetricHistory(); frameDirty = true; updateMetrics(true);
 }
 function stepOnce() {
   if (!wasm) return;
-  wasm.aether_step(1 / 60); renderFrame(); updateMetrics(true);
+  wasm.aether_step(1 / 60); frameDirty = true; renderFrame(); updateMetrics(true);
+}
+function syncSheetBackdrop() {
+  if (!els.sheetBackdrop) return;
+  const compact = isCompactViewport();
+  const leftOpen = compact && !$("rail-left")?.classList.contains("rail-collapsed");
+  const rightRail = $("rail-right");
+  const rightExpandedOpen = compact && rightRail && !rightRail.classList.contains("rail-collapsed") && rightRail.classList.contains("sheet-expanded");
+  const show = Boolean(leftOpen || rightExpandedOpen);
+  els.sheetBackdrop.hidden = !show;
+  els.sheetBackdrop.classList.toggle("visible", show);
+}
+function setMobileRightTab(tab) {
+  const valid = ["tune", "data", "learn", "tools"];
+  mobileRightTab = valid.includes(tab) ? tab : "tune";
+  const right = $("rail-right");
+  if (right) right.dataset.mobileTab = mobileRightTab;
+  els.mobileRightTabs?.querySelectorAll(".sheet-tab").forEach((btn) => {
+    const on = btn.dataset.tab === mobileRightTab;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", String(on));
+  });
+  if (mobileRightTab === "data") {
+    requestAnimationFrame(() => { drawPlot(); drawMetricHistory(); });
+  }
+}
+function setControlsExpanded(expanded) {
+  const right = $("rail-right");
+  if (!right) return;
+  const on = Boolean(expanded);
+  right.classList.toggle("sheet-expanded", on);
+  if (els.btnExpandControls) {
+    els.btnExpandControls.setAttribute("aria-pressed", String(on));
+    const lbl = on ? t("sheetCollapse") : t("sheetExpand");
+    els.btnExpandControls.setAttribute("aria-label", lbl);
+    els.btnExpandControls.setAttribute("title", lbl);
+  }
+  syncSheetBackdrop();
+}
+function setRailCollapsed(targetId, collapsed) {
+  const rail = document.getElementById(targetId);
+  if (!rail) return;
+  const isCollapsed = Boolean(collapsed);
+  rail.classList.toggle("rail-collapsed", isCollapsed);
+  document.querySelectorAll(`[data-rail-target="${targetId}"]`).forEach((btn) => {
+    btn.setAttribute("aria-expanded", String(!isCollapsed));
+  });
+  if (!isCollapsed && isCompactViewport()) {
+    const otherId = targetId === "rail-left" ? "rail-right" : "rail-left";
+    const other = document.getElementById(otherId);
+    if (other && !other.classList.contains("rail-collapsed")) {
+      other.classList.add("rail-collapsed");
+      document.querySelectorAll(`[data-rail-target="${otherId}"]`).forEach((b) => b.setAttribute("aria-expanded", "false"));
+    }
+  }
+  if (isCollapsed && targetId === "rail-right") setControlsExpanded(false);
+  if (!isCollapsed && targetId === "rail-right") {
+    requestAnimationFrame(() => { drawPlot(); drawMetricHistory(); });
+  }
+  syncSheetBackdrop();
+  scheduleResizeCanvas();
 }
 function toggleRail(targetId) {
   const rail = document.getElementById(targetId);
   if (!rail) return;
-  const collapsed = rail.classList.toggle("rail-collapsed");
-  const btn = document.querySelector(`[data-rail-target="${targetId}"]`);
-  if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
-  resizeCanvas();
+  setRailCollapsed(targetId, !rail.classList.contains("rail-collapsed"));
+}
+function closeAllMobileSheets() {
+  if (!isCompactViewport()) return;
+  setRailCollapsed("rail-left", true);
+  setRailCollapsed("rail-right", true);
+}
+function wireSheetSwipe(headerEl, railId) {
+  if (!headerEl) return;
+  let startY = 0, tracking = false;
+  headerEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || e.target.closest("button")) return;
+    startY = e.clientY; tracking = true;
+  });
+  headerEl.addEventListener("pointerup", (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const dy = e.clientY - startY;
+    if (dy > 48) {
+      if (railId === "rail-right" && $("rail-right")?.classList.contains("sheet-expanded")) setControlsExpanded(false);
+      else setRailCollapsed(railId, true);
+    } else if (dy < -42 && railId === "rail-right") {
+      setControlsExpanded(true);
+    }
+  });
+  headerEl.addEventListener("pointercancel", () => { tracking = false; });
+}
+let lastCompactState = null;
+function syncCompactRails(forceInit = false) {
+  const compact = isCompactViewport();
+  if (!forceInit && compact === lastCompactState) return;
+  lastCompactState = compact;
+  if (compact) {
+    setRailCollapsed("rail-left", true);
+    setRailCollapsed("rail-right", true);
+  } else {
+    setRailCollapsed("rail-left", false);
+    setRailCollapsed("rail-right", false);
+  }
 }
 function wireRailToggles() {
   document.querySelectorAll("[data-rail-target]").forEach((btn) => {
@@ -1267,20 +1405,176 @@ function wireRailToggles() {
     btn.setAttribute("aria-expanded", String(!rail.classList.contains("rail-collapsed")));
     btn.addEventListener("click", () => toggleRail(targetId));
   });
+  els.btnCloseSims?.addEventListener("click", () => setRailCollapsed("rail-left", true));
+  els.btnCloseControls?.addEventListener("click", () => setRailCollapsed("rail-right", true));
+  els.btnExpandControls?.addEventListener("click", () => {
+    const right = $("rail-right");
+    setControlsExpanded(!right?.classList.contains("sheet-expanded"));
+  });
+  els.sheetBackdrop?.addEventListener("click", closeAllMobileSheets);
+  els.mobileRightTabs?.addEventListener("click", (e) => {
+    const tabBtn = e.target.closest(".sheet-tab");
+    if (tabBtn?.dataset.tab) setMobileRightTab(tabBtn.dataset.tab);
+  });
+  wireSheetSwipe(document.querySelector('.sheet-header[data-sheet="rail-left"]'), "rail-left");
+  wireSheetSwipe(document.querySelector('.sheet-header[data-sheet="rail-right"]'), "rail-right");
+}
+function syncFullscreenUi() {
+  const active = Boolean(document.fullscreenElement || pseudoFullscreen);
+  document.body.classList.toggle("pseudo-fullscreen", pseudoFullscreen);
+  if (els.btnExitFullscreen) els.btnExitFullscreen.hidden = !active;
+  scheduleResizeCanvas();
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.();
+    return;
+  }
+  if (pseudoFullscreen) {
+    pseudoFullscreen = false;
+    syncFullscreenUi();
+    return;
+  }
+  if (document.fullscreenEnabled && typeof els.stage.requestFullscreen === "function" && !isCompactViewport()) {
+    els.stage.requestFullscreen().catch(() => { pseudoFullscreen = true; syncFullscreenUi(); });
+  } else {
+    pseudoFullscreen = true;
+    syncFullscreenUi();
+  }
+}
+function syncVisualViewport() {
+  const h = window.visualViewport?.height || window.innerHeight;
+  document.documentElement.style.setProperty("--vvh", `${Math.round(h)}px`);
+}
+function syncBodyModalLock() {
+  const helpOpen = Boolean(helpOverlay && !helpOverlay.hidden && helpOverlay.style.display !== "none");
+  document.body.classList.toggle("modal-open", Boolean(paletteOpen || helpOpen));
 }
 function loop(ts) {
-  const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
-  lastTs = ts;
-  if (dt > 0) fps = fps * 0.92 + (1 / dt) * 0.08;
-  if (ts - lastFpsUiAt >= 500) {
-    lastFpsUiAt = ts;
-    if (els.fpsVal) els.fpsVal.textContent = String(Math.max(0, Math.round(fps)));
-  }
-  if (wasm && currentMeta) {
-    if (running) wasm.aether_step(dt);
-    renderFrame(); updateMetrics(false);
+  if (!document.hidden) {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
+    lastTs = ts;
+    if (dt > 0) fps = fps * 0.92 + (1 / dt) * 0.08;
+    if (ts - lastFpsUiAt >= 500) {
+      lastFpsUiAt = ts;
+      if (els.fpsVal) els.fpsVal.textContent = String(Math.max(0, Math.round(fps)));
+    }
+    if (wasm && currentMeta) {
+      if (running) {
+        wasm.aether_step(dt);
+        frameDirty = true;
+      }
+      if (frameDirty) {
+        frameDirty = false;
+        renderFrame();
+      }
+      if (running) updateMetrics(false);
+    }
   }
   requestAnimationFrame(loop);
+}
+
+function wireCanvasGestures() {
+  const activePointers = new Map();
+  let primaryId = null;
+  let pinching = false;
+  let pinchRefDist = 0;
+
+  const canvasCoords = (e) => {
+    const r = els.canvas.getBoundingClientRect();
+    const sx = r.width > 0 ? stageW / r.width : 1;
+    const sy = r.height > 0 ? stageH / r.height : 1;
+    return [(e.clientX - r.left) * sx, (e.clientY - r.top) * sy];
+  };
+  const normButtons = (e, kind) => {
+    if (kind === 2) return 0;
+    if (e.pointerType === "touch") return touchSecondary ? 2 : 1;
+    return e.buttons || (kind === 0 ? 1 : 0);
+  };
+  const endPrimaryDrag = (x, y) => {
+    if (primaryId === null) return;
+    primaryId = null;
+    if (wasm) { wasm.aether_pointer(2, x, y, 0); frameDirty = true; }
+  };
+
+  els.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  els.canvas.addEventListener("pointerdown", (e) => {
+    if (!wasm) return;
+    const [x, y] = canvasCoords(e);
+    activePointers.set(e.pointerId, { x, y });
+    try { els.canvas.setPointerCapture(e.pointerId); } catch {}
+    if (activePointers.size === 1) {
+      pinching = false;
+      primaryId = e.pointerId;
+      wasm.aether_pointer(0, x, y, normButtons(e, 0));
+      frameDirty = true;
+    } else if (activePointers.size === 2) {
+      endPrimaryDrag(x, y);
+      pinching = true;
+      const pts = Array.from(activePointers.values());
+      pinchRefDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+    }
+  });
+  els.canvas.addEventListener("pointermove", (e) => {
+    if (!wasm) return;
+    const [x, y] = canvasCoords(e);
+    if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x, y });
+    if (pinching && activePointers.size >= 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (pinchRefDist > 0 && dist > 4) {
+        const ratio = dist / pinchRefDist;
+        if (ratio >= 1.12 || ratio <= 0.89) {
+          const mx = (pts[0].x + pts[1].x) * 0.5;
+          const my = (pts[0].y + pts[1].y) * 0.5;
+          wasm.aether_pointer(3, mx, my, ratio < 1 ? 1 : 0);
+          pinchRefDist = dist;
+          frameDirty = true;
+        }
+      }
+      return;
+    }
+    if (e.pointerType === "mouse" && activePointers.size === 0) {
+      wasm.aether_pointer(1, x, y, e.buttons);
+      if (e.buttons) frameDirty = true;
+      return;
+    }
+    if (e.pointerId === primaryId) {
+      wasm.aether_pointer(1, x, y, normButtons(e, 1));
+      frameDirty = true;
+    }
+  });
+  const finishPointer = (e) => {
+    const prev = activePointers.get(e.pointerId);
+    const [x, y] = prev ? [prev.x, prev.y] : canvasCoords(e);
+    activePointers.delete(e.pointerId);
+    if (e.pointerId === primaryId) endPrimaryDrag(x, y);
+    if (activePointers.size < 2) { pinching = false; pinchRefDist = 0; }
+  };
+  els.canvas.addEventListener("pointerup", finishPointer);
+  els.canvas.addEventListener("pointercancel", finishPointer);
+  els.canvas.addEventListener("lostpointercapture", finishPointer);
+  els.canvas.addEventListener("wheel", (e) => {
+    if (!wasm) return;
+    e.preventDefault();
+    const [x, y] = canvasCoords(e);
+    wasm.aether_pointer(3, x, y, e.deltaY > 0 ? 1 : 0);
+    frameDirty = true;
+  }, { passive: false });
+
+  els.btnTouchSecondary?.addEventListener("click", () => {
+    touchSecondary = !touchSecondary;
+    els.btnTouchSecondary.classList.toggle("active", touchSecondary);
+    els.btnTouchSecondary.setAttribute("aria-pressed", String(touchSecondary));
+  });
+  const triggerCenterZoom = (dir) => {
+    if (!wasm) return;
+    wasm.aether_pointer(3, stageW * 0.5, stageH * 0.5, dir);
+    frameDirty = true;
+  };
+  els.btnTouchZoomIn?.addEventListener("click", () => triggerCenterZoom(0));
+  els.btnTouchZoomOut?.addEventListener("click", () => triggerCenterZoom(1));
+  els.btnExitFullscreen?.addEventListener("click", toggleFullscreen);
 }
 
 function wireEvents() {
@@ -1291,6 +1585,7 @@ function wireEvents() {
   $("share-link-btn")?.addEventListener("click", shareLink);
   els.toolbarExportPngBtn?.addEventListener("click", exportPNG);
   els.commandPaletteBtn?.addEventListener("click", () => toggleCommandPalette());
+  els.mobBtnMore?.addEventListener("click", () => toggleCommandPalette());
   els.commandPaletteClose?.addEventListener("click", () => closeCommandPalette());
   els.commandPalette?.addEventListener("click", (e) => { if (e.target === els.commandPalette) closeCommandPalette(); });
   els.commandPaletteInput?.addEventListener("input", () => {
@@ -1300,27 +1595,34 @@ function wireEvents() {
   });
   els.metricHistoryCsvBtn?.addEventListener("click", exportMetricHistoryCsv);
   wireRailToggles();
-  els.simSelect.addEventListener("change", () => selectSim(els.simSelect.value));
+  els.simSelect.addEventListener("change", () => {
+    selectSim(els.simSelect.value);
+    if (isCompactViewport()) setRailCollapsed("rail-left", true);
+  });
   els.btnPlay.addEventListener("click", togglePlay);
+  els.mobBtnPlay?.addEventListener("click", togglePlay);
   els.btnStep.addEventListener("click", stepOnce);
   els.btnReset.addEventListener("click", resetSim);
-  els.btnFullscreen.addEventListener("click", () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else els.stage.requestFullscreen?.();
-  });
+  els.mobBtnReset?.addEventListener("click", resetSim);
+  els.btnFullscreen.addEventListener("click", toggleFullscreen);
   els.colormapSelect.addEventListener("change", () => {
     colormapId = Math.max(0, COLORMAPS.indexOf(els.colormapSelect.value));
+    frameDirty = true;
     scheduleUrlUpdate();
   });
-  els.canvas.addEventListener("pointerdown", (e) => wasm?.aether_pointer(0, e.offsetX, e.offsetY, e.buttons));
-  els.canvas.addEventListener("pointermove", (e) => wasm?.aether_pointer(1, e.offsetX, e.offsetY, e.buttons));
-  els.canvas.addEventListener("pointerup", (e) => wasm?.aether_pointer(2, e.offsetX, e.offsetY, e.buttons));
-  els.canvas.addEventListener("wheel", (e) => {
-    if (!wasm) return;
-    e.preventDefault();
-    wasm.aether_pointer(3, e.offsetX, e.offsetY, e.deltaY > 0 ? 1 : 0);
-  }, { passive: false });
-  window.addEventListener("resize", resizeCanvas);
+  wireCanvasGestures();
+  window.addEventListener("resize", () => { syncVisualViewport(); syncCompactRails(false); scheduleResizeCanvas(); });
+  compactQuery.addEventListener?.("change", () => { syncCompactRails(false); scheduleResizeCanvas(); });
+  if (typeof ResizeObserver === "function" && els.stage) {
+    new ResizeObserver(() => scheduleResizeCanvas()).observe(els.stage);
+  }
+  window.visualViewport?.addEventListener("resize", syncVisualViewport);
+  document.addEventListener("fullscreenchange", syncFullscreenUi);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { lastTs = 0; frameDirty = true; }
+  });
+  syncVisualViewport();
   window.addEventListener("hashchange", () => applyHashState(location.hash));
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -1336,7 +1638,11 @@ function wireEvents() {
       if (e.key === "Tab") { trapPaletteFocus(e); return; }
       return;
     }
-    if (e.key === "Escape" && helpOverlay && helpOverlay.style.display !== "none") { toggleHelp(false); return; }
+    if (e.key === "Escape") {
+      if (helpOverlay && !helpOverlay.hidden && helpOverlay.style.display !== "none") { toggleHelp(false); return; }
+      if (pseudoFullscreen) { toggleFullscreen(); return; }
+      if (isCompactViewport()) { closeAllMobileSheets(); return; }
+    }
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "?") { e.preventDefault(); toggleHelp(); }
@@ -1361,31 +1667,28 @@ function wireEvents() {
   });
 }
 
-const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["L", "Toggle language"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["/", "Focus search"], ["P", "Export PNG"], ["C", "Cycle colormap"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
 function toggleHelp(force) {
   if (!helpOverlay) {
-    const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
-    helpOverlay = el("div", { id: "help-overlay", attrs: { role: "dialog", "aria-modal": "true", "aria-label": t("helpAria") }, style: "position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(11,14,17,.72);" }, body);
-    helpOverlay._body = body;
+    helpOverlay = $("help-overlay");
+    if (!helpOverlay) return;
+    helpOverlay.style.display = "none";
     helpOverlay.addEventListener("click", (e) => { if (e.target === helpOverlay) toggleHelp(false); });
-    document.body.appendChild(helpOverlay);
+    helpOverlay.querySelectorAll("[data-help-close]").forEach((btn) => btn.addEventListener("click", () => toggleHelp(false)));
   }
-  const show = force !== undefined ? Boolean(force) : helpOverlay.style.display === "none";
-  helpOverlay.style.display = show ? "flex" : "none";
-  if (!show) return;
-  const closeBtn = el("button", { type: "button", className: "preset-btn", text: t("helpClose"), style: "margin-top:14px;" });
-  closeBtn.addEventListener("click", () => toggleHelp(false));
-  const heading = (text, mt = 12) => el("div", { text, style: `font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:${mt}px 0 6px;` });
-  helpOverlay._body.replaceChildren(
-    el("div", { text: t("helpTitle"), style: "font-family:var(--font-display);font-size:19px;font-weight:600;margin-bottom:10px;" }),
-    ...HELP_SHORTCUTS.map(([k, d]) => el("div", { style: "display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dotted var(--line);" }, el("kbd", { text: k }), el("span", { text: tShortcut(d), style: "color:var(--muted);text-align:right;" }))),
-    heading(t("helpControlsHeading")),
-    el("div", { text: t("helpControlsText"), style: "color:var(--muted);" }),
-    heading(t("helpPhysicsNote")),
-    el("div", { text: currentMeta?.equation || "", style: "font-family:var(--font-mono);font-size:11.5px;color:var(--cyanotype);margin-bottom:6px;" }),
-    el("div", { text: (currentMeta && simText(currentMeta).description) || els.simDescription.textContent || t("helpSelectSim"), style: "color:var(--muted);" }),
-    closeBtn
-  );
+  const currentlyOpen = !helpOverlay.hidden && helpOverlay.style.display !== "none";
+  const show = force !== undefined ? Boolean(force) : !currentlyOpen;
+  if (show) {
+    helpPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    helpOverlay.hidden = false;
+    helpOverlay.style.display = "flex";
+    helpOverlay.querySelector(".help-dialog")?.focus?.();
+  } else {
+    helpOverlay.hidden = true;
+    helpOverlay.style.display = "none";
+    if (helpPrevFocus && document.contains(helpPrevFocus)) helpPrevFocus.focus?.();
+    helpPrevFocus = null;
+  }
+  syncBodyModalLock();
 }
 let paletteOpen = false, paletteIndex = 0, paletteItems = [], palettePrevFocus = null, paletteQuery = "";
 function toggleMetricsChart() {
@@ -1404,21 +1707,21 @@ function buildPaletteCommands() {
     cmds.push({ kind: "sim", id: meta.id, label: txt.name, sub: txt.category || meta.category, hay, run: () => selectSim(meta.id) });
   }
   const actions = [
-    { id: "export-png", label: t("cmdExportPng"), run: () => exportPNG() },
-    { id: "toggle-language", label: t("cmdToggleLang"), run: () => { toggleLang(); applyLanguage(); } },
-    { id: "export-state", label: t("cmdExportState"), run: () => exportStateJson() },
-    { id: "copy-share-link", label: t("cmdCopyShare"), run: async () => { const ok = await copyURL(); showToast(ok ? t("shareCopied") : t("copyFailed"), !ok); } },
-    { id: "reset-simulation", label: t("cmdResetSim"), run: () => resetSim() },
-    { id: "toggle-theme", label: t("cmdToggleTheme"), run: () => toggleTheme() },
-    { id: "toggle-help", label: t("cmdToggleHelp"), run: () => toggleHelp(true) },
-    { id: "toggle-metrics", label: t("cmdToggleMetrics"), run: () => toggleMetricsChart() },
     { id: "toggle-play", label: t("cmdTogglePlay"), run: () => togglePlay() },
+    { id: "step-once", label: t("cmdStepOnce"), run: () => stepOnce() },
+    { id: "reset-simulation", label: t("cmdResetSim"), run: () => resetSim() },
+    { id: "toggle-fullscreen", label: t("cmdFullscreen"), run: () => toggleFullscreen() },
+    { id: "toggle-language", label: t("cmdToggleLang"), run: () => { toggleLang(); applyLanguage(); } },
+    { id: "toggle-theme", label: t("cmdToggleTheme"), run: () => toggleTheme() },
+    { id: "copy-share-link", label: t("cmdCopyShare"), run: async () => { await copyURL(); } },
+    { id: "export-png", label: t("cmdExportPng"), run: () => exportPNG() },
+    { id: "export-state", label: t("cmdExportState"), run: () => exportStateJson() },
+    { id: "toggle-metrics", label: t("cmdToggleMetrics"), run: () => toggleMetricsChart() },
+    { id: "toggle-help", label: t("cmdToggleHelp"), run: () => toggleHelp(true) },
   ];
   const actionGroup = t("cmdGroupActions");
-  for (const a of actions) {
-    cmds.push({ kind: "action", id: a.id, label: a.label, sub: actionGroup, hay: `${a.label} ${a.id} ${actionGroup}`.toLowerCase(), run: a.run });
-  }
-  return cmds;
+  const actionCmds = actions.map((a) => ({ kind: "action", id: a.id, label: a.label, sub: actionGroup, hay: `${a.label} ${a.id} ${actionGroup}`.toLowerCase(), run: a.run }));
+  return isCompactViewport() ? [...actionCmds, ...cmds] : [...cmds, ...actionCmds];
 }
 function getFilteredPaletteCommands(query) {
   const q = String(query || "").trim().toLowerCase();
@@ -1472,7 +1775,7 @@ function renderCommandPalette() {
       el("span", { className: "command-palette-item-sub", text: cmd.sub || "" })
     );
     btn.addEventListener("click", () => executePaletteItem(i));
-    btn.addEventListener("mousemove", () => { if (paletteIndex !== i) setPaletteIndex(i); });
+    btn.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && paletteIndex !== i) setPaletteIndex(i); });
     group.appendChild(btn);
   });
   syncPaletteActive();
@@ -1509,9 +1812,12 @@ function openCommandPalette() {
   els.commandPalette.hidden = false;
   els.commandPalette.classList.add("open");
   renderCommandPalette();
-  els.commandPaletteInput?.focus();
+  syncVisualViewport();
+  if (coarseQuery.matches) els.commandPaletteDialog?.focus();
+  else els.commandPaletteInput?.focus();
   els.commandPaletteInput?.setAttribute("aria-expanded", "true");
   els.commandPaletteBtn?.setAttribute("aria-expanded", "true");
+  syncBodyModalLock();
 }
 function closeCommandPalette(restoreFocus = true) {
   if (!els.commandPalette || !paletteOpen) return;
@@ -1520,6 +1826,7 @@ function closeCommandPalette(restoreFocus = true) {
   els.commandPalette.classList.remove("open");
   els.commandPaletteInput?.setAttribute("aria-expanded", "false");
   els.commandPaletteBtn?.setAttribute("aria-expanded", "false");
+  syncBodyModalLock();
   if (restoreFocus) {
     const target = palettePrevFocus && document.contains(palettePrevFocus) ? palettePrevFocus : els.commandPaletteBtn;
     target?.focus?.();
@@ -1578,9 +1885,10 @@ function refreshNotebookLabels() {
 }
 function applyLanguage() {
   applyStaticI18n();
+  syncPlayUi();
+  setControlsExpanded($("rail-right")?.classList.contains("sheet-expanded"));
   if (helpOverlay) {
     helpOverlay.setAttribute("aria-label", t("helpAria"));
-    if (helpOverlay.style.display !== "none") toggleHelp(false);
   }
   const search = $("sim-search");
   if (search) { search.placeholder = t("searchPlaceholder"); search.setAttribute("aria-label", t("searchAria")); }
@@ -1654,7 +1962,11 @@ async function boot() {
     );
     return;
   }
-  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); buildFavFilterToggle(); resizeCanvas(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
+  buildSidebarSearch(); buildExportGroup(); buildSelectors(); buildFavToggle(); buildFavFilterToggle(); buildNotebookSection(); buildThemeToggle(); buildCopyMetricsButton();
+  setMobileRightTab("tune");
+  syncCompactRails(true);
+  syncPlayUi();
+  resizeCanvas(true);
   const appliedQuery = applyQueryState();
   if (location.hash.length > 1 || !appliedQuery) applyHashState(location.hash);
   exposeDebugApi();
