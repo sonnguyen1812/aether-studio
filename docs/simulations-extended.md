@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (69 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), and the Wave 19 addition (`slime_mold`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (76 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`), the Wave 17 additions (`porous_flow`, `heat_engine`, `relativity`, with `bloch` implemented), the Wave 18 additions (`spiral_galaxy`, `phyllotaxis`, `phonon_lattice`, `precession`), the Wave 19 addition (`slime_mold`), the Wave 21 additions (`double_pendulum`, `bz_reaction`, `kelvin_helmholtz`), and the Wave 22 additions (`turing`, `hopfield`, `rayleigh_benard`, `ising_3d`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -3756,3 +3756,496 @@ Shuttle streaming & memory modes:
 ### Experiments
 
 - See `docs/experiments.md` (Experiments 89–93) and dedicated references `docs/slime-mold.md` / `docs/slime-mold-vi.md` for network formation, chemotaxis vs salt aversion, maze shortest path, shuttle streaming reversal & sync, and habituation & anticipation.
+
+
+---
+
+## 55. Double Pendulum Chaos (`double_pendulum`)
+
+- **Category**: Mechanics
+- **Render mode**: DrawList (two coupled rods, mass-scaled bobs, fading tip trail)
+
+### Governing Equations
+
+```text
+Coupled Lagrangian double pendulum (angles theta1, theta2 from downward vertical):
+  den = 2 m1 + m2 - m2 cos(2(theta1 - theta2))
+  theta1'' = (-g(2 m1 + m2) sin theta1 - m2 g sin(theta1 - 2 theta2)
+              - 2 sin(theta1 - theta2) m2 (w2^2 l2 + w1^2 l1 cos(theta1 - theta2))) / (l1 den)
+              - damping * w1
+  theta2'' = (2 sin(theta1 - theta2) (w1^2 l1 (m1 + m2) + g(m1 + m2) cos theta1
+              + w2^2 l2 m2 cos(theta1 - theta2))) / (l2 den) - damping * w2
+
+Tip coordinates:
+  x2 = l1 sin(theta1) + l2 sin(theta2)
+  y2 = l1 cos(theta1) + l2 cos(theta2)
+
+Total energy diagnostic:
+  v1 = w1^2 l1^2
+  v2 = v1 + w2^2 l2^2 + 2 l1 l2 w1 w2 cos(theta1 - theta2)
+  KE = 0.5 m1 v1 + 0.5 m2 v2
+  PE = -(m1 + m2) g l1 cos(theta1) - m2 g l2 cos(theta2)
+  E = KE + PE
+```
+
+### Numerical Method
+
+- **Integrator**: Explicit midpoint (RK2) on the 4D state `[theta1, theta2, w1, w2]`, 8 substeps per frame with `h = min(dt * time_scale / 8, 0.01)`.
+- **Trail**: Tip `(x2, y2)` trail retained up to `trail_length` points (capped at 600).
+- **Stability & accuracy**: Fixed 8-substep cap with `h <= 0.01` keeps the chaotic trajectory finite and well-resolved; changing `theta1`, `theta2`, or `seed` resets the simulation and refreshes the `E_0` baseline.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `m1` | Mass 1 | 0.2..5.0 (step 0.1) | 1.0 | kg |
+| `m2` | Mass 2 | 0.2..5.0 (step 0.1) | 1.0 | kg |
+| `l1` | Length 1 | 0.3..2.0 (step 0.05) | 1.0 | m |
+| `l2` | Length 2 | 0.3..2.0 (step 0.05) | 1.0 | m |
+| `gravity` | Gravity | 0.0..20.0 (step 0.1) | 9.81 | m/s² |
+| `damping` | Damping | 0.0..1.0 (step 0.01) | 0.0 | 1/s |
+| `theta1` | Theta 1 | -180..180 (step 1) | 120 | ° |
+| `theta2` | Theta 2 | -180..180 (step 1) | 0 | ° |
+| `trail_length` | Trail Length | 0..600 (step 10) | 240 | points |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Chaotic** (`chaotic`): `theta1 = 2.094 rad (120°)`, `theta2 = 0.0 rad`. Standard chaotic release from near-horizontal.
+- **Small Oscillation** (`periodic_small`): `theta1 = 0.25 rad (~14.3°)`, `theta2 = -0.1 rad (~-5.7°)`. Near-linear periodic regime.
+- **Full Flip** (`flip`): `theta1 = 2.8 rad (~160.4°)`, `theta2 = 0.2 rad (~11.5°)`. Near-inverted release producing full flips.
+- **High Energy** (`high_energy`): `theta1 = 3.05 rad (~174.8°)`, `theta2 = 0.0 rad`. High-energy tumbling.
+- **Near Separatrix** (`near_separatrix`): `theta1 = 2.4 rad (~137.5°)`, `theta2 = 0.0 rad`. Close to the separatrix where small changes alter flip behavior.
+
+### Metrics
+
+- **Energy**: Normalized total energy `E / |E_0|` relative to the reset baseline (primary metric).
+- **Max Angle**: Maximum `max(|theta1|, |theta2|)` reached since reset (rad).
+- **Tip Speed**: `|w1 l1| + |w2 l2|`.
+- **Steps**: Integration steps executed.
+
+### Interaction Tips
+
+- **Left-click**: Applies an angular velocity impulse (`w1 += 1.5`, `w2 -= 1.0`).
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Compare **Small Oscillation**, **Near Separatrix**, and **High Energy**: observe where the motion remains quasi-periodic versus developing sensitivity to initial angles.
+- Set `damping = 0.0` vs `damping = 0.3`: check how `Energy` decays and how quickly `Max Angle` subsides.
+- Vary `m1 / m2` and `l1 / l2` on **Full Flip** and observe how asymmetry changes flip frequency and `Tip Speed`.
+- Left-click mid-run to inject angular momentum and track how `Energy` shifts from `1.0` and subsequent flips reorganize.
+
+---
+
+## 56. Belousov–Zhabotinsky Reaction (`bz_reaction`)
+
+- **Category**: Chemistry
+- **Render mode**: Field (`128 x 128` toroidal grid; RGBA pixels via `fire` colormap; views `both`, `u`, `v`)
+
+### Governing Equations
+
+```text
+Two-variable Oregonator reaction-diffusion on a periodic 128 x 128 grid:
+  du/dt = D_u laplacian(u) + (1 / eps) [ u - u^2 - f v (u - q) / (u + q) ]
+  dv/dt = D_v laplacian(v) + u - v
+where:
+  f = feed_rate,  eps = epsilon,  q = q_param
+  laplacian(u)[x,y] = u[x-1,y] + u[x+1,y] + u[x,y-1] + u[x,y+1] - 4 u[x,y]
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `128 x 128` toroidal domain (`N = 128`).
+- **Integrator**: Explicit Euler with 4 substeps per frame (`total = dt * time_scale * 4`, `h = min(total / 4, 0.08)`), clamping `u` and `v` to `[0.0, 4.0]`.
+- **Rendering**: `write_field` over `[0.0, 1.6]`; `view_mode` selects `both` (`u + 0.6 v`), `u` (activator), or `v` (inhibitor).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `feed_rate` | Feed Rate ε | 0.02..0.20 (step 0.005) | 0.08 | — |
+| `epsilon` | Time Scale ε | 0.005..0.08 (step 0.005) | 0.02 | — |
+| `q_param` | Oregonator q | 0.0005..0.01 (step 0.0005) | 0.002 | — |
+| `diff_u` | Diffusion u | 0.05..0.5 (step 0.01) | 0.2 | — |
+| `diff_v` | Diffusion v | 0.0..0.2 (step 0.01) | 0.08 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | both, u, v | both | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Spiral Wave** (`spiral_wave`): Half-line `u = 1.0` left of center (`y = cy`) and inhibitor seed `v = 0.5` in the lower-right quadrant (`x >= cx, y > cy`), breaking into rotating spiral waves.
+- **Target Waves** (`target_waves`): Vertical line `u = 1.0` along `x = cx, y >= cy`, radiating concentric target waves.
+- **Turbulence** (`turbulence`): Random initial `u ∈ [0, 1]`, `v ∈ [0, 0.5]` via seeded RNG, showing spatiotemporal chaos.
+- **Broken Wave** (`broken_wave`): Half-line plus lower-right inhibitor quadrant seed (same geometry as `spiral_wave`) producing broken wavefronts.
+- **Pacemaker** (`pacemaker`): Single excited center cell `u(cx, cy) = 1.0` emitting periodic circular wave trains.
+
+### Metrics
+
+- **Excited Fraction**: Fraction of grid cells with `u > 0.5` (primary metric).
+- **Mean Inhibitor**: Spatial mean of inhibitor `v`.
+- **Steps**: Total step calls executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Excites a `3 x 3` block (`u = 1.0`).
+- **Right-click / drag**: Sets inhibitor `v = 0.8` in a `3 x 3` block.
+- Switch `View Mode` between `both`, `u`, and `v` to separate the propagating activator front from the trailing refractory tail.
+
+### Experiments
+
+- Compare **Spiral Wave** (`spiral_wave`) and **Target Waves** (`target_waves`): explain why symmetry breaking creates rotating spirals versus concentric rings.
+- Sweep `diff_u` (`0.1` to `0.5`) and `feed_rate` (`0.04` to `0.14`): observe how wave speed, spiral core spacing, and **Excited Fraction** respond.
+- Use `view_mode = u` vs `v` on **Pacemaker** or **Spiral Wave** to see the refractory wake (`v`) trailing behind each excited pulse (`u`).
+- In **Turbulence**, right-drag `v = 0.8` (inhibitor) across an active wavefront to break or pin a spiral, and left-drag `u = 1.0` to nucleate a new pacemaker.
+
+---
+
+## 57. Kelvin–Helmholtz Instability (`kelvin_helmholtz`)
+
+- **Category**: Fluid
+- **Render mode**: DrawList (regularized 2D point vortices colored orange/red for positive and blue for negative circulation, radius scaled by `|g|`)
+
+### Governing Equations
+
+```text
+Biot-Savart 2D point-vortex dynamics with regularized cores:
+  dx_i/dt = -(1 / 2 pi) sum_{j != i} Gamma_j (y_i - y_j) / r_{ij}^2
+  dy_i/dt =  (1 / 2 pi) sum_{j != i} Gamma_j (x_i - x_j) / r_{ij}^2
+  r_{ij}^2 = (x_i - x_j)^2 + (y_i - y_j)^2 + eps^2,  eps^2 = 0.002 + 0.02 * viscosity
+
+Sheet initialization:
+  x_i = (i / n - 0.5) * 1.6,   Gamma_i = (+/-) shear / (0.5 n)
+  y_i = amp * sin(2 pi x_i / 0.8) + noise * amp * 0.5
+
+Diagnostics:
+  Enstrophy = sum_i Gamma_i^2,   Circulation proxy = sqrt(Enstrophy)
+```
+
+### Numerical Method
+
+- **Integrator**: Explicit Euler with `h = dt * time_scale * 0.25`, `O(N^2)` Biot-Savart sum, and per-step displacement clamped to `±0.2`.
+- **Double shear**: `double_shear` appends a second counter-signed vortex row at `y ≈ 0.7` with `n2 = max(n / 2, 8)` vortices.
+- **Default colormap**: `coolwarm`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `vortex_count` | Vortex Count | 64..600 (step 16) | 240 | — |
+| `shear` | Shear Strength | 0.2..3.0 (step 0.05) | 1.0 | — |
+| `perturbation` | Perturbation | 0.0..0.5 (step 0.01) | 0.08 | — |
+| `viscosity` | Viscosity | 0.0..0.2 (step 0.005) | 0.02 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | vorticity, particles | vorticity | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+### Presets
+
+- **Classic Roll-Up** (`classic`): `shear = 1.0`, `perturbation = 0.08`. Baseline sinusoidal vortex sheet rolling into billows.
+- **Double Shear** (`double_shear`): Classic sheet plus a second opposite-sign row at `y ≈ 0.7`, demonstrating interacting shear layers and vortex pairing.
+- **Strong Shear** (`strong_shear`): `shear = 2.0`, `perturbation = 0.12`. Faster roll-up and stronger merging.
+- **Low Noise** (`low_noise`): `perturbation = 0.02`. Near-laminar sheet with delayed billow onset.
+- **Turbulent** (`turbulent`): `perturbation = 0.25`, `viscosity = 0.01`. Rapid multi-vortex interaction and merging.
+
+### Metrics
+
+- **Enstrophy**: Sum of squared vortex strengths `Σ Γ_i²` (primary metric).
+- **Circulation**: `sqrt(Σ Γ_i²)` (circulation diagnostic).
+- **Vortices**: Current vortex count (increases with pointer injection).
+- **Steps**: Integration steps executed.
+
+### Interaction Tips
+
+- **Left-click**: Injects a new positive vortex (`g = 0.05 * shear`) at the cursor world position.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Compare **Low Noise** (`perturbation = 0.02`) with **Strong Shear** (`shear = 2.0, perturbation = 0.12`): observe how perturbation amplitude and shear strength control the onset of billow roll-up.
+- Vary `viscosity` from `0.0` to `0.2`: watch how core regularization smooths vortex sheets and delays close pairings.
+- In **Double Shear**, track how vortices from the two counter-signed rows interact and pair up, and compare with **Classic Roll-Up**.
+- Left-click to inject extra vortices into the shear layer and watch `Vortices` and `Enstrophy` change while new billows form.
+
+---
+
+## 58. Turing Patterns (Morphogenesis) (`turing`)
+
+- **Category**: Biology
+- **Render mode**: Field (`128 x 128` toroidal grid; RGBA pixels via `viridis` colormap; views `both`, `a`, `h`)
+
+### Governing Equations
+
+```text
+Gierer–Meinhardt activator–inhibitor reaction–diffusion on a periodic 128 x 128 grid:
+  da/dt = D_a laplacian(a) + rho * (a^2 / h) / (1 + sat * a^2) - mu_a * a
+  dh/dt = D_h laplacian(h) + rho * a^2 - mu_h * h
+where:
+  rho = feed_rate,  mu_a = decay_rate,  mu_h = 1.5 * decay_rate
+  D_a = diff_a,  D_h = diff_h,  sat = saturation
+  laplacian(a)[x,y] = a[x-1,y] + a[x+1,y] + a[x,y-1] + a[x,y+1] - 4 a[x,y]
+```
+
+### Numerical Method
+
+- **Grid**: Fixed `128 x 128` toroidal domain (`N = 128`); 5-point periodic finite-difference Laplacian.
+- **Integrator**: Explicit Euler with `h = min(dt * time_scale * 3.0, 0.3)` per frame; `a` is clamped to `[0, 20]` and `h` to `[0, 40]` (`h` floored at `0.05` inside the `a^2 / h` production term).
+- **Initialization**: Homogeneous steady state perturbed by seeded random noise (`a = 1 + 0.08 u`, `h = 1 + 0.08 v`, `u, v in [-0.5, 0.5]`) to seed symmetry breaking.
+- **Stability & accuracy**: Long-range inhibition must outrun short-range activation (`D_h > D_a`) for diffusion-driven instability to amplify perturbations into finite-wavelength spots, stripes, or labyrinthine patterns. Explicit `h <= 0.3` keeps the 2D diffusion update stable.
+- **Rendering**: `write_field` over `[0.0, min(max_field, 8.0)]`; `view_mode` selects `both` (`a + 0.3 h`), `a`, or `h`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `feed_rate` | Production rate | 0.01..0.2 (step 0.005) | 0.08 | — |
+| `decay_rate` | Decay rate | 0.005..0.1 (step 0.005) | 0.03 | — |
+| `diff_a` | Activator diffusion | 0.02..0.5 (step 0.01) | 0.15 | — |
+| `diff_h` | Inhibitor diffusion | 0.2..2.0 (step 0.05) | 0.8 | — |
+| `saturation` | Saturation | 0.0..0.2 (step 0.01) | 0.05 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | both, a, h | both | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `seed` triggers `reset()`.
+
+### Presets
+
+- **Spots** (`spots`): `feed_rate = 0.08`, `decay_rate = 0.03`, `diff_a = 0.15`, `diff_h = 0.8`. Isolated activator spots across the domain.
+- **Stripes** (`stripes`): `feed_rate = 0.06`, `decay_rate = 0.025`, `diff_a = 0.12`, `diff_h = 0.6`. Parallel stripe bands.
+- **Labyrinth** (`labyrinth`): `feed_rate = 0.08`, `decay_rate = 0.03`, `diff_a = 0.15`, `diff_h = 0.9`. Interconnected labyrinthine ridges.
+- **Inverted Holes** (`holes`): `feed_rate = 0.10`, `decay_rate = 0.04`, `diff_a = 0.18`, `diff_h = 1.0`. High-activator background punctured by regular holes.
+- **Self-Replication** (`self_rep`): `feed_rate = 0.14`, `decay_rate = 0.035`, `diff_a = 0.25`, `diff_h = 1.2`. Localized spots that broaden and split into daughter spots.
+
+### Metrics
+
+- **Pattern Contrast**: Normalized peak-to-trough contrast `(max(a) - min(a)) / (max(a) + min(a) + 1e-6)` (primary metric).
+- **Activator Mass**: Spatial mean of activator `a`.
+- **Steps**: Total reaction–diffusion steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Sets a `4 x 4` patch to activator `a = 3.0`.
+- **Right-click / drag**: Sets a `4 x 4` patch to inhibitor `h = 4.0`.
+- Switch `View Mode` between `both`, `a`, and `h` to compare activator peaks against inhibitor troughs.
+
+### Experiments
+
+- Compare **Spots**, **Stripes**, and **Labyrinth** to see how `feed_rate`, `decay_rate`, and the `diff_h / diff_a` ratio select pattern geometry.
+- Sweep `feed_rate` and `decay_rate` with `saturation` fixed (`0.05`): observe transitions from steady homogeneous state to spots, stripes, and inverted holes.
+- Run **Self-Replication** (`self_rep`) and watch localized activator peaks grow and bifurcate into secondary spots.
+- Right-drag `h = 4.0` across a **Labyrinth** or **Stripes** pattern to break a stripe locally, or left-drag `a = 3.0` to nucleate a fresh spot and verify wavelength selection.
+
+---
+
+## 59. Hopfield Network Memory (`hopfield`)
+
+- **Category**: Complex Systems
+- **Render mode**: DrawList (`k x k` spin grid circles: amber/copper for `+1` spins, dark slate for `-1` spins)
+
+### Governing Equations
+
+```text
+Hebbian associative memory over P stored bipolar patterns xi^mu in {-1, +1}^N:
+  w_ij = (1 / N) sum_{mu=1..P} xi_i^mu xi_j^mu   (i != j, w_ii = 0)
+  h_i = sum_j w_ij s_j
+  E = -1/2 sum_{i != j} w_ij s_i s_j
+  Overlap: m = (1 / N) sum_i s_i xi_i
+
+Asynchronous single-spin update:
+  T < 0.01:  s_i <- sign(h_i)
+  T >= 0.01: P(s_i = +1) = 1 / (1 + exp(-2 h_i / T))   (Glauber dynamics)
+```
+
+### Numerical Method
+
+- **Network**: `k = clamp(round(sqrt(n)), 5, 10)`, `N = k * k` neurons (`25..100`, up to `MAXN = 100`).
+- **Patterns**: Up to `pattern_count` letter templates (`draw_letter(m, k)` cycles through 5 glyph families); `reset()` computes zero-diagonal Hebbian weights `w_ij` and corrupts the target pattern by flipping each spin with probability `noise`.
+- **Recall dynamics**: Each step selects one random neuron, computes local field `h_i`, updates `s_i` via deterministic sign or stochastic Glauber rule at temperature `T`, and recomputes `Energy` and `Overlap`.
+- **Stability & accuracy**: Symmetric weights (`w_ij = w_ji`, `w_ii = 0`) make `E` a Lyapunov function under deterministic asynchronous updates (`T -> 0`); positive temperature introduces thermal fluctuations that allow escape from spurious attractors at the cost of lower stationary overlap. Storage capacity scales as `P_max ~ 0.138 N`.
+- **Rendering**: DrawList circles centered on canvas, cell size `min(w, h) * 0.6 / k`; `+1` color `[0.86, 0.62, 0.34]`, `-1` color `[0.18, 0.22, 0.26]`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `neurons` | Neurons (k×k) | 25..100 (step 1) | 64 | neurons |
+| `patterns` | Stored Patterns | 1..10 (step 1) | 3 | patterns |
+| `noise` | Input Noise | 0.0..0.6 (step 0.02) | 0.2 | — |
+| `temperature` | Temperature | 0.001..2.0 (step 0.05) | 0.1 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `neurons`, `patterns`, `noise`, or `seed` triggers `reset()`.
+
+### Presets
+
+- **Recall Letter A** (`letter_A`): `target = 0`, `pattern_count = 3`, `noise = 0.2`, `temperature = 0.1`. Recovers letter A from 20% bit noise.
+- **Recall Letter X** (`letter_X`): `target = 1`, `noise = 0.15`, `temperature = 0.05`. Low-temperature recall of the second pattern.
+- **Noisy Recall** (`noisy_recall`): `target = 0`, `noise = 0.35`, `temperature = 0.1`. Tests error correction near the basin boundary.
+- **Crosstalk** (`crosstalk`): `target = 0`, `pattern_count = 8`, `noise = 0.25`, `temperature = 0.4`. Many stored patterns cause spurious mixture states.
+- **Energy Descent** (`energy_descent`): `target = 2`, `noise = 0.3`, `temperature = 0.01`. Near-deterministic descent from noisy input.
+
+### Metrics
+
+- **Overlap**: Normalized dot product `(1/N) sum_i s_i xi_i` against the target pattern (`+1` exact recall, near `0` uncorrelated) (primary metric).
+- **Energy**: Network energy `E = -1/2 sum_{i != j} w_ij s_i s_j`.
+- **Steps**: Asynchronous single-spin updates executed.
+
+### Interaction Tips
+
+- **Left-click**: Flips the spin at the clicked grid cell (`s_i <- -s_i`) and recomputes `Energy` and `Overlap`.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Compare **Recall Letter A** and **Noisy Recall**: sweep `noise` from `0.0` to `0.5` and find the noise level where recall fails.
+- Track `Energy` on **Energy Descent** (`temperature = 0.01`): watch monotonic descent to a local minimum while `Overlap` approaches `+1`.
+- Load **Crosstalk** (`pattern_count = 8`) and vary `patterns` between `1` and `10`: observe spurious attractors and degraded `Overlap` as the network approaches capacity.
+- Left-click a few cells during recall to flip spins and watch the network relax back toward the stored attractor.
+
+---
+
+## 60. Rayleigh–Bénard Convection (`rayleigh_benard`)
+
+- **Category**: Fluid
+- **Render mode**: Field (`96 x 64` grid; RGBA pixels via `inferno` colormap; views `temp`, `vorticity`, `speed`)
+
+### Governing Equations
+
+```text
+2D Boussinesq thermal convection between hot bottom plate (T = 1) and cold top plate (T = 0):
+  dw/dt + u . grad(w) = nu laplacian(w) + Ra * dT/dx
+  dT/dt + u . grad(T) = kappa laplacian(T)
+  u = curl(psi),  laplacian(psi) = -w
+
+Explicit finite-difference update on 96 x 64 grid:
+  buoy = (rayleigh * buoyancy / 8000) * 0.002
+  w_next = clamp(w + h * (viscosity * lap(w) + buoy * dT/dx), -50, 50)
+  T_next = clamp(T + h * diffusion * lap(T), -0.5, 1.5)
+```
+
+### Numerical Method
+
+- **Grid & boundaries**: Fixed `96 x 64` (`GX = 96`, `GY = 64`). Bottom row `y = 0` fixed at hot `T = 1.0`, top row `y = GY - 1` fixed at cold `T = 0.0`; horizontal walls use zero-gradient temperature (`T[0] = T[1]`, `T[GX-1] = T[GX-2]`) with `w = 0`.
+- **Integrator**: Explicit finite-difference stepping with `h = min(dt * time_scale, 0.1)` per frame; vorticity and temperature are clamped to guard against overshoot at high Rayleigh numbers.
+- **Initialization**: Linear conduction profile `T = 1 - y/(GY - 1)` plus sinusoidal perturbation `0.08 sin(2 pi x / GX) sin(pi y / (GY - 1))` and seeded noise (`0.2` amplitude for `turbulent`, `0.02` otherwise).
+- **Stability & accuracy**: Conductive state is linearly unstable above `Ra_c ≈ 1708`; higher `rayleigh`/`buoyancy` or lower `viscosity`/`diffusion` triggers rolls, plumes, and turbulent thermal mixing.
+- **Rendering**: `write_field` over `[-0.2, 1.2]` in `temp` view and `[0.0, 2.0]` in `vorticity`/`speed` views.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `rayleigh` | Rayleigh Number | 500..50000 (step 500) | 8000 | Ra |
+| `prandtl` | Prandtl Number | 0.1..20.0 (step 0.1) | 1.0 | Pr |
+| `buoyancy` | Buoyancy | 0.1..5.0 (step 0.1) | 1.0 | — |
+| `viscosity` | Viscosity | 0.01..0.5 (step 0.01) | 0.1 | nu |
+| `diffusion` | Thermal Diffusion | 0.01..0.5 (step 0.01) | 0.1 | kappa |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `view_mode` | View Mode | temp, vorticity, speed | temp | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `seed` triggers `reset()`.
+
+### Presets
+
+- **Conduction** (`conduction`): `rayleigh = 1000.0`, `buoyancy = 0.5`. Subcritical conduction with nearly flat horizontal isotherms.
+- **Onset of Convection** (`onset`): `rayleigh = 1800.0`, `buoyancy = 1.0`. Just above `Ra_c ≈ 1708`, weak rolls begin to overturn the base state.
+- **Convection Rolls** (`rolls`): `rayleigh = 8000.0`, `buoyancy = 1.0`, `viscosity = 0.1`, `diffusion = 0.1`. Steady counter-rotating thermal cells.
+- **Thermal Plumes** (`plumes`): `rayleigh = 15000.0`, `viscosity = 0.08`. Rising hot plumes and sinking cold fingers.
+- **Turbulent Convection** (`turbulent`): `rayleigh = 40000.0`, `viscosity = 0.05`, `diffusion = 0.08`. Strong noise-seeded chaotic convection.
+
+### Metrics
+
+- **Nusselt Number**: Convective-to-conductive heat transport ratio diagnostic.
+- **Max Speed**: Peak local velocity magnitude over the `96 x 64` grid.
+- **Kinetic Energy**: Mean squared speed across the domain (primary metric).
+- **Steps**: Simulation steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a hot spot (`T = 1.0`, `w += 2.0`) in a `4 x 4` patch.
+- **Right-click / drag**: Injects a cold spot (`T = 0.0`) in a `4 x 4` patch.
+- Switch `View Mode` between `temp`, `vorticity`, and `speed` to inspect buoyant plumes, vortex cores, and flow intensity.
+
+### Experiments
+
+- Step `rayleigh` from **Conduction** (`1000`) through **Onset** (`1800`) to **Rolls** (`8000`): identify where buoyant motion begins and `Kinetic Energy` rises above zero.
+- Compare **Rolls**, **Plumes**, and **Turbulent**: observe how higher `rayleigh` and lower `viscosity`/`diffusion` transition from steady rolls to chaotic plumes.
+- Switch `View Mode` to `vorticity` on **Plumes** and track counter-rotating vortex pairs associated with each rising plume.
+- Left-click to inject a hot patch at mid-height or right-click to chill a rising plume; watch local circulation reorganize and new rolls appear.
+
+---
+
+## 61. 3D Ising Model (`ising_3d`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (auto-rotating 3D projected `10 x 10 x 10` spin lattice: amber `+1` spins, blue `-1` spins, depth-scaled circles)
+
+### Governing Equations
+
+```text
+3D cubic-lattice Ising Hamiltonian on periodic 10 x 10 x 10 lattice (N = 1000 spins, 6 neighbors):
+  H = -J sum_<ij> s_i s_j - h sum_i s_i,   s_i in {+1, -1}
+
+Single-spin flip energy change:
+  dE = 2 s_i (J sum_{nn} s_j + h)
+
+Metropolis acceptance probability:
+  P(flip) = min(1, exp(-dE / (T * J)))
+
+Critical temperature (infinite 3D cubic lattice, J = 1, h = 0):
+  T_c ≈ 4.51 J / k_B
+```
+
+### Numerical Method
+
+- **Lattice**: Fixed `10 x 10 x 10` periodic cubic lattice (`L = 10`, `N3 = 1000`), 6 nearest neighbors per spin.
+- **Monte Carlo stepping**: `sweeps` (`1..10`, default `4`) full sweeps per frame; each sweep attempts `N3 = 1000` random-site spin flips with `beta = 1 / (T * J)`, accepting when `dE <= 0` or `rng < exp(-beta * dE)`.
+- **Observables**: Magnetization per spin `m = (1/N3) sum s_i`, energy per spin `e = (-J sum s_i s_j / 2 - h sum s_i) / N3`, and domain/minority fraction `min(n_up, n_down) / N3`, alongside the rotating projection angle.
+- **Rendering**: 3D perspective projection of the `10 x 10 x 10` lattice with slowly rotating yaw (`angle += 0.004 * dt * 60 * time_scale`) and depth-scaled circle sizes and alpha (`0.55`).
+- **Stability & accuracy**: Metropolis obeys detailed balance for any `T > 0`; 3D exhibits a true continuous ferromagnetic phase transition near `T_c ≈ 4.51 J`, with finite-size rounding on `L = 10`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `temperature` | Temperature | 0.5..8.0 (step 0.05) | 4.5 | T |
+| `coupling` | Coupling J | 0.2..3.0 (step 0.05) | 1.0 | J |
+| `field` | External Field | -2.0..2.0 (step 0.05) | 0.0 | h |
+| `sweeps` | Sweeps / Frame | 1..10 (step 1) | 4 | sweeps/f |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+
+Changing `seed` triggers `reset()`.
+
+### Presets
+
+- **Ferromagnetic Order** (`ferromagnetic`): All spins `+1`, `temperature = 2.0`. Low-temperature ordered phase with `Magnetization ≈ +1`.
+- **Near Critical Point** (`critical`): Random spins, `temperature = 4.51`. Fluctuating critical phase near `T_c ≈ 4.51 J`.
+- **Paramagnetic** (`paramagnetic`): Random spins at high temperature. Unordered phase with `Magnetization ≈ 0` and `Domain Fraction ≈ 0.5`.
+- **Domain Wall** (`domain_wall`): `+1` on `x < L/2`, `-1` on `x >= L/2`. Planar interface between opposite ferromagnetic domains.
+- **Thermal Quench** (`quench`): Random spins quenched to `temperature = 1.5`. Shows rapid domain coarsening toward ordered domains.
+
+### Metrics
+
+- **Magnetization**: Signed mean spin `m = (1/N3) sum s_i` in `[-1, +1]` (primary metric).
+- **Energy per Spin**: Mean energy `H / N3`.
+- **Domain Fraction**: Minority spin fraction `min(n_up, n_down) / N3` (0 fully ordered, 0.5 disordered).
+- **Steps**: Cumulative single-spin Monte Carlo trials (`sweeps * N3` per step).
+
+### Interaction Tips
+
+- **Left-click**: Flips a `2 x 2 x 2` block of spins around the projected cursor location and recomputes observables.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Heat **Ferromagnetic Order** (`T = 2.0`) gradually through **Near Critical Point** (`T = 4.51`) toward high `T`: watch `Magnetization` collapse toward zero and `Domain Fraction` climb toward `0.5`.
+- Run **Thermal Quench** (`T = 1.5` from random init) and track how `Domain Fraction` decreases while `|Magnetization|` grows as domains coarsen.
+- In **Domain Wall**, apply a small `field` (`±0.2`) and watch the interface drift as the favored spin phase expands.
+- Scale `coupling` from `0.2` to `3.0` at fixed `temperature = 4.5` and verify that the transition is governed by the ratio `T / J`.
+

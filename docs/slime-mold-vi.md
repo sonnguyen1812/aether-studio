@@ -130,12 +130,12 @@ Mô phỏng `slime_mold` trong Aether dùng lưới toroidal `160 × 120` ô (`G
 
 | Chế độ | Mã | Cơ chế sinh học / toán học | Mô tả thực thi hiện tại trong `slime_mold.rs` |
 |---|---|---|---|
-| **Foraging Network** | `foraging` | Mô hình Jones 2010 (3 cảm biến, stigmergy, khuyếch tán, phân rã) + hóa hướng dương/âm | Đã cài đặt đầy đủ trong `step_foraging`: cảm biến $\text{trail}\cdot(1+2\,\text{food}) - 3\,\text{repel}$, lắng đọng $\propto (1+0.5\,\text{food})\cdot\text{step}$, blur 5 điểm $(4c+l+r+u+d)/8$ pha theo `diffusion`, nhân $(1-\text{decay}\cdot\text{scale})$ |
-| **Maze Solver (Tero)** | `maze` | Tero–Nakagaki: Poiseuille, Kirchhoff, $dD/dt = |Q|^\gamma - \mu D$ | Khung dữ liệu và tham số (`flow_gamma`, `mortality`, chỉ số `path_length`, `active_veins`) đã có trong struct; lõi giải mạng hiện là stub cần hoàn thiện |
-| **Shuttle Streaming** | `streaming` | Sóng co bóp actomyosin, đồng bộ pha Kuramoto, ứng suất cắt | Trường chỉ số `mean_flow`, `sync_order` đã khai báo; bước cập nhật dao động dòng chảy là stub cần hoàn thiện |
-| **Memory & Habituation** | `memory` | Quen (habituation), phục hồi tự phát, dự đoán chu kỳ | Tham số `stimulus_period` và chỉ số `habituation`, `anticipation` đã khai báo; bước cập nhật trí nhớ là stub cần hoàn thiện |
+| **Foraging Network** | `foraging` | Mô hình Jones 2010 (3 cảm biến, stigmergy, khuyếch tán, phân rã) + hóa hướng dương/âm | Đã cài đặt đầy đủ trong `step_pts(scale, false)`: cảm biến $\text{trail}\cdot(1+2\,\text{food}) - 3\,\text{repel}$, lắng đọng $\propto (1+0.5\,\text{food})\cdot\text{scale}$, blur 5 điểm $(4c+l+r+u+d)/8$ pha theo `diffusion`, nhân $(1-\text{decay}\cdot\text{scale})$ |
+| **Maze Solver (Tero)** | `maze` | Tero–Nakagaki: Poiseuille, Kirchhoff, $dD/dt = |Q|^\gamma - \mu D$ | Đã cài đặt đầy đủ trong `step_maze`: mê cung DFS `48 × 32` (braid 35%), 30 vòng SOR (`ω = 1.5`), cập nhật độ dẫn `d` kẹp `[1e-4, 200]`, BFS đường đi ngắn nhất & mạch hoạt động |
+| **Shuttle Streaming** | `streaming` | Sóng co bóp actomyosin, đồng bộ pha Kuramoto, ứng suất cắt | Đã cài đặt đầy đủ trong `step_stream`: lưới `16 × 12` (356 cạnh), 20 vòng SOR (`ω = 1.4`), Kuramoto $K = 0.8$, thích nghi bán kính `r` theo $\tau = |Q|/(r^3+0.05)$ kẹp `[0.15, 2.2]`, chỉ số `sync_order`, `flow_reversal` |
+| **Memory & Habituation** | `memory` | Quen (habituation), phục hồi tự phát, dự đoán chu kỳ | Đã cài đặt đầy đủ trong `step_pts(scale, true)`: lõi PTS trên lưới `160 × 120`, lịch dải đắng `(steps/period)%8 < 6`, khô hạn 3 chu kỳ đầu, cửa sổ `withheld_window` chu kỳ 4, quen từng tác nhân `hab` kẹp `[0, 1]` |
 
-> Lưu ý hiện trạng mã nguồn: `step()` hiện chỉ gọi `step_foraging(scale)` khi `behavior_mode == "foraging"`; ba chế độ còn lại đã có preset, tham số và ô chỉ số nhưng chưa có vòng cập nhật riêng trong tệp hiện tại.
+> Tất cả bốn chế độ đều có vòng cập nhật riêng trong `Simulation::step()`, được khởi tạo lại qua `apply_preset` / `behavior_mode` → `reset()`, và có kiểm thử trong khối `#[cfg(test)]`.
 
 ### 6.2 Ý nghĩa các tham số (`CONTROLS`)
 
@@ -152,27 +152,34 @@ Mô phỏng `slime_mold` trong Aether dùng lưới toroidal `160 × 120` ô (`G
 | `mortality` | Tube Mortality μ | 0.05..1.0 (0.05) | 0.35 | Tốc độ teo mạch $\mu$ |
 | `stimulus_period` | Stimulus Period | 10..120 (5) | 30 | Chu kỳ kích thích (bước) cho thí nghiệm quen/dự đoán |
 | `time_scale` | Time Scale | 0.1..4.0 (0.1) | 1.0 | Hệ số tốc độ thời gian |
-| `seed` | Seed | 1..9999 (1) | 1337 | Hạt giống RNG |
+| `seed` | Seed | 1..9999 (1) | 1337 | H���t giống RNG |
 
 ### 6.3 Chỉ số đo lường (`metrics`)
 
 - **Mode**: chế độ hành vi hiện hành.
-- **Trail Mass**: trung bình tổng `trail` trên toàn lưới (chỉ số chính `primary_metric`).
+- **Trail Mass**: trung bình `trail` trên `160 × 120` (foraging/memory), trung bình độ dẫn `d_e` (maze) hoặc bán kính `r_e` (streaming). Chỉ số chính (`primary_metric`) của `foraging`.
 - **Food Reached**: tỉ lệ ô thức ăn (`food > 0.5`) có vết (`trail > 0.2`) — đo hiệu quả tìm kiếm.
-- **Active Veins**: số ô có `trail > 0.15` — ước lượng độ phủ mạng mạch.
+- **Active Veins**: số ô có `trail > 0.15` (foraging/memory) hoặc số cạnh có `d > 0.1*max_d && d > 1e-3` (maze). Chỉ số chính của `maze`.
+- **Path Length**: độ dài đường đi ngắn nhất qua mạch active (`d ≥ 0.15*max_d`), fallback về BFS toàn mạng mở khi mất liên thông (maze).
+- **Mean Flow**: `q_ref = max(Σ|Q|/E, 1e-9)` (maze) hoặc `Σ|Q_e|/E` (streaming). Chỉ số chính của `streaming`.
+- **Flow Reversal**: `clamp(h_net / h_abs, -1.0, 1.0)` trên các cạnh ngang của lưới streaming, `0.0` nếu `h_abs ≤ 1e-12`.
+- **Sync Order**: `|Σ e^{iφ_i}| / SN ∈ [0, 1]` (streaming).
+- **Habituation**: trung bình mảng `hab` của các tác nhân (memory). Chỉ số chính của `memory`.
+- **Anticipation**: `1.0` trong `withheld_window`, `0.0` khi `cycle < 3`, sau đó suy giảm `×0.9` mỗi bước (memory).
 - **Steps**: số bước mô phỏng đã thực hiện.
 
 ### 6.4 Tương tác chuột
 
-- **Chuột trái / kéo** (`buttons & 1`): đóng dấu `food` bán kính 8 ô, biên độ 1.0.
-- **Chuột phải / kéo** (`buttons & 2`): đóng dấu `repel` bán kính 8 ô, biên độ 1.0.
+- **Chuột trái / kéo** (`buttons & 1`, khi `buttons & 2` không bật): đóng dấu `food` bán kính 8 ô, biên độ 1.0 (kẹp trường `[0, 2]`).
+- **Chuột phải / kéo** (`buttons & 2`): đóng dấu `repel` bán kính 8 ô, biên độ 1.0 (ưu tiên hơn chuột trái nếu cả hai cùng nhấn).
+- Chỉ xử lý sự kiện `Down` / `Move`; bị vô hiệu hóa trong `maze` và `streaming`.
 
 ### 6.5 Năm preset (`PRESETS`)
 
 | Preset | Tên | Chế độ | Thiết lập đặc trưng |
 |---|---|---|---|
-| `foraging_network` | Foraging Network | `foraging` | 3 nguồn thức ăn bán kính 7 tại `(0.22W, 0.28H)`, `(0.78W, 0.30H)`, `(0.50W, 0.78H)`; tác nhân phóng xoắn ốc quanh tâm |
-| `chemotaxis` | Chemotaxis & Aversion | `foraging` | Như trên, thêm tường đẩy `repel = 1.0` dọc `x ∈ [W/2−3, W/2+3]` chia đôi lưới |
+| `foraging_network` | Foraging Network | `foraging` | 3 nguồn thức ăn bán kính 7 tại `(0.22W, 0.28H)`, `(0.78W, 0.30H)`, `(0.50W, 0.78H)`; 3500 tác nhân phóng xoắn ốc (bước vàng `0.6180339`) quanh tâm `(0.5W, 0.5H)` bán kính 12 |
+| `chemotaxis` | Chemotaxis & Aversion | `foraging` | Như trên, thêm tường đẩy `repel = 1.0` theo cột `gx ∈ [W/2 − 3, W/2 + 2]` (6 cột, vòng lặp nửa mở `(GW/2 − 3)..(GW/2 + 3)`) chia đôi lưới |
 | `maze` | Maze Shortest Path | `maze` | Chuyển sang chế độ giải mê cung Tero–Nakagaki |
 | `shuttle` | Shuttle Streaming | `streaming` | Chuyển sang chế độ dòng chảy con thoi |
 | `habituation` | Habituation & Memory | `memory` | Chuyển sang chế độ trí nhớ & quen |
@@ -183,7 +190,7 @@ Mô phỏng `slime_mold` trong Aether dùng lưới toroidal `160 × 120` ô (`G
 2. **Hiệu ứng khuyếch tán – phân rã:** cố định các tham số khác, quét `decay` từ 0.01 đến 0.15 và `diffusion` từ 0.05 đến 0.8; kiểm tra rằng `decay` thấp cho mạng dày, `decay` cao tạo mạch mảnh và `Food Reached` giảm.
 3. **Hóa hướng âm (`chemotaxis`):** so sánh với `foraging_network` không có tường `repel`; quan sát tác nhân vòng qua hoặc dừng trước tường đẩy ở `x ≈ W/2` và đánh giá sự đánh đổi trong `Food Reached`.
 4. **Thay đổi độ nhạy cảm biến:** cố định `agents` và `turn_angle_deg = 45°`, thay đổi `sensor_angle_deg` (10°, 22.5°, 60°) và `sensor_offset` (3, 9, 20); ghi nhận sự chuyển đổi giữa mạng nhánh mịn và cụm vón cục.
-5. **Kích thích theo chu kỳ và quen (`habituation` / thao tác trực tiếp):** dùng chuột trái đặt nguồn thức ăn định kỳ (hoặc cài `stimulus_period = 30` khi hoàn thiện chế độ `memory`), đặt vật cản `repel` lặp lại; đo sự giảm dần phản ứng né tránh (`habituation`) và sự tăng dự đoán trước kích thích (`anticipation`), đồng thời so sánh sau khi reset để thấy phục hồi.
+5. **Kích thích theo chu kỳ và quen (`habituation` / thao tác trực tiếp):** dùng chuột trái đặt nguồn thức ăn định kỳ (hoặc chạy preset `habituation` với `stimulus_period = 30`), đặt vật cản `repel` lặp lại; đo sự giảm dần phản ứng né tránh (`habituation`) và sự tăng dự đoán trước kích thích (`anticipation`), đồng thời so sánh sau khi reset để thấy phục hồi.
 
 ---
 
@@ -213,7 +220,7 @@ Mô phỏng `slime_mold` trong Aether dùng lưới toroidal `160 × 120` ô (`G
 | `behavior_mode` | `foraging`, `maze`, `streaming`, `memory` | `foraging` | Chọn chế độ mô phỏng (kiếm ăn Jones, mê cung Tero–Nakagaki, dòng chảy con thoi, trí nhớ/quen) |
 | `agents` | `500..8000` (500) | `3500` | Số hạt plasmodium chủ động; mật độ tác nhân quyết định tốc độ lắng đọng vết và độ liên tục của mạng mạch |
 | `sensor_angle_deg` | `5..90` (1) | `22.5°` | Góc lệch $\alpha$ của hai cảm biến trái/phải so với hướng tiến; góc rộng giúp phát hiện nguồn ở xa nhưng giảm độ chính xác theo vết |
-| `sensor_offset` | `2..30` (0.5) | `9` ô | Khoảng cách cảm biến $s$ (ô lưới) phía trước/tái tạo; tầm nhìn hóa học cục bộ của tác nhân |
+| `sensor_offset` | `2..30` (0.5) | `9` ô | Khoảng cách cảm biến $s$ (ô lưới) phía trước/trái/phải; tầm nhìn hóa học cục bộ của tác nhân |
 | `turn_angle_deg` | `5..90` (1) | `45°` | Bước quay $\Delta\theta$ khi phát hiện gradient vết/thức ăn/repel lệch bên |
 | `decay` | `0.005..0.15` (0.005) | `0.04` | Tốc độ phân rã trường vết mỗi đơn vị thời gian; cân bằng giữa ghi nhớ không gian và khả năng thích nghi |
 | `diffusion` | `0..1` (0.05) | `0.35` | Tỉ trọng trộn bộ lọc làm mờ 5 điểm; mô phỏng khuyếch tán chất dẫn dụ qua môi trường |
@@ -229,34 +236,35 @@ Mô phỏng `slime_mold` trong Aether dùng lưới toroidal `160 × 120` ô (`G
 - **Chế độ `foraging` (Jones 2010):**
   - 3 cảm biến tại khoảng cách `sensor_offset` theo hướng $\theta$, $\theta-\alpha$, $\theta+\alpha$; giá trị cảm nhận: `trail*(1 + 2*food) - 3*repel*(1 - 0.9*hab)`.
   - Đánh lái: trước lớn nhất → giữ hướng; cả hai bên lớn hơn trước → quay ngẫu nhiên $\pm\Delta\theta$ (50/50); còn lại quay về phía lớn hơn $\mp\Delta\theta$.
-  - Lắng đọng: tác nhân tiến `step = scale` (hoặc `0.4*scale` khi phòng vệ), cộng `(1 + 0.5*food) * scale` vào `trail` (kẹp tối đa `40.0`).
-  - Khuyếch tán – phân rã: trộn 5 điểm `blur = (4c + l + r + u + d)/8`, sau đó `trail_next = (trail*(1 - diffusion) + blur*diffusion) * (1 - decay*scale)`.
+  - Lắng đọng: tác nhân tiến `step = scale` (hoặc `0.4*scale` khi phòng vệ), cộng `(1 + 0.5*food) * scale` vào `trail` (kẹp tối đa `40.0`); không lắng đọng khi phòng vệ.
+  - Khuyếch tán – phân rã: trộn 5 điểm `blur = (4c + l + r + u + d)/8`, sau đó `trail_next = (trail*(1 - diffusion) + blur*diffusion) * clamp(1 - decay*scale, 0, 1)`.
 - **Chế độ `maze` (Tero–Nakagaki):**
   - Lưới mê cung `48 × 32` (`MN = 1 536`), ô logic `23 × 15`; sinh bằng DFS quay lui (backtracker) ngẫu nhiên, sau đó **braid** phá ~35% tường nội bộ (`rand < 0.35` cho tường dọc và ngang) để tạo vòng và đường thay thế.
-  - Cạnh 4-hướng giữa các ô mở, khởi tạo `d = 1.0`; nguồn `src = (1,1)`, điểm hút `sink = (45,29)`; `shortest` tính bằng BFS toàn mạng mở.
-  - Mỗi bước: 30 vòng SOR với `omega = 1.5` (Dirichlet `p[src]` hướng `1.0`, `p[sink] = 0`), `target = (b + Σ c·p_v) / Σ c` với `c = d[e]`; sau đó `Q_e = d_e (p_u - p_v)`.
-  - Chuẩn hóa dòng: `q_ref = max(Σ|Q| / E, 1e-9)`; `Q_n = |Q_e| / q_ref`; `gain = min(Q_n^γ, 50.0)`; cập nhật `d_e ← clamp(d_e + 0.08*scale*(gain - μ*d_e), 1e-4, 200.0)`.
+  - Cạnh 4-hướng giữa các ô mở, khởi tạo `d = 1.0`, độ dài cạnh ngẫu nhiên `len_e = 1.0 + 0.15·rand` (khoảng `[1.0, 1.15)`); nguồn `src = (1, 1)` (chỉ số 49), điểm hút `sink = (45, 29)` (chỉ số 1437); `shortest` tính bằng BFS toàn mạng mở (`max(1.0)`).
+  - Mỗi bước: 30 vòng SOR với `omega = 1.5` (bỏ qua ô tường và `u == sink`; `b = 1.0` tại `src`, `0.0` ở các nút khác → Dirichlet `p[src] → 1.0`, `p[sink] = 0`), độ dẫn cạnh `c = d[e] / len[e]`, `target = (b + Σ c·p_v) / Σ c`; sau đó `Q_e = (d_e / len_e) · (p_u - p_v)`.
+  - Chuẩn hóa dòng: `q_ref = max(Σ|Q| / E, 1e-9)`; `Q_n = |Q_e| / q_ref`; `gain = min(Q_n^γ, 50.0)`; cập nhật `d_e ← clamp(d_e + 0.08*scale*(gain - μ*d_e), 1e-4, 200.0)` (với `γ ∈ [1.0, 3.0]`, `μ ∈ [0.01, 2.0]` sau khi kẹp nội bộ).
   - Chỉ số: `Active Veins` = số cạnh có `d > 0.1*max_d` và `d > 1e-3`; `Path Length` = BFS chỉ qua cạnh active (`d ≥ 0.15*max_d`), fallback về `shortest` nếu mất liên thông; `Mean Flow = q_ref`; `Trail Mass = trung bình d_e`.
 - **Chế độ `streaming` (Shuttle Streaming):**
-  - Mạng lưới `16 × 12` (`SN = 192` nút, `356` cạnh 4-hướng), bán kính ban đầu `r_e = 0.8`, pha `φ_i = 0.22(x+y) + 0.2(rand-0.5)`, tần số riêng `ω_i = (2π/60)·(1 + 0.05(rand-0.5))`.
-  - Nguồn áp dao động kiểu Kirchhoff: `q_i = -V0 · ω_i · cos(φ_i)` với `V0 = 0.3`; độ dẫn Poiseuille `c_e = r_e^4`.
-  - 20 vòng SOR với `omega = 1.4` (neo `p[0] = 0`), cập nhật `p_u ← p_u + 1.4(target - p_u)`; lưu lượng `Q_e = c_e(p_u - p_v)`.
-  - Thích nghi bán kính theo ứng suất cắt: `τ = |Q_e| / (r^3 + 0.05)`, `r_e ← clamp(r + 0.02*scale*(τ - 0.4*r), 0.15, 2.2)`.
-  - Đồng bộ Kuramoto: `dφ_i = ω_i + 0.25 · (Σ sin(φ_j - φ_i)) / deg(i)`, cập nhật `φ_i ← (φ_i + scale·dφ_i) mod 2π`.
-  - Chỉ số: `Sync Order = |Σ e^{iφ_i}| / SN ∈ [0,1]`; `Mean Flow = Σ|Q_e| / E`; `Trail Mass = trung bình r_e`.
+  - Mạng lưới `16 × 12` (`SN = 192` nút, `356` cạnh 4-hướng), bán kính ban đầu `r_e = 0.8`, pha `φ_i = 0.12·x + 0.1·(rand - 0.5)`, tần số riêng `ω_i = (2π/60)·(1 + 0.05·(rand - 0.5))` với `x = (i % 16) / 15 ∈ [0, 1]`.
+  - Nguồn áp dao động kiểu Kirchhoff: `src_i = -V0 · ω_i · cos(φ_i) · (0.4 + 0.6·x)` với `V0 = 0.6`; độ dẫn Poiseuille `c_e = r_e^4`.
+  - 20 vòng SOR với hệ số giãn cố định `1.4` (chỉ lặp `u = 1..192`, neo `p[0] = 0.0`), cập nhật `p_u ← p_u + 1.4·(target - p_u)` với `target = (src_u + Σ c·p_v) / Σ c`; lưu lượng `Q_e = c_e·(p_u - p_v)`.
+  - Thích nghi bán kính theo ứng suất cắt: `τ = |Q_e| / (r^3 + 0.05)`, `r_e ← clamp(r + 0.02·scale·(τ - 0.4·r), 0.15, 2.2)`.
+  - Đồng bộ Kuramoto: `dφ_i = ω_i + 0.8 · (Σ sin(φ_j - φ_i)) / deg(i)` (hằng số liên kết `K = 0.8`), cập nhật `φ_i ← (φ_i + scale·dφ_i) mod 2π` (tính đồng bộ song song vào mảng tạm).
+  - Chỉ số: `Sync Order = |Σ e^{iφ_i}| / SN ∈ [0, 1]`; `Mean Flow = Σ|Q_e| / E`; `Flow Reversal = clamp(h_net / h_abs, -1.0, 1.0)` trên các cạnh ngang (`v == u + 1` và `u % 16 + 1 < 16`), với `h_net = Σ q_e`, `h_abs = Σ |q_e|` (`0.0` nếu `h_abs ≤ 1e-12`); `Trail Mass = trung bình r_e`.
 - **Chế độ `memory` (Habituation & Anticipation):**
-  - Dùng lõi PTS như `foraging` trên lưới `160 × 120`, một nguồn thức ăn bán kính 8 tại `(0.85W, 0.5H)` và dải `repel = 1.0` tại `x ∈ [W/2 - 4, W/2 + 4]`; tác nhân xuất phát quanh `(0.15W, 0.5H)`.
+  - Dùng lõi PTS như `foraging` trên lưới `160 × 120`, một nguồn thức ăn bán kính 8 tại `(0.85W, 0.5H)` và dải `repel = 1.0` tại `gx ∈ [W/2 − 4, W/2 + 4]` (9 cột); tác nhân xuất phát tại `(0.34W, 0.5H)` bán kính 8.
   - Chia thời gian theo `period = max(round(stimulus_period), 5)`, `cycle = steps / period`, `pos = steps % period`:
     - `pulse`: 3 chu kỳ đầu, 4 bước đầu mỗi chu kỳ (`cycle < 3 && pos < 4`).
-    - `withheld_window`: 4 bước cuối của chu kỳ thứ 4 (`cycle == 3 && pos ≥ period - 4`).
-    - `strip_on`: 6 chu kỳ bật, 2 chu kỳ tắt theo chu kỳ 8 (`(steps/period) % 8 < 6`).
+    - `withheld_window`: 4 bước cuối của chu kỳ thứ 4 (`cycle == 3 && pos >= period.saturating_sub(4)`).
+    - `strip_on`: 6 chu kỳ bật, 2 chu kỳ tắt theo chu kỳ 8 (`(steps / period) % 8 < 6`).
   - Phản ứng phòng vệ `defensive = pulse || withheld_window` → giảm tốc độ còn `0.4` và không lắng đọng vết.
-  - Quen từng tác nhân: khi trong dải repel, `strip_on` và `repel > 0.2`: `hab ← hab + 0.006·scale·(1 - hab)`; khi `!strip_on` (giai đoạn nghỉ): `hab ← hab - 0.002·scale·hab` (phục hồi tự phát). `hab` kẹp `[0, 1]` và giảm trọng số repel hiệu dụng xuống còn `1 - 0.9·hab`.
+  - Vùng tiếp xúc dải đắng: `gx = (a.x as i32)`, `in_strip = |gx - W/2| ≤ 14` (tức `x ∈ [W/2 − 14, W/2 + 14]`).
+  - Quen từng tác nhân: khi `in_strip && strip_on`: `hab ← clamp(hab + 0.006·scale·(1 - hab), 0, 1)`; khi `!strip_on` (giai đoạn nghỉ): `hab ← clamp(hab - 0.002·scale·hab, 0, 1)` (phục hồi tự phát). `hab` giảm trọng số repel hiệu dụng xuống còn `1 - 0.9·hab`.
 - **Định nghĩa chỉ số tổng hợp (`metrics`):**
   - `Trail Mass`: trung bình `trail` trên `19 200` ô (foraging/memory) hoặc trung bình độ dẫn `d` (maze) / bán kính `r` (streaming).
   - `Food Reached`: tỉ lệ ô có `food > 0.5` đồng thời `trail > 0.2` (foraging/memory).
   - `Active Veins`: số ô `trail > 0.15` (foraging/memory) hoặc số cạnh `d > 0.1*max_d && d > 1e-3` (maze).
-  - `Path Length`, `Mean Flow`, `Sync Order`, `Habituation` (trung bình `hab`), `Anticipation` (`1.0` trong `withheld_window`, `0.0` khi `cycle < 3`, sau đó suy giảm `×0.9` mỗi bước).
+  - `Path Length`, `Mean Flow`, `Flow Reversal`, `Sync Order`, `Habituation` (trung bình `hab`), `Anticipation` (`1.0` trong `withheld_window`, `0.0` khi `cycle < 3`, sau đó suy giảm `×0.9` mỗi bước).
   - Chỉ số chính theo chế độ: `foraging → Trail Mass`, `maze → Active Veins`, `streaming → Mean Flow`, `memory → Habituation`.
 
 ---
@@ -269,17 +277,30 @@ Các thí nghiệm dưới đây bám theo 4 kịch bản trong khối `#[cfg(te
 |---|---|---|
 | **1. Foraging (`foraging_network`, 25–300 bước)** | `Active Veins`, `Trail Mass`, `Food Reached` | Sau ~25 bước, `Trail Mass > 0` và `Active Veins > 0`; khi tác nhân hội tụ về 3 nguồn thức ăn, `Food Reached` tăng dần về phía `1.0`, `Active Veins` bão hòa ở dải mạng nối nguồn thay vì phủ kín lưới |
 | **2. Quét `decay` / `diffusion`** | `Trail Mass`, `Active Veins`, `Food Reached` | `decay` tăng (0.01 → 0.15) làm giảm `Trail Mass` và thu hẹp `Active Veins`; `diffusion` cao làm nhòe vết, giảm độ sắc nét mạch và có thể giảm `Food Reached` |
-| **3. Maze (`maze`, 120+ bước)** | `Active Veins`, `Path Length`, `Mean Flow` | 30 vòng SOR tạo dòng từ `src` đến `sink` (`Mean Flow > 0`); phản hồi `|Q|^γ` với `γ = 1.8` làm `max(d)` tăng vượt `1.1 × min(d)` sau 120 bước, các cạnh dẫn nhiều được củng cố; `Active Veins` giảm dần về xấp xỉ độ dài đường đi tối ưu (gần `Path Length`), mạng active vẫn nối `src`–`sink` |
-| **4. Streaming (`shuttle`, 60+ bước)** | `Mean Flow`, `Sync Order`, `Trail Mass` (bán kính trung bình) | `Mean Flow > 0` do nguồn `-V0·ω·cos(φ)`; với `K = 0.25` và `ω` gần đồng nhất quanh `2π/60`, `Sync Order` tăng dần từ thấp lên mức đồng bộ cao (`[0,1]`); ứng suất cắt `τ` điều chỉnh `r` trong `[0.15, 2.2]` nên `Trail Mass` ổn định quanh `r ≈ 0.4–1.5` tùy biên độ dòng |
-| **5. Memory (`habituation`)** | `Habituation`, `Anticipation`, `Food Reached` | Trong 3 chu kỳ đầu, `Anticipation = 0.0`, `Habituation` tăng đơn điệu từ `0.0` (tiệm cận `1 - e^{-0.006·scale·t}` trong dải repel); tại 4 bước cuối chu kỳ 4 (`cycle == 3`), `Anticipation = 1.0` rồi suy giảm `×0.9`; sang 2 chu kỳ nghỉ (`!strip_on`), `Habituation` giảm theo `0.002·scale` (phục hồi tự phát) |
+| **3. Maze (`maze`, 120+ bước)** | `Active Veins`, `Path Length`, `Mean Flow` | 30 vòng SOR tạo dòng từ `src` đến `sink` (`Mean Flow > 0`); phản hồi `|Q|^γ` với `γ = 1.8` làm `max(d)` tăng vượt `1.1 × min(d)` (hoặc `1.1 × max(d_0)`) sau 120 bước, các cạnh dẫn nhiều được củng cố; `Active Veins` giảm dần về xấp xỉ độ dài đường đi tối ưu (gần `Path Length`), mạng active vẫn nối `src`–`sink` |
+| **4. Streaming (`shuttle`, 60–120 bước)** | `Mean Flow`, `Flow Reversal`, `Sync Order`, `Trail Mass` (bán kính trung bình) | `Mean Flow > 0` do nguồn `-0.6·ω·cos(φ)·(0.4 + 0.6·x)`; `Flow Reversal` đổi dấu dương/âm qua các bước (dao động con thoi); với `K = 0.8` và `ω` gần đồng nhất quanh `2π/60`, `Sync Order` tăng từ thấp lên mức đồng bộ cao (`[0, 1]`); ứng suất cắt `τ` điều chỉnh `r` trong `[0.15, 2.2]` nên `Trail Mass` ổn định quanh `r ≈ 0.4–1.5` tùy biên độ dòng |
+| **5. Memory (`habituation`)** | `Habituation`, `Anticipation`, `Food Reached` | Trong 3 chu kỳ đầu, `Anticipation = 0.0`, `Habituation` tăng đơn điệu từ `0.0` (tiệm cận `1 - e^{-0.006·scale·t}` khi nằm trong vùng `|x - W/2| ≤ 14` của dải repel); tại 4 bước cuối chu kỳ 4 (`cycle == 3`), `Anticipation = 1.0` rồi suy giảm `×0.9`; sang 2 chu kỳ nghỉ (`!strip_on`), `Habituation` giảm theo `0.002·scale` (phục hồi tự phát) |
 
 ---
 
 ## 10. Hạn chế và đơn giản hóa của mô hình
 
 - **Lưới cố định và biên tuần hoàn:** `foraging`/`memory` dùng lưới toroidal `160 × 120` nên plasmodium có thể vòng qua biên; `maze` cố định `48 × 32` và `streaming` cố định `16 × 12`, không tái cấu trúc đồ thị theo kích thước cửa sổ.
-- **Rời rạc hóa đơn giản:** trường vết dùng bộ lọc 5 điểm `(4c+l+r+u+d)/8` thay vì Laplacian đầy đủ; cập nhật áp suất dùng SOR số vòng cố định (30 vòng `ω = 1.5` cho mê cung, 20 vòng `ω = 1.4` cho streaming) chứ không giải chính xác đến hội tụ.
-- **Mô hình Tero–Nakagaki rút gọn:** độ dẫn `d` chuẩn hóa theo `q_ref` trung bình từng bước và kẹp `[1e-4, 200]` để giữ ổn định số; mê cung chỉ có một cặp nguồn–hút cố định `(1,1) → (45,29)` và braid 35% tường, không hỗ trợ nhiều nguồn hay vật cản tùy ý.
-- **Shuttle streaming hiện tượng học:** chỉ mô phỏng 192 nút / 356 cạnh với nguồn áp hình sin `-V0·ω·cos(φ)`, độ dẫn `r^4`, ứng suất cắt `|Q|/(r^3+0.05)` và ghép Kuramoto hằng số `0.25`; chưa có sóng co bóp lan truyền không gian hay đàn hồi thành ống. Hiển thị `streaming` nội suy 9 điểm/cạnh lên lưới `160 × 120`.
-- **Trí nhớ đơn giản hóa:** `habituation` lưu theo từng tác nhân trong mảng `hab`, tăng tuyến tính bão hòa `0.006·scale·(1-hab)` và phục hồi `0.002·scale·hab`; `anticipation` là chỉ báo cửa sổ cố định (`cycle == 3`, 4 bước cuối) chứ chưa học pha từ chuỗi kích thích thực tế. Cơ chế lắng đọng bị ngắt trong pha phòng vệ (`pulse`/`withheld_window`).
+- **Rời rạc hóa đơn giản:** trường vết dùng bộ lọc 5 điểm `(4c+l+r+u+d)/8` thay vì Laplacian đầy đủ; cập nhật áp suất dùng SOR số vòng cố định (30 vòng `ω = 1.5` cho mê cung, 20 vòng hệ số giãn `1.4` cho streaming) chứ không giải chính xác đến hội tụ.
+- **Mô hình Tero–Nakagaki rút gọn:** độ dẫn `d` chuẩn hóa theo `q_ref` trung bình từng bước, chiều dài cạnh `len_e ∈ [1.0, 1.15)` ngẫu nhiên và kẹp `[1e-4, 200]` để giữ ổn định số; mê cung chỉ có một cặp nguồn–hút cố định `(1,1) → (45,29)` và braid 35% tường, không hỗ trợ nhiều nguồn hay vật cản tùy ý.
+- **Shuttle streaming hiện tượng học:** chỉ mô phỏng 192 nút / 356 cạnh với nguồn áp hình sin `-0.6·ω·cos(φ)·(0.4 + 0.6·x)`, độ dẫn `r^4`, ứng suất cắt `|Q|/(r^3+0.05)` và ghép Kuramoto hằng số `0.8`; chưa có sóng co bóp lan truyền không gian hay đàn hồi thành ống. Hiển thị `streaming` nội suy 9 điểm/cạnh (`k = 0..=8`) lên lưới `160 × 120`.
+- **Trí nhớ đơn giản hóa:** `habituation` lưu theo từng tác nhân trong mảng `hab`, tăng tuyến tính bão hòa `0.006·scale·(1-hab)` và phục hồi `0.002·scale·hab`, chỉ kích hoạt trong vùng tiếp xúc `|x - W/2| ≤ 14`; `anticipation` là chỉ báo cửa sổ cố định (`cycle == 3`, 4 bước cuối) chứ chưa học pha từ chuỗi kích thích thực tế. Cơ chế lắng đọng bị ngắt trong pha phòng vệ (`pulse`/`withheld_window`).
 - **Tương tác chuột:** bị vô hiệu hóa trong chế độ `maze` và `streaming`; ở các chế độ còn lại chỉ đóng dấu `food`/`repel` bán kính 8 ô, không thêm/xóa cạnh mạng trực tiếp.
+
+---
+
+## Ghi chú cài đặt cuối
+
+Bảng tổng hợp giá trị chính xác đã đối chiếu trực tiếp với `crates/aether-core/src/sims/slime_mold.rs`:
+
+- **Lưới chung:** `GW = 160`, `GH = 120`, `N_CELLS = 19 200`, toroidal (`rem_euclid`); `scale = clamp(dt * 60, 0.25, 2.0) * time_scale`.
+- **Foraging (`foraging`):** cảm biến `trail*(1 + 2*food) - 3*repel*(1 - 0.9*hab)`; lắng đọng `(1 + 0.5*food)*scale` kẹp `40.0`; blur `(4c + l + r + u + d)/8`; suy giảm `(1 - decay*scale)`.
+- **Maze (`maze`):** `48 × 32` (`MN = 1 536`), ô logic `23 × 15`, braid `rand < 0.35`; `src = (1, 1)`, `sink = (45, 29)`; độ dài cạnh `len_e ∈ [1.0, 1.15)`; 30 vòng SOR `ω = 1.5`; `c_e = d_e / len_e`; `Q_e = c_e·(p_u - p_v)`; `q_ref = max(Σ|Q|/E, 1e-9)`; `gain = min(Q_n^γ, 50.0)`; `d_e ← clamp(d_e + 0.08*scale*(gain - μ*d_e), 1e-4, 200.0)`.
+- **Streaming (`streaming`):** `16 × 12` (`SN = 192`, 356 cạnh); `r_e = 0.8`; `φ_i = 0.12·x + 0.1·(rand - 0.5)`; `ω_i = (2π/60)·(1 + 0.05·(rand - 0.5))`; nguồn `src_i = -0.6·ω_i·cos(φ_i)·(0.4 + 0.6·x)` với `x = (i % 16) / 15`; `c_e = r_e^4`; 20 vòng SOR giãn cố định `1.4`, `p[0] = 0.0`; `τ = |Q_e| / (r^3 + 0.05)`; `r_e ← clamp(r + 0.02*scale*(τ - 0.4*r), 0.15, 2.2)`; Kuramoto `K = 0.8`; `Flow Reversal = clamp(h_net / h_abs, -1.0, 1.0)` trên các cạnh ngang.
+- **Memory (`memory`):** lưới `160 × 120`; thức ăn bán kính 8 tại `(0.85W, 0.5H)`; dải `repel = 1.0` trên `gx ∈ [W/2 − 4, W/2 + 4]`; spawn tại `(0.34W, 0.5H)` bán kính 8; `period = max(round(stimulus_period), 5)`; `pulse`: `cycle < 3 && pos < 4`; `withheld_window`: `cycle == 3 && pos >= period - 4`; `strip_on`: `(steps/period) % 8 < 6`; vùng tiếp xúc `|gx - W/2| ≤ 14`; `hab += 0.006·scale·(1 - hab)` khi trong dải và `strip_on`, `hab -= 0.002·scale·hab` khi `!strip_on`, kẹp `[0, 1]`; trọng số repel hiệu dụng `1 - 0.9·hab`; `Anticipation`: `1.0` trong `withheld_window`, `0.0` khi `cycle < 3`, còn lại `×0.9` mỗi bước.
+- **Tương tác chuột:** `food`/`repel` bán kính 8, biên độ 1.0 (kẹp `[0, 2]`), tắt ở `maze` và `streaming`.

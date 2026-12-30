@@ -4,6 +4,7 @@ pub mod blackhole;
 pub mod bloch;
 pub mod boids;
 pub mod brownian;
+pub mod bz_reaction;
 pub mod cahn_hilliard;
 pub mod celauto;
 pub mod chaos_map;
@@ -11,6 +12,7 @@ pub mod chladni;
 pub mod cloth;
 pub mod crystal_growth;
 pub mod dla;
+pub mod double_pendulum;
 pub mod elastic_beam;
 pub mod electrostatic;
 pub mod em_wave;
@@ -26,8 +28,11 @@ pub mod grav_wave;
 pub mod hard_disks;
 pub mod heat_engine;
 pub mod heat_flow;
+pub mod hopfield;
 pub mod hydrogen;
 pub mod ising;
+pub mod ising_3d;
+pub mod kelvin_helmholtz;
 pub mod kuramoto;
 pub mod lenia;
 pub mod lorenz;
@@ -47,6 +52,7 @@ pub mod plasma_pic;
 pub mod porous_flow;
 pub mod precession;
 pub mod quantum;
+pub mod rayleigh_benard;
 pub mod quasicrystal;
 pub mod raymarch3d;
 pub mod rayoptics;
@@ -64,6 +70,7 @@ pub mod spin_wave;
 pub mod spiral_galaxy;
 pub mod stochastic_resonance;
 pub mod traffic;
+pub mod turing;
 pub mod vortex;
 pub mod wave;
 pub mod wildfire;
@@ -141,6 +148,13 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "phonon_lattice" => Some(Box::new(phonon_lattice::PhononLatticeSim::new(width, height, seed))),
         "precession" => Some(Box::new(precession::PrecessionSim::new(width, height, seed))),
         "slime_mold" => Some(Box::new(slime_mold::SlimeMoldSim::new(width, height, seed))),
+        "double_pendulum" => Some(Box::new(double_pendulum::DoublePendulumSim::new(width, height, seed))),
+        "bz_reaction" => Some(Box::new(bz_reaction::BzReactionSim::new(width, height, seed))),
+        "kelvin_helmholtz" => Some(Box::new(kelvin_helmholtz::KelvinHelmholtzSim::new(width, height, seed))),
+        "turing" => Some(Box::new(turing::TuringSim::new(width, height, seed))),
+        "hopfield" => Some(Box::new(hopfield::HopfieldSim::new(width, height, seed))),
+        "rayleigh_benard" => Some(Box::new(rayleigh_benard::RayleighBenardSim::new(width, height, seed))),
+        "ising_3d" => Some(Box::new(ising_3d::Ising3dSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -216,5 +230,12 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &phonon_lattice::PhononLatticeSim::META,
         &precession::PrecessionSim::META,
         &slime_mold::SlimeMoldSim::META,
+        &double_pendulum::DoublePendulumSim::META,
+        &bz_reaction::BzReactionSim::META,
+        &kelvin_helmholtz::KelvinHelmholtzSim::META,
+        &turing::TuringSim::META,
+        &hopfield::HopfieldSim::META,
+        &rayleigh_benard::RayleighBenardSim::META,
+        &ising_3d::Ising3dSim::META,
     ]
 }

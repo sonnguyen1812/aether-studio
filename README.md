@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 69 registered simulations (all implemented), listed below.
+  - `sims/`: 76 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,7 +16,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (69 registered)
+## Simulations (76 registered)
 
 ### Gravity (6)
 
@@ -29,7 +29,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `spiral_galaxy` | Spiral Galaxy Density Waves | DrawList | Softened 2D galactic disk with rotating spiral density-wave potential (`m`-armed logarithmic spirals), epicyclic orbits, trails, corotation diagnostics; grand-design, barred, flocculent, two-arm, disk-shock presets |
 | `precession` | Relativistic Orbit Precession | DrawList | Post-Newtonian / Schwarzschild `1/r^3` relativistic central-force orbit integration (RK4) showing prograde perihelion advance rosette, periapsis markers, ISCO plunge; Mercury, strong-field, comet, Newtonian-limit presets |
 
-### Fluid (8)
+### Fluid (10)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -41,6 +41,8 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `heat_flow` | 2D Heat Conduction | Field (RGBA) | 2D explicit heat equation on a 5-point Laplacian with Dirichlet/Neumann/periodic boundaries; hot-spot, hot-plate, insulated, ring, two-source presets; temperature and flux views |
 | `ocean_wave` | Nonlinear Ocean Waves | Field (RGBA) | 2D spectral/directional nonlinear ocean surface wave solver (JONSWAP spectrum, Stokes/weakly nonlinear dispersion, wave steepness, breaking dissipation); significant wave height and elevation/steepness views |
 | `porous_flow` | Darcy Flow in Porous Media | Field (RGBA) | 2D Darcy flow through heterogeneous porous media; permeability field, pressure Poisson solve, Darcy flux, and tracer transport; channeling, layered, fracture, seepage, injection presets |
+| `kelvin_helmholtz` | Kelvin–Helmholtz Instability | DrawList | 2D discrete point-vortex shear layer with regularized cores, billow roll-up, and vortex merging; classic, double shear, strong shear, low noise, turbulent presets |
+| `rayleigh_benard` | Rayleigh–Bénard Convection | Field (RGBA) | 2D Boussinesq thermal convection (96x64) between hot bottom and cold top plates: vorticity–temperature evolution, buoyancy forcing, conduction/onset/rolls/plumes/turbulent presets; temperature, vorticity, and speed views |
 
 ### Waves (3)
 
@@ -70,6 +72,12 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `quasicrystal` | Quasicrystal & Diffraction | Field (RGBA) | Quasiperiodic n-fold plane-wave superposition (n = 5, 7, 8, 10, 12); real-space pattern and log-scaled 2D FFT diffraction views |
 | `cahn_hilliard` | Cahn-Hilliard Phase Separation | Field (RGBA) | 2D fourth-order Cahn-Hilliard spinodal decomposition via semi-implicit spectral/Laplacian solver; chemical potential, mobility, interface width, noise seeding; spinodal, droplet, bicontinuous, coarsening presets |
 | `phyllotaxis` | Phyllotaxis Golden Angle | DrawList | Vogel spiral primordia packing `θ_n = n α`, `r_n = c sqrt(n)` with golden angle `137.5078°`, Fibonacci parastichy overlays, divergence-angle and radial-power controls; sunflower, pinecone, lily, rational-angle, mutant presets |
+
+### Chemistry (1)
+
+| ID | Name | Render Mode | Method / Notes |
+| --- | --- | --- | --- |
+| `bz_reaction` | Belousov–Zhabotinsky Reaction | Field (RGBA) | 128x128 Oregonator reaction-diffusion on a toroidal grid (activator u, inhibitor v); spiral waves, target waves, turbulence, broken wave, pacemaker presets; pointer excites u or paints v |
 
 ### Electromagnetism (3)
 
@@ -108,7 +116,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `gpe` | Bose-Einstein Condensate | Field (RGBA) | 2D Gross-Pitaevskii equation via Strang split-step Fourier on a 64x64 grid; vortex lattices, dark solitons, breathing/dipole modes, quantum turbulence |
 | `bloch` | Bloch Oscillations | DrawList | 1D tight-binding lattice wave packet under constant force `F` (Bloch oscillations `omega_B = F a / hbar`, Wannier-Stark localization, Landau-Zener tunneling); band/position/velocity views |
 
-### Statistical (9)
+### Statistical (10)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -121,14 +129,16 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `molecular_dynamics` | Lennard-Jones Molecular Dynamics | DrawList | 2D periodic-box Lennard-Jones MD: velocity Verlet, 2.5σ cutoff, Berendsen/Langevin thermostat, speed-colored particles, optional g(r) inset; gas/liquid/crystal/coexistence/cluster_collapse presets |
 | `stochastic_resonance` | Stochastic Resonance | DrawList | Overdamped Langevin dynamics in a double-well potential with periodic forcing and seeded white noise; Kramers escape rate, SNR vs noise, switch rate, residence time |
 | `phonon_lattice` | 2D Phonon Lattice | DrawList | 2D coupled mass-spring lattice evolved with Velocity Verlet (square/triangular/honeycomb/diatomic); coherent wave packets, plane waves, local impulses, Langevin thermal bath, dispersion and equipartition metrics |
+| `ising_3d` | 3D Ising Model | DrawList | 10x10x10 cubic-lattice Metropolis Monte Carlo with spontaneous magnetization, domain walls, and ferromagnetic transition near `Tc ≈ 4.51 J`; ferromagnetic, critical, paramagnetic, domain wall, quench presets |
 
-### Mechanics (3)
+### Mechanics (4)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `cloth` | Mass-Spring Cloth | DrawList | Verlet integration with structural, shear, and bend constraints; gravity, wind, pressure, tearing, collisions |
 | `rigid_body` | Rigid Body Dynamics | DrawList | RK4 Euler equations with quaternion orientation, Dzhanibekov flip, principal-axis wireframe, rotational energy and angular momentum diagnostics |
 | `elastic_beam` | Elastic Beam Buckling | DrawList | Discrete elastica (bending stiffness + inextensible constraints), Verlet stepping, cantilever sag, Euler buckling, bridge sag, driven oscillator, snap arch |
+| `double_pendulum` | Double Pendulum Chaos | DrawList | Exact coupled Lagrangian double pendulum (explicit midpoint substeps), fading tip trail, energy/max-angle diagnostics; chaotic, small oscillation, flip, high energy, near separatrix presets |
 
 ### Emergence (3)
 
@@ -138,11 +148,12 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `kuramoto` | Kuramoto Synchronization | DrawList | Coupled phase oscillators on a circle; spontaneous synchronization and order parameter |
 | `physarum` | Physarum Slime Mold | Field (RGBA) | Slime-mold agents sense trails at three angles, steer, deposit pheromone, and diffuse on a toroidal grid |
 
-### Biology (1)
+### Biology (2)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `slime_mold` | Slime Mold (Physarum polycephalum) | Field (RGBA) | 160x120 toroidal multi-agent plasmodium with 4 behavior modes (`foraging`, `maze`, `streaming`, `memory`): chemotactic network formation, Tero–Nakagaki adaptive flow maze solver, peristaltic shuttle streaming, and habituation/anticipation memory; copper colormap |
+| `turing` | Turing Patterns (Morphogenesis) | Field (RGBA) | 128x128 toroidal Gierer–Meinhardt activator–inhibitor reaction–diffusion producing spots, stripes, labyrinthine, inverted hole, and self-replication morphogenesis patterns; both/a/h views, viridis colormap |
 
 ### Optics (2)
 
@@ -157,7 +168,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | --- | --- | --- | --- |
 | `dla` | Diffusion-Limited Aggregation | Field (RGBA) | Random-walk walkers stick to a cluster; radial DLA, tree DLA, Eden growth, percolation, directed DLA |
 
-### Complex Systems (5)
+### Complex Systems (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -166,6 +177,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `falling_sand` | Falling Sand Automaton | Field (RGBA) | Powder and fluid sandbox: sand piles, water flow, fire combustion, evaporation, steam, plant growth |
 | `celauto` | Cellular Automata Zoo | Field (RGBA) | Conway Life, HighLife, Brian's Brain, Rule 110, Wireworld, Langton's Ant with paint brushes |
 | `wildfire` | Wildfire Spread CA | Field (RGBA) | 140x100 terrain-heightmap forest-fire CA: fuel, burning, wind-blown embers, ash, water firebreaks; wind/slope/moisture; left ignites, right paints firebreak |
+| `hopfield` | Hopfield Network Memory | DrawList | Hebbian outer-product associative memory on a k×k spin grid with asynchronous stochastic spin updates descending the energy landscape; letter recall, noisy recall, crosstalk, energy descent presets |
 
 ### Geophysics (2)
 
@@ -327,7 +339,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 69 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 76 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

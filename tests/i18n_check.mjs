@@ -9,7 +9,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WASM_PATH = path.join(ROOT, "web", "aether_core.wasm");
 const I18N_PATH = path.join(ROOT, "web", "i18n.js");
-const MIN_SIM_COUNT = 69;
+const MIN_SIM_COUNT = 76;
+const REQUIRED_SIM_IDS = [
+  "slime_mold",
+  "double_pendulum",
+  "bz_reaction",
+  "kelvin_helmholtz",
+  "turing",
+  "hopfield",
+  "rayleigh_benard",
+  "ising_3d",
+];
 
 const REQUIRED_UI_KEYS = [
   "brandSub",
@@ -68,15 +78,21 @@ async function loadMeta() {
 
   assert(Array.isArray(metaList), "meta JSON is not an array");
   assert(metaList.length >= MIN_SIM_COUNT, `expected >= ${MIN_SIM_COUNT} simulations, got ${metaList.length}`);
-  assert(
-    metaList.some((m) => m && m.id === "slime_mold"),
-    "meta JSON is missing required simulation: slime_mold"
-  );
+  for (const id of REQUIRED_SIM_IDS) {
+    assert(
+      metaList.some((m) => m && m.id === id),
+      `meta JSON is missing required simulation: ${id}`
+    );
+  }
 
   return metaList;
 }
 
 function checkSimTranslations(metaList, SIM_TRANSLATIONS) {
+  for (const id of REQUIRED_SIM_IDS) {
+    const tr = SIM_TRANSLATIONS[id];
+    assert(tr && typeof tr === "object", `${id}: missing SIM_TRANSLATIONS entry`);
+  }
   for (const meta of metaList) {
     const id = meta.id;
     assert(isNonEmptyString(id), "simulation entry missing id");
@@ -165,7 +181,7 @@ function checkUiStrings(i18n) {
     const shortcuts = UI_STRINGS[lang].shortcuts;
     assert(shortcuts && typeof shortcuts === "object", `UI_STRINGS.${lang}.shortcuts is not an object`);
     const count = Object.keys(shortcuts).length;
-    assert(count === 12, `UI_STRINGS.${lang}.shortcuts: expected 12 actions, got ${count}`);
+    assert(count >= 12 && Boolean(shortcuts["Toggle language"]), `UI_STRINGS.${lang}.shortcuts: expected >= 12 actions including "Toggle language", got ${count}`);
   }
 
   const viShortcuts = new Set(Object.keys(UI_STRINGS.vi.shortcuts));

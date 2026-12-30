@@ -1,6 +1,6 @@
 # Aether Simulations Reference
 
-Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 56 simulations in the 69-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
+Complete reference for the 13 core simulations registered in `aether-core` (`crates/aether-core/src/sims/`). The remaining 63 simulations in the 76-simulation catalog are documented in [`simulations-extended.md`](simulations-extended.md).
 Each section documents the governing equations, numerical scheme, stability and accuracy properties, controls (key, label, range, default, unit), presets, live metrics, pointer interactions, and suggested experiments.
 
 Units marked with `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left button, `2` = right button.
@@ -984,3 +984,10 @@ Changing `count` resets and respawns the flock.
 | `cloth` | Mass-Spring Cloth | Mechanics | DrawList | Verlet + constraint projection | Kinetic Energy |
 | `boids` | Boids Flocking | Emergence | DrawList | Reynolds steering (Euler) | Order φ |
 | `slime_mold` | Slime Mold (Physarum polycephalum) | Biology | Field | Multi-agent chemotaxis + Tero–Nakagaki flow network | Trail Mass |
+| `double_pendulum` | Double Pendulum Chaos | Mechanics | DrawList | Explicit midpoint (8 substeps, h <= 0.01) | Energy (normalized) |
+| `bz_reaction` | Belousov–Zhabotinsky Reaction | Chemistry | Field | Explicit Euler Oregonator (128x128 periodic, 4 substeps) | Excited Fraction |
+| `kelvin_helmholtz` | Kelvin–Helmholtz Instability | Fluid | DrawList | Regularized 2D point-vortex O(N^2) Euler | Enstrophy |
+| `turing` | Turing Patterns (Morphogenesis) | Biology | Field | Explicit Euler Gierer–Meinhardt (128x128 periodic) | Pattern Contrast |
+| `hopfield` | Hopfield Network Memory | Complex Systems | DrawList | Hebbian outer-product + asynchronous Glauber/Metropolis updates | Overlap |
+| `rayleigh_benard` | Rayleigh–Bénard Convection | Fluid | Field | 2D Boussinesq thermal convection (96x64) | Kinetic Energy |
+| `ising_3d` | 3D Ising Model | Statistical | DrawList | 3D cubic-lattice Metropolis Monte Carlo (10x10x10) | Magnetization |

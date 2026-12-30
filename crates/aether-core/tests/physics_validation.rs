@@ -2202,3 +2202,308 @@ fn slime_mold_streaming_phase_sync() {
         "bad trail mass (mean radius): {trail_mass}"
     );
 }
+
+#[test]
+fn double_pendulum_conserves_energy_and_amplifies_tiny_perturbation() {
+    use aether_core::sims::double_pendulum::DoublePendulumSim;
+
+    fn tip_position(sim: &mut DoublePendulumSim) -> (f64, f64) {
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "double pendulum render failed");
+        let circles: Vec<&[f32]> = dl.circles.chunks_exact(7).collect();
+        assert!(circles.len() >= 2, "expected pivot and bobs in drawlist");
+        let pivot = circles
+            .iter()
+            .min_by(|a, b| a[2].partial_cmp(&b[2]).unwrap())
+            .expect("pivot circle");
+        circles
+            .iter()
+            .max_by(|a, b| {
+                let da = (a[0] - pivot[0]).powi(2) + (a[1] - pivot[1]).powi(2);
+                let db = (b[0] - pivot[0]).powi(2) + (b[1] - pivot[1]).powi(2);
+                da.partial_cmp(&db).unwrap()
+            })
+            .map(|c| (c[0] as f64, c[1] as f64))
+            .expect("tip circle")
+    }
+
+    let mut sim = DoublePendulumSim::new(800, 600, 1337);
+    sim.apply_preset("chaotic");
+    sim.set_param("damping", ParamValue::Float(0.0));
+    let e0 = metric_f64(&sim, "Energy");
+    assert!(e0.is_finite() && e0.abs() > 1e-6, "bad initial energy: {e0}");
+    for _ in 0..200 {
+        sim.step(1.0 / 60.0);
+    }
+    let e1 = metric_f64(&sim, "Energy");
+    let drift = (e1 - e0).abs() / e0.abs();
+    assert!(
+        e1.is_finite() && drift < 1e-2,
+        "undamped energy drift too high: {e0} -> {e1} (rel {drift})"
+    );
+
+    let base_deg = 120.0_f64;
+    let delta_deg = 1.0e-6_f64.to_degrees();
+    let setup = |theta1_deg: f64| -> DoublePendulumSim {
+        let mut s = DoublePendulumSim::new(800, 600, 1337);
+        s.apply_preset("chaotic");
+        s.set_param("damping", ParamValue::Float(0.0));
+        s.set_param("theta1", ParamValue::Float(theta1_deg));
+        s.set_param("theta2", ParamValue::Float(0.0));
+        s
+    };
+    let mut a = setup(base_deg);
+    let mut b = setup(base_deg + delta_deg);
+    for _ in 0..900 {
+        a.step(1.0 / 60.0);
+        b.step(1.0 / 60.0);
+    }
+    let (ax, ay) = tip_position(&mut a);
+    let (bx, by) = tip_position(&mut b);
+    let separation = (ax - bx).hypot(ay - by);
+    assert!(separation.is_finite(), "non-finite tip separation: {separation}");
+    assert!(
+        separation > 1.0,
+        "1e-6 rad perturbation did not diverge: tip separation {separation} px"
+    );
+}
+
+#[test]
+fn bz_reaction_excitation_spreads_and_fields_stay_bounded() {
+    use aether_core::sims::bz_reaction::BzReactionSim;
+
+    let mut sim = BzReactionSim::new(800, 600, 42);
+    sim.apply_preset("target_waves");
+    let ex0 = metric_f64(&sim, "Excited Fraction");
+    assert!(ex0.is_finite() && (0.0..=1.0).contains(&ex0), "bad initial excited fraction: {ex0}");
+    assert_eq!(metric_f64(&sim, "Steps"), 0.0);
+
+    let mut before = vec![0u8; 128 * 96 * 4];
+    assert!(sim.render_field(&mut before, 128, 96, "fire"));
+    assert!(before.chunks_exact(4).all(|px| px[3] == 255));
+
+    for _ in 0..25 {
+        sim.step(1.0 / 60.0);
+    }
+    let ex1 = metric_f64(&sim, "Excited Fraction");
+    let inh1 = metric_f64(&sim, "Mean Inhibitor");
+    assert!(ex1.is_finite() && ex1 > ex0, "excitation should spread: {ex0} -> {ex1}");
+    assert!((0.0..=1.0).contains(&ex1), "excited fraction out of bounds: {ex1}");
+    assert!(inh1.is_finite() && (0.0..=4.0).contains(&inh1), "inhibitor field out of [0,4]: {inh1}");
+    assert_eq!(metric_f64(&sim, "Steps"), 25.0);
+
+    let mut after = vec![0u8; 128 * 96 * 4];
+    assert!(sim.render_field(&mut after, 128, 96, "fire"));
+    assert!(after.chunks_exact(4).all(|px| px[3] == 255));
+    assert_ne!(before, after, "BZ field should evolve over 25 steps");
+
+    for view in ["u", "v", "both"] {
+        sim.set_param("view_mode", ParamValue::Str(view.into()));
+        let mut out = vec![0u8; 96 * 72 * 4];
+        assert!(sim.render_field(&mut out, 96, 72, "fire"), "render failed for view {view}");
+        assert!(out.chunks_exact(4).all(|px| px[3] == 255));
+    }
+
+    sim.apply_preset("turbulence");
+    for _ in 0..15 {
+        sim.step(1.0 / 60.0);
+    }
+    let ex_t = metric_f64(&sim, "Excited Fraction");
+    let inh_t = metric_f64(&sim, "Mean Inhibitor");
+    assert!(ex_t.is_finite() && (0.0..=1.0).contains(&ex_t), "turbulence excited fraction OOB: {ex_t}");
+    assert!(inh_t.is_finite() && (0.0..=4.0).contains(&inh_t), "turbulence inhibitor OOB: {inh_t}");
+}
+
+#[test]
+fn kelvin_helmholtz_enstrophy_finite_and_circulation_conserved() {
+    use aether_core::sims::kelvin_helmholtz::KelvinHelmholtzSim;
+
+    let mut sim = KelvinHelmholtzSim::new(800, 600, 42);
+    sim.apply_preset("classic");
+    sim.set_param("viscosity", ParamValue::Float(0.0));
+    let en0 = metric_f64(&sim, "Enstrophy");
+    let circ0 = metric_f64(&sim, "Circulation");
+    assert!(en0.is_finite() && en0 > 0.0, "bad initial enstrophy: {en0}");
+    assert!(circ0.is_finite() && circ0 > 0.0, "bad initial circulation: {circ0}");
+
+    for _ in 0..40 {
+        sim.step(1.0 / 60.0);
+    }
+    let en1 = metric_f64(&sim, "Enstrophy");
+    let circ1 = metric_f64(&sim, "Circulation");
+    assert!(en1.is_finite() && en1 > 0.0, "bad enstrophy after steps: {en1}");
+    let rel = (circ1 - circ0).abs() / circ0;
+    assert!(
+        circ1.is_finite() && rel < 0.1,
+        "circulation drifted: {circ0} -> {circ1} (rel {rel})"
+    );
+    assert_eq!(metric_f64(&sim, "Steps"), 40.0);
+
+    let mut dl = DrawList::default();
+    assert!(sim.render_drawlist(&mut dl, 800, 600));
+    assert!(!dl.circles.is_empty(), "expected vortex circles in drawlist");
+    assert!(dl.circles.iter().all(|v| v.is_finite()), "non-finite vortex circles");
+
+    for p in ["classic", "double_shear", "strong_shear", "low_noise", "turbulent"] {
+        sim.apply_preset(p);
+        for _ in 0..10 {
+            sim.step(1.0 / 60.0);
+        }
+        let en = metric_f64(&sim, "Enstrophy");
+        let circ = metric_f64(&sim, "Circulation");
+        let vort = metric_f64(&sim, "Vortex Count");
+        assert!(en.is_finite() && en > 0.0, "preset {p}: bad enstrophy {en}");
+        assert!(circ.is_finite() && circ > 0.0, "preset {p}: bad circulation {circ}");
+        assert!(vort.is_finite() && vort > 0.0, "preset {p}: bad vortex count {vort}");
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "preset {p}: render failed");
+        assert!(!dl.circles.is_empty(), "preset {p}: no circles rendered");
+        assert!(dl.circles.iter().all(|v| v.is_finite()), "preset {p}: non-finite circles");
+    }
+}
+
+
+#[test]
+fn turing_pattern_contrast_grows_from_near_uniform_state() {
+    use aether_core::sims::turing::TuringSim;
+
+    let mut sim = TuringSim::new(128, 128, 1337);
+    sim.apply_preset("spots");
+    let contrast0 = metric_f64(&sim, "Pattern Contrast");
+    assert!(
+        contrast0.is_finite() && contrast0 >= 0.0 && contrast0 < 0.5,
+        "initial state should be near uniform: contrast={contrast0}"
+    );
+
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let contrast1 = metric_f64(&sim, "Pattern Contrast");
+    assert!(contrast1.is_finite(), "pattern contrast became non-finite: {contrast1}");
+    assert!(
+        contrast1 > contrast0 && contrast1 > 0.05,
+        "pattern contrast should grow after 80 steps: {contrast0} -> {contrast1}"
+    );
+    assert!(
+        sim.metrics().iter().all(|(_, v)| !v.contains("NaN") && !v.contains("inf")),
+        "turing metrics should stay finite: {:?}",
+        sim.metrics()
+    );
+
+    let mut buf = vec![0u8; 64 * 64 * 4];
+    assert!(sim.render_field(&mut buf, 64, 64, "viridis"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let first = [buf[0], buf[1], buf[2]];
+    assert!(
+        buf.chunks_exact(4).any(|px| [px[0], px[1], px[2]] != first),
+        "developed turing pattern render should not be uniform"
+    );
+}
+
+#[test]
+fn hopfield_deterministic_recall_lowers_energy_and_improves_overlap() {
+    use aether_core::sims::hopfield::HopfieldSim;
+
+    let mut sim = HopfieldSim::new(128, 128, 1337);
+    sim.apply_preset("letter_A");
+    sim.set_param("temperature", ParamValue::Float(0.001));
+    sim.set_param("noise", ParamValue::Float(0.2));
+    sim.reset();
+
+    let energy0 = metric_f64(&sim, "Energy");
+    let overlap0 = metric_f64(&sim, "Overlap");
+    assert!(energy0.is_finite(), "initial energy non-finite: {energy0}");
+    assert!(
+        overlap0.is_finite() && overlap0 > 0.0 && overlap0 < 1.0,
+        "noisy initial overlap unexpected: {overlap0}"
+    );
+
+    for _ in 0..300 {
+        sim.step(1.0 / 60.0);
+    }
+    let energy1 = metric_f64(&sim, "Energy");
+    let overlap1 = metric_f64(&sim, "Overlap");
+    assert!(energy1.is_finite() && overlap1.is_finite());
+    assert!(
+        energy1 < energy0,
+        "energy should decrease during deterministic recall: {energy0} -> {energy1}"
+    );
+    assert!(
+        overlap1 > overlap0 && overlap1 > 0.7,
+        "overlap should improve during recall: {overlap0} -> {overlap1}"
+    );
+}
+
+#[test]
+fn rayleigh_benard_rolls_convect_and_conduction_stays_finite() {
+    use aether_core::sims::rayleigh_benard::RayleighBenardSim;
+
+    let mut sim = RayleighBenardSim::new(192, 128, 1337);
+    sim.apply_preset("rolls");
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let nusselt = metric_f64(&sim, "Nusselt Number");
+    let kinetic = metric_f64(&sim, "Kinetic Energy");
+    let max_speed = metric_f64(&sim, "Max Speed");
+    assert!(
+        nusselt.is_finite() && nusselt > 1.0,
+        "rolls should enhance heat transport: Nu={nusselt}"
+    );
+    assert!(
+        kinetic.is_finite() && kinetic > 0.0,
+        "rolls should have nonzero kinetic energy: {kinetic}"
+    );
+    assert!(max_speed.is_finite() && max_speed >= 0.0, "bad max speed: {max_speed}");
+
+    sim.apply_preset("conduction");
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let nusselt_c = metric_f64(&sim, "Nusselt Number");
+    let kinetic_c = metric_f64(&sim, "Kinetic Energy");
+    let speed_c = metric_f64(&sim, "Max Speed");
+    assert!(nusselt_c.is_finite() && nusselt_c > 0.0, "conduction Nusselt non-finite: {nusselt_c}");
+    assert!(kinetic_c.is_finite() && kinetic_c >= 0.0, "conduction kinetic non-finite: {kinetic_c}");
+    assert!(speed_c.is_finite() && speed_c >= 0.0, "conduction max speed non-finite: {speed_c}");
+    assert!(
+        sim.metrics().iter().all(|(_, v)| !v.contains("NaN") && !v.contains("inf")),
+        "conduction metrics should stay finite: {:?}",
+        sim.metrics()
+    );
+
+    let mut buf = vec![0u8; 64 * 48 * 4];
+    assert!(sim.render_field(&mut buf, 64, 48, "inferno"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+}
+
+#[test]
+fn ising_3d_low_temperature_orders_and_high_temperature_disorders() {
+    use aether_core::sims::ising_3d::Ising3dSim;
+
+    let mut sim = Ising3dSim::new(128, 128, 1337);
+    sim.apply_preset("ferromagnetic");
+    sim.set_param("temperature", ParamValue::Float(1.0));
+    for _ in 0..30 {
+        sim.step(1.0 / 60.0);
+    }
+    let m_low = metric_f64(&sim, "Magnetization");
+    assert!(
+        m_low.is_finite() && m_low.abs() > 0.8,
+        "T=1 ferromagnet should stay ordered: m={m_low}"
+    );
+    assert!(metric_f64(&sim, "Energy per Spin").is_finite());
+
+    sim.apply_preset("paramagnetic");
+    sim.set_param("temperature", ParamValue::Float(8.0));
+    for _ in 0..30 {
+        sim.step(1.0 / 60.0);
+    }
+    let m_high = metric_f64(&sim, "Magnetization");
+    assert!(
+        m_high.is_finite() && m_high.abs() < 0.3,
+        "T=8 paramagnet should be disordered: m={m_high}"
+    );
+    assert!(metric_f64(&sim, "Energy per Spin").is_finite());
+    assert!(m_low.abs() > m_high.abs() + 0.5);
+}

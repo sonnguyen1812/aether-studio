@@ -118,7 +118,7 @@ fn html_escape(s: &str) -> String {
 }
 
 fn print_help() {
-    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list | meta | validate | check-all\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps] | bench-suite [steps] | convergence\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]\n  aether-cli metrics <sim_id> [--steps N] [--dt D] [--format csv|json] [--width W] [--height H] [--preset ID]");
+    println!("Aether CLI — Rust computational physics engine\n\nUsage:\n  aether-cli list [--category <cat>] | meta | validate | check-all\n  aether-cli info <sim_id>\n  aether-cli run <sim_id> [steps] [preset]\n  aether-cli bench [steps] | bench-suite [steps] | convergence\n  aether-cli report [out.json]\n  aether-cli fuzz [seeds]\n  aether-cli gallery [out_dir]\n  aether-cli render <sim> <steps> <out.ppm> [preset] [width] [height] [colormap]\n  aether-cli metrics <sim_id> [--steps N] [--dt D] [--format csv|json] [--width W] [--height H] [--preset ID]");
 }
 
 fn main() {
@@ -126,8 +126,98 @@ fn main() {
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("list");
     match cmd {
         "list" => {
+            let mut category: Option<String> = None;
+            let mut i = 2;
+            while i < args.len() {
+                if args[i] == "--category" {
+                    match args.get(i + 1) {
+                        Some(v) => { category = Some(v.clone()); i += 2; }
+                        None => { eprintln!("Missing value for --category"); std::process::exit(1); }
+                    }
+                } else if let Some(v) = args[i].strip_prefix("--category=") {
+                    category = Some(v.to_string());
+                    i += 1;
+                } else {
+                    i += 1;
+                }
+            }
+            let metas: Vec<_> = all_meta()
+                .into_iter()
+                .filter(|m| category.as_deref().map_or(true, |c| m.category.eq_ignore_ascii_case(c)))
+                .collect();
             println!("{:<12} {:<16} {:<34} PRESETS", "ID", "CATEGORY", "NAME");
-            for m in all_meta() { println!("{:<12} {:<16} {:<34} {}", m.id, m.category, m.name, m.presets.len()); }
+            for m in metas { println!("{:<12} {:<16} {:<34} {}", m.id, m.category, m.name, m.presets.len()); }
+        }
+        "info" => {
+            let Some(sim_id) = args.get(2).map(|s| s.as_str()) else {
+                eprintln!("Usage: aether-cli info <sim_id>");
+                std::process::exit(1);
+            };
+            let Some(m) = all_meta().into_iter().find(|m| m.id == sim_id) else {
+                eprintln!("Unknown simulation: {sim_id}");
+                std::process::exit(1);
+            };
+            println!("id:          {}", m.id);
+            println!("name:        {}", m.name);
+            println!("category:    {}", m.category);
+            println!("description: {}", m.description);
+            println!("equation:    {}", m.equation);
+            println!("colormap:    {}", m.default_colormap);
+            if m.controls.is_empty() {
+                println!("controls (0):");
+                println!("  (none)");
+            } else {
+                println!("controls ({}):", m.controls.len());
+                for c in m.controls {
+                    let kind = match c.kind {
+                        ParamKind::Range => "range",
+                        ParamKind::Select => "select",
+                        ParamKind::Toggle => "toggle",
+                        ParamKind::Button => "button",
+                    };
+                    let default = match c.kind {
+                        ParamKind::Select => c.default_str.to_string(),
+                        ParamKind::Toggle => if c.default_f != 0.0 { "true".to_string() } else { "false".to_string() },
+                        _ => format!("{}", c.default_f),
+                    };
+                    let mut line = format!(
+                        "  - key={} type={} default={} min={} max={} step={} label={:?}",
+                        c.key, kind, default, c.min, c.max, c.step, c.label
+                    );
+                    if !c.unit.is_empty() { line.push_str(&format!(" unit={:?}", c.unit)); }
+                    if !c.options.is_empty() {
+                        let opts: Vec<String> = c.options.iter().map(|o| format!("{} ({})", o.value, o.label)).collect();
+                        line.push_str(&format!(" options=[{}]", opts.join(", ")));
+                    }
+                    println!("{line}");
+                }
+            }
+            if m.presets.is_empty() {
+                println!("presets (0):");
+                println!("  (none)");
+            } else {
+                println!("presets ({}):", m.presets.len());
+                for p in m.presets { println!("  - {} ({})", p.id, p.name); }
+            }
+            let mut engine = AetherEngine::new();
+            if engine.create(m.id, 160, 120, 1337) {
+                let json0 = String::from_utf8_lossy(engine.metrics_json()).to_string();
+                let mut pairs = parse_metrics(&json0).map(|p| p.pairs).unwrap_or_default();
+                if pairs.is_empty() {
+                    engine.step(1.0 / 60.0);
+                    let json1 = String::from_utf8_lossy(engine.metrics_json()).to_string();
+                    pairs = parse_metrics(&json1).map(|p| p.pairs).unwrap_or_default();
+                }
+                if pairs.is_empty() {
+                    println!("metrics (0):");
+                    println!("  (none)");
+                } else {
+                    println!("metrics ({}):", pairs.len());
+                    for (k, v) in pairs { println!("  - {k}: {v}"); }
+                }
+            } else {
+                println!("metrics: (unavailable)");
+            }
         }
         "meta" => println!("{}", list_meta_json()),
         "run" => {

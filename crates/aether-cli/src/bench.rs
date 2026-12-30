@@ -866,6 +866,13 @@ pub fn run_convergence() {
     let phyllotaxis_json = conservation_study("phyllotaxis", &[], 60);
     let phonon_lattice_json = conservation_study("phonon_lattice", &[], 60);
     let precession_json = conservation_study("precession", &[], 60);
+    let double_pendulum_json = conservation_study("double_pendulum", &[], 60);
+    let bz_reaction_json = conservation_study("bz_reaction", &[], 60);
+    let kelvin_helmholtz_json = conservation_study("kelvin_helmholtz", &[], 60);
+    let turing_json = conservation_study("turing", &[], 60);
+    let hopfield_json = conservation_study("hopfield", &[], 60);
+    let rayleigh_benard_json = conservation_study("rayleigh_benard", &[], 60);
+    let ising_3d_json = conservation_study("ising_3d", &[], 60);
 
     let rk_rows_json: Vec<String> = dts
         .iter()
@@ -899,7 +906,7 @@ pub fn run_convergence() {
         .collect();
 
     let json = format!(
-        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json},\"slimeMold\":{slime_mold_json}}}",
+        "{{\"tool\":\"aether-cli convergence\",\"rk4Harmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{}}},\"velocityVerletHarmonic\":{{\"omega\":{},\"tEnd\":{},\"rows\":[{}],\"meanObservedOrder\":{},\"bounded\":{}}},\"fft\":{{\"rows\":[{}],\"maxRoundTripError\":{}}},\"nbodyFigureEight\":{{\"steps\":{nbody_steps},\"samples\":[{}],\"maxDriftPct\":{},\"finalDriftPct\":{}}},\"soliton\":{soliton_json},\"emWave\":{em_wave_json},\"hydrogen\":{hydrogen_json},\"brownian\":{brownian_json},\"crystalGrowth\":{crystal_json},\"seismic\":{seismic_json},\"rigidBody\":{rigid_json},\"percolation\":{percolation_json},\"gpe\":{gpe_json},\"elasticBeam\":{elastic_json},\"spinWave\":{spin_wave_json},\"molecularDynamics\":{molecular_json},\"plasmaPic\":{plasma_json},\"quasicrystal\":{quasicrystal_json},\"airfoil\":{airfoil_json},\"shockTube\":{shock_tube_json},\"heatFlow\":{heat_flow_json},\"stochasticResonance\":{stochastic_json},\"gravWave\":{grav_wave_json},\"cahnHilliard\":{cahn_hilliard_json},\"sineGordon\":{sine_gordon_json},\"bloch\":{bloch_json},\"oceanWave\":{ocean_wave_json},\"porousFlow\":{porous_flow_json},\"heatEngine\":{heat_engine_json},\"relativity\":{relativity_json},\"spiralGalaxy\":{spiral_galaxy_json},\"phyllotaxis\":{phyllotaxis_json},\"phononLattice\":{phonon_lattice_json},\"precession\":{precession_json},\"doublePendulum\":{double_pendulum_json},\"bzReaction\":{bz_reaction_json},\"kelvinHelmholtz\":{kelvin_helmholtz_json},\"turing\":{turing_json},\"hopfield\":{hopfield_json},\"rayleighBenard\":{rayleigh_benard_json},\"ising3d\":{ising_3d_json},\"slimeMold\":{slime_mold_json}}}",
         jf(omega), jf(t_end), rk_rows_json.join(","), jopt(rk_mean),
         jf(omega), jf(t_end), verlet_rows_json.join(","), jopt(verlet_mean), verlet_bounded,
         fft_rows_json.join(","), jf(fft_max_err),
@@ -952,7 +959,11 @@ pub fn run_convergence() {
         ("porous_flow", &porous_flow_json), ("heat_engine", &heat_engine_json),
         ("relativity", &relativity_json), ("spiral_galaxy", &spiral_galaxy_json),
         ("phyllotaxis", &phyllotaxis_json), ("phonon_lattice", &phonon_lattice_json),
-        ("precession", &precession_json), ("slime_mold", &slime_mold_json),
+        ("precession", &precession_json), ("double_pendulum", &double_pendulum_json),
+        ("bz_reaction", &bz_reaction_json), ("kelvin_helmholtz", &kelvin_helmholtz_json),
+        ("turing", &turing_json), ("hopfield", &hopfield_json),
+        ("rayleigh_benard", &rayleigh_benard_json), ("ising_3d", &ising_3d_json),
+        ("slime_mold", &slime_mold_json),
     ] {
         println!("  {name}: {js}");
     }

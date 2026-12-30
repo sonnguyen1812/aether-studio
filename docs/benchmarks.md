@@ -1,6 +1,6 @@
 # Aether Benchmarks & Validation
 
-This document describes how Aether measures simulation step cost, render cost, conservation invariants, and determinism across all **69 registered simulations** (active implementations plus metadata stubs; run `aether-cli list` for the live registry), and how to record results without conflating native engine timings with browser frame time or WASM render cost.
+This document describes how Aether measures simulation step cost, render cost, conservation invariants, and determinism across all **76 registered simulations** (active implementations plus metadata stubs; run `aether-cli list` for the live registry), and how to record results without conflating native engine timings with browser frame time or WASM render cost.
 
 No measured numbers are fabricated here. All timing tables use `TBD` placeholders; fill them from actual CLI and browser output on your machine. Complexity notes and expected bottlenecks below are analytical **methodology/estimates**, not measured results.
 
@@ -277,6 +277,13 @@ All values below are placeholders (`TBD`). Replace them with median values from 
 | `porous_flow` | 0 (field) | TBD | TBD | TBD | Fixed `64x64` grid; Darcy flow + dye advection |
 | `heat_engine` | 1 (drawlist) | TBD | TBD | TBD | Carnot-cycle piston/heat-engine drawlist |
 | `relativity` | 1 (drawlist) | TBD | TBD | TBD | Relativistic Doppler/aberration drawlist (`C=0.85`, `LIM=0.82`) |
+| `double_pendulum` | 1 (drawlist) | TBD | TBD | TBD | RK4 with up to 8 substeps/frame; trails drive drawlist |
+| `bz_reaction` | 0 (field) | TBD | TBD | TBD | Fixed `128x128` Oregonator grid; up to 4 substeps/frame |
+| `kelvin_helmholtz` | 1 (drawlist) | TBD | TBD | TBD | `O(N^2)` point-vortex velocity summation up to `600` vortices + trails |
+| `turing` | 0 (field) | TBD | TBD | TBD | Fixed `128x128` Gierer-Meinhardt grid (`16,384` cells); 4 substeps/step; upscaled field render |
+| `hopfield` | 1 (drawlist) | TBD | TBD | TBD | `N <= 100` neurons (`25..100`, `MAXN = 100`); one random neuron update + `O(N^2)` energy/overlap recompute per step; `N` circles emitted |
+| `rayleigh_benard` | 0 (field) | TBD | TBD | TBD | Fixed `96x64` grid (`6,144` cells); SOR Poisson solve for streamfunction; upscaled field render |
+| `ising_3d` | 1 (drawlist) | TBD | TBD | TBD | `L = 10` cubic lattice (`10^3 = 1,000` spins); `sweeps` `1..10` (default `4`) Metropolis sweeps x `1,000` proposals per step + full energy/magnetization recompute; `1,000` circles emitted |
 | `spiral_galaxy` | 1 (stub) | TBD | TBD | TBD | Metadata stub (`Pending implementation`) |
 | `phyllotaxis` | 1 (stub) | TBD | TBD | TBD | Metadata stub (`Pending implementation`) |
 | `phonon_lattice` | 1 (stub) | TBD | TBD | TBD | Metadata stub (`Pending implementation`) |
@@ -314,6 +321,10 @@ Trials (median of N): 3 (bench-suite default)
 | `cahn_hilliard` | TBD | TBD | TBD (free energy decay) | TBD (mean composition conserved) | TBD | TBD |
 | `percolation` | TBD | TBD | n/a | TBD (spanning above `p_c`, cluster counts) | TBD | TBD |
 | `ising` | TBD | TBD | n/a | TBD (`|m|` vs `T`) | TBD | TBD |
+| `ising_3d` | TBD | TBD | n/a | TBD (magnetization vs temperature, energy per spin) | TBD | TBD |
+| `turing` | TBD | TBD | n/a | TBD (pattern contrast, activator mass) | TBD | TBD |
+| `hopfield` | TBD | TBD | n/a | TBD (overlap, energy descent) | TBD | TBD |
+| `rayleigh_benard` | TBD | TBD | n/a | TBD (Nusselt number, kinetic energy) | TBD | TBD |
 | `sandpile` | TBD | TBD | n/a | TBD (`added = sum + lost`) | TBD | TBD |
 | `seismic` | TBD | TBD | TBD (energy stability) | TBD (finite velocity/stress, P faster than S) | TBD | TBD |
 | `molecular_dynamics` | TBD | TBD | TBD (NVE) | TBD (temperature/pressure finite) | TBD | TBD |
@@ -327,10 +338,10 @@ Trials (median of N): 3 (bench-suite default)
 
 ### Field renders vs drawlist batching
 
-- **Field mode (`renderMode = 0`)**: active simulations include `airfoil`, `blackhole`, `bloch`, `cahn_hilliard`, `celauto`, `chladni`, `crystal_growth`, `dla`, `electrostatic`, `em_wave`, `epidemic`, `erosion`, `falling_sand`, `fluid`, `fourier_optics`, `fractal`, `gpe`, `grav_wave`, `heat_flow`, `hydrogen`, `ising`, `lenia`, `mhd`, `ocean_wave`, `physarum`, `porous_flow`, `quantum`, `quasicrystal`, `raymarch3d`, `reaction`, `sandpile`, `seismic`, `shock_tube`, `sine_gordon`, `slime_mold`, `soliton`, `traffic`, `wave`, and `wildfire`.
+- **Field mode (`renderMode = 0`)**: active simulations include `airfoil`, `blackhole`, `bloch`, `bz_reaction`, `cahn_hilliard`, `celauto`, `chladni`, `crystal_growth`, `dla`, `electrostatic`, `em_wave`, `epidemic`, `erosion`, `falling_sand`, `fluid`, `fourier_optics`, `fractal`, `gpe`, `grav_wave`, `heat_flow`, `hydrogen`, `ising`, `lenia`, `mhd`, `ocean_wave`, `physarum`, `porous_flow`, `quantum`, `quasicrystal`, `rayleigh_benard`, `raymarch3d`, `reaction`, `sandpile`, `seismic`, `shock_tube`, `sine_gordon`, `slime_mold`, `soliton`, `traffic`, `turing`, `wave`, and `wildfire`.
   - Rust fills a single `width * height * 4` RGBA buffer (`pixel_buf`) through `write_field` and colormap lookup. Cost is `O(output pixels)` plus field extraction (for example, `seismic` scans `vx/vy` twice for peak and normalized mapping; `mhd` bilinearly samples a `64x64` grid to the full output; `gpe`/`cahn_hilliard` resample fixed `64x64` grids to output; `blackhole`/`raymarch3d` trace per pixel and are CPU-bound with internal resolution caps).
   - In the browser, field mode avoids per-primitive Canvas2D calls: JS creates a `Uint8Array` view, copies into `ImageData` via `imageData.data.set(...)`, `putImageData` to an offscreen canvas, and scales via `drawImage`. The remaining overhead is typed-array view creation, `ImageData` copy/upload, `drawImage` scaling, and metrics/plot UI work.
-- **DrawList mode (`renderMode = 1`)**: active simulations include `billiards`, `boids`, `brownian`, `chaos_map`, `cloth`, `elastic_beam`, `galton`, `hard_disks`, `heat_engine`, `kuramoto`, `lorenz`, `magnetic_pendulum`, `molecular_dynamics`, `nbody`, `orbital3d`, `pendulum`, `percolation`, `plasma`, `plasma_pic`, `rayoptics`, `relativity`, `rigid_body`, `sph`, `spin_wave`, `stochastic_resonance`, and `vortex`.
+- **DrawList mode (`renderMode = 1`)**: active simulations include `billiards`, `boids`, `brownian`, `chaos_map`, `cloth`, `double_pendulum`, `elastic_beam`, `galton`, `hard_disks`, `heat_engine`, `hopfield`, `ising_3d`, `kelvin_helmholtz`, `kuramoto`, `lorenz`, `magnetic_pendulum`, `molecular_dynamics`, `nbody`, `orbital3d`, `pendulum`, `percolation`, `plasma`, `plasma_pic`, `rayoptics`, `relativity`, `rigid_body`, `sph`, `spin_wave`, `stochastic_resonance`, and `vortex`.
   - Rust clears and emits flat `f32` arrays: `segments` (8 floats each: `x1, y1, x2, y2, r, g, b, a`) and `circles` (7 floats each: `x, y, radius, r, g, b, a`).
   - `web/app.js` loops over every primitive, formats an `rgba(...)` style string, and buckets primitives by style into `Map<string, Path2D>` objects: segments use `moveTo`/`lineTo` and are stroked once per style bucket (`lineCap = "round"`, `lineWidth = 1`); circles use `Math.max(0.5, radius)`, `moveTo`/`arc`, and are filled once per style bucket under `globalCompositeOperation = "lighter"`. This bucketing reduces Canvas2D draw calls compared with per-primitive paths, but per-primitive JS loops, string formatting, per-frame `Map`/`Path2D` allocation, and per-bucket stroke/fill still scale with primitive count and color/alpha diversity. With hundreds of bodies/boids/particles or long trails, JS and Canvas2D can dominate frame time even when native `msPerStep` is well under 1 ms.
   - Practical mitigations when profiling in the browser: cap trail length, reduce body/boid/particle counts, quantize colors/alpha to reduce `Path2D` bucket count, or batch geometry into fewer paths.
@@ -444,12 +455,19 @@ Each cell stores 9 D2Q9 populations in `f` and `f_next`, plus a `solid` mask and
 - **SPH**: spatial hash over a 3x3 cell neighborhood plus Poly6/Spiky/viscosity kernels; particle speed capped at 900.
 - **Cloth / Elastic beam**: Verlet/spring constraint iterations multiply spring count (`structural + shear + bend`); tearing reduces active springs over time.
 - **Plasma / pendulum / Lorenz / Kuramoto / rayoptics**: particle/oscillator counts, trail length, and per-step `sin_cos()` / RK4 stages dominate.
+- **Double pendulum (`double_pendulum`)**: RK4 integration with up to 8 substeps per frame; the state is small, so native step cost is modest while trails drive drawlist emission and browser `Path2D` bucketing.
+- **BZ reaction (`bz_reaction`)**: fixed `128x128` Oregonator reaction-diffusion grid (`16,384` cells) with up to 4 substeps per frame; expected step cost scales with `cells * substeps` plus per-cell nonlinear reaction evaluations, and `render_field` upscales to output and writes RGBA.
+- **Kelvin-Helmholtz (`kelvin_helmholtz`)**: `O(N^2)` point-vortex velocity summation up to `600` vortices (analytical estimate: ≈180k unordered pairs / ~360k directed interactions per step at max count) plus trail segments in drawlist mode; reducing vortex count or trail length lowers both step and browser drawlist cost.
 - **Molecular dynamics**: `16..400` particles, pair force/neighbor loops, thermostat updates, and drawlist emission of particles/trails; high particle counts increase both step and drawlist cost.
 - **Plasma PIC**: `200..400` particles on a fixed `64`-cell field grid; particle push/deposition plus drawlist emission.
 - **Fourier optics**: fixed `64x64` FFT recompute when dirty; render upscales to output resolution and writes RGBA.
 - **Shock tube / Sine-Gordon / Bloch**: fixed `N = 256` spatial grid plus history buffers (`192`/`192`/`96`), explicit substeps up to `16`/`32`; render maps field and history to output.
 - **Quasicrystal / Airfoil / Ocean wave / Heat flow**: resolution-controlled solvers (`quasicrystal` `64`/`128`, `airfoil` `64..256`, `ocean_wave` `32..320`, `heat_flow` `32..128`); field render scales with output pixels.
 - **Porous flow**: fixed `64x64` Darcy/dye grid with full-output upscaled field render.
+- **Turing (`turing`)**: Field mode on a fixed `128x128` grid (`16,384` cells) running Gierer-Meinhardt activator/inhibitor reaction-diffusion with `4` substeps per step. Each substep evaluates toroidal 4-neighbor Laplacians and reaction terms for both fields over all `16,384` cells and swaps double buffers. `render_field` resizes `field` to `w * h`, nearest-neighbor resamples the fixed grid, and calls `write_field` (`viridis` default). Expected bottleneck: `cells * substeps` stencil/reaction work in step; full-output resampling and RGBA upload in browser render.
+- **Hopfield (`hopfield`)**: Drawlist mode with `N <= 100` neurons (`MAXN = 100`, `neurons` `25..100`, `k x k` grid `k = 5..10`). Each step selects one random neuron and sums its `O(N)` weighted inputs, then calls `compute()`, which recomputes energy (`O(N^2)` double loop over `weights`) and overlap (`O(N)`) every step; `render_drawlist` emits `N` circles. Expected bottleneck: `O(N^2)` energy recomputation per step at `N = 100` (`10,000` weight accesses), plus per-circle `rgba(...)`/`Path2D` bucketing in the browser; small native workload.
+- **Rayleigh-Benard (`rayleigh_benard`)**: Field mode on a fixed `96x64` grid (`6,144` cells) solving 2D Boussinesq convection (`temp`, `vort`, streamfunction `psi`). Each step updates interior vorticity/temperature cells with Laplacian/buoyancy stencils, applies hot-bottom/cold-top and side boundary conditions, and runs an SOR Poisson solve for the streamfunction (`O(cells * SOR iterations)`); `metrics()` scans the grid for max speed and kinetic energy. `render_field` nearest-neighbor resamples the `96x64` field to `w * h` and writes RGBA (`inferno` default). Expected bottleneck: SOR Poisson iterations dominate step cost; render scales with output pixels (`w * h`) and browser upload.
+- **3D Ising (`ising_3d`)**: Drawlist mode on a `L = 10` cubic lattice (`10^3 = 1,000` spins). Each step runs `sweeps` (`1..10`, default `4`) Metropolis sweeps of `1,000` spin proposals, each summing 6 neighbors and evaluating an `exp` acceptance test, followed by `compute()` scanning all `1,000` spins with 6 neighbors each for magnetization/energy. `render_drawlist` projects all `1,000` spins into rotated circles. Expected bottleneck: `1,000 * sweeps` proposals with `exp` plus `compute()` per step; browser drawlist cost scales with `1,000` emitted circles (`7` floats each) and style bucketing.
 - **Magnetic pendulum / Heat engine / Relativity / Stochastic resonance**: drawlist output; cost scales with emitted circles/segments/particles/trails and Canvas2D bucketing in the browser.
 
 ## 5. Benchmarking Checklist

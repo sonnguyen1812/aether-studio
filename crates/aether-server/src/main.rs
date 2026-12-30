@@ -1,3 +1,5 @@
+use aether_core::list_meta_json;
+use aether_core::sims::all_meta;
 use std::env;
 use std::fs;
 use std::io::{Read, Write};
@@ -11,6 +13,7 @@ fn mime_for(path: &Path) -> &'static str {
         "css" => "text/css; charset=utf-8",
         "js" | "mjs" => "text/javascript; charset=utf-8",
         "json" => "application/json; charset=utf-8",
+        "webmanifest" => "application/manifest+json; charset=utf-8",
         "wasm" => "application/wasm",
         "woff2" => "font/woff2",
         "svg" => "image/svg+xml",
@@ -18,6 +21,26 @@ fn mime_for(path: &Path) -> &'static str {
         "ppm" => "image/x-portable-pixmap",
         "md" => "text/markdown; charset=utf-8",
         _ => "application/octet-stream",
+    }
+}
+
+fn cache_control_for(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" | "css" | "js" | "mjs" | "wasm" => "no-cache",
+        _ => "no-store",
+    }
+}
+
+fn write_json_response(stream: &mut TcpStream, method: &str, body: &str, cache_control: &str) {
+    let bytes = body.as_bytes();
+    let _ = write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: {}\r\nConnection: close\r\n\r\n",
+        bytes.len(),
+        cache_control
+    );
+    if method == "GET" {
+        let _ = stream.write_all(bytes);
     }
 }
 
@@ -39,6 +62,17 @@ fn handle_client(mut stream: TcpStream, web_root: PathBuf, audit_credit: PathBuf
     let path_only = raw_path.split('?').next().unwrap_or("/");
     let rel = if path_only == "/" { "/index.html" } else { path_only };
     let rel = rel.trim_start_matches('/');
+    let route = rel.trim_end_matches('/');
+    if route == "api/sims" {
+        let body = list_meta_json();
+        write_json_response(&mut stream, method, &body, "no-cache");
+        return;
+    }
+    if route == "health" {
+        let body = format!("{{\"status\":\"ok\",\"sims\":{}}}", all_meta().len());
+        write_json_response(&mut stream, method, &body, "no-store");
+        return;
+    }
     let (file_path, content_type_override) = if rel == "credit.json" {
         (audit_credit.clone(), Some("application/json; charset=utf-8"))
     } else {
@@ -67,11 +101,13 @@ fn handle_client(mut stream: TcpStream, web_root: PathBuf, audit_credit: PathBuf
     match fs::read(&canonical_file) {
         Ok(data) => {
             let ctype = content_type_override.unwrap_or_else(|| mime_for(&canonical_file));
+            let cache_control = cache_control_for(&canonical_file);
             let _ = write!(
                 stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: {}\r\nConnection: close\r\n\r\n",
                 ctype,
-                data.len()
+                data.len(),
+                cache_control
             );
             if method == "GET" {
                 let _ = stream.write_all(&data);

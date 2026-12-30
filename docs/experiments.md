@@ -1331,3 +1331,285 @@ Notes on current build status:
 - **What to Measure / Observe**: `Trail Mass`, `Active Veins`, `Mode`, and the attenuation/anticipation cycles over successive `stimulus_period` windows.
 - **Physics / Math**: Habituation and anticipation emerge from history-dependent internal state coupled to trail/pressure dynamics: repeated harmless stimuli adapt the response gain downward, whereas a periodic drive allows internal relaxation to phase-lock and build anticipation of the next stimulus.
 - **Follow-up Question**: Why does the slime mold's response depend on stimulus history even though the current environmental fields are identical, and how does `stimulus_period` determine whether habituation or anticipatory resonance dominates?
+
+
+---
+
+## 52. Double Pendulum Chaos (`double_pendulum`)
+
+### Experiment 94: Small Oscillation vs Near-Separatrix Chaos Regimes
+- **Simulation / Preset**: `double_pendulum` — Small Oscillation (`periodic_small`), Chaotic (`chaotic`), Near Separatrix (`near_separatrix`), High Energy (`high_energy`)
+- **Parameters to Change**: `preset`, `theta1` (Theta 1), `theta2` (Theta 2), `gravity` (Gravity), `time_scale`
+- **Procedure**:
+  1. Load `periodic_small` (`theta1 = 0.25 rad`, `theta2 = -0.1 rad`) and observe the regular, small-amplitude tip trail.
+  2. Switch to `near_separatrix` (`theta1 = 2.4 rad`, `theta2 = 0.0 rad`) and `high_energy` (`theta1 = 3.05 rad`, `theta2 = 0.0 rad`); watch the tip trace irregular tumbling and full flips.
+  3. Load `chaotic` (`theta1 = 2.094 rad = 120°`, `theta2 = 0°`) and slightly nudge `theta1` or `theta2` by a few degrees to produce a new trajectory from nearly the same release pose.
+  4. Track `Max Angle` and the trail geometry across the four presets.
+- **What to Measure / Observe**: `Max Angle` (rad), `Tip Speed`, trail shape (closed/quasi-periodic loop vs space-filling tangle), and timing of the first full flip.
+- **Physics / Math**: The coupled Lagrangian equations have an unstable inverted region and a chaotic sea above the small-oscillation limit. Near `theta1 ≈ 2.4 rad` the system sits close to the separatrix between librating and rotating motion, so small angle changes shift flip timing dramatically; near-horizontal releases create repeated flips and chaotic mixing.
+- **Follow-up Question**: For `chaotic` (`theta1 = 120°`), how does nudging `theta1` by `+1°` versus `+5°` change when the first full flip occurs, and does the motion remain visibly identical before that first flip?
+
+### Experiment 95: Energy Diagnostics, Damping, and Pointer Impulse Kick
+- **Simulation / Preset**: `double_pendulum` — Chaotic (`chaotic`)
+- **Parameters to Change**: `damping` (Damping), `time_scale` (Time Scale), pointer left-click
+- **Procedure**:
+  1. Load `chaotic` with `damping = 0.0`, `time_scale = 1.0`, and record `Energy` over several hundred steps.
+  2. Raise `damping` to `0.2` and then `0.8`: observe how `Energy` decays toward zero and `Tip Speed` collapses.
+  3. Reset to `damping = 0.0` and left-click mid-run to apply the angular-velocity impulse (`w1 += 1.5`, `w2 -= 1.0`).
+  4. Compare `Energy` immediately before and after the click and watch subsequent `Max Angle` growth.
+- **What to Measure / Observe**: `Energy` (normalized to `|E_0|`), `Tip Speed`, `Max Angle`, and persistence of motion with `damping = 0` vs `damping > 0`.
+- **Physics / Math**: In the conservative system (`damping = 0`), the Hamiltonian energy `E = KE + PE` is conserved up to integrator error (`h <= 0.01` explicit midpoint substeps). Dissipation subtracts `-damping * w_i` from the equations of motion, monotonically decreasing `E`, while a pointer click injects kinetic energy by altering `(w1, w2)`.
+- **Follow-up Question**: Does a single pointer click change `Max Angle` immediately, or only over subsequent trajectories, and how does `damping = 0.05` compare with `0.5` in how fast `Energy` returns to near zero?
+
+### Experiment 96: Mass and Length Asymmetry on Flip and Tumble Dynamics
+- **Simulation / Preset**: `double_pendulum` — Full Flip (`flip`) and Chaotic (`chaotic`)
+- **Parameters to Change**: `m1` (Mass 1), `m2` (Mass 2), `l1` (Length 1), `l2` (Length 2), `trail_length`
+- **Procedure**:
+  1. Load `flip` (`theta1 = 2.8 rad`, `theta2 = 0.2 rad`) with equal masses and lengths (`m1 = m2 = l1 = l2 = 1.0`).
+  2. Make the lower bob much heavier (`m2 = 4.0`, `m1 = 0.5`) and observe how the upper rod slows and the lower bob dominates.
+  3. Make the upper rod much shorter (`l1 = 0.4`, `l2 = 1.6`) and compare `Tip Speed` and flip cadence.
+  4. Increase `trail_length` to `600` and inspect the looping pattern of the tip trace.
+- **What to Measure / Observe**: `Max Angle`, `Tip Speed`, `Energy`, and the geometry/frequency of full flips in the tip trail.
+- **Physics / Math**: The inertia matrix entries depend on `l1^2`, `l2^2`, and `m1, m2`; off-diagonal coupling `l1 l2 cos(theta1 - theta2)` transfers angular momentum between rods. Shorter `l1` or lighter `m1` reduces the effective coupling while `l2` sets the tip velocity scale `w2 l2`.
+- **Follow-up Question**: When `m2 >> m1`, does the upper rod behave more like a nearly independent pendulum or does coupling still drive full flips, and why?
+
+---
+
+## 53. Belousov–Zhabotinsky Reaction (`bz_reaction`)
+
+### Experiment 97: Spiral Wave Formation and Wave Speed vs Diffusion and Feed Rate
+- **Simulation / Preset**: `bz_reaction` — Spiral Wave (`spiral_wave`), Broken Wave (`broken_wave`)
+- **Parameters to Change**: `diff_u` (Diffusion u), `diff_v` (Diffusion v), `feed_rate` (Feed Rate ε), `epsilon` (Time Scale ε), `view_mode`
+- **Procedure**:
+  1. Load `spiral_wave` (`feed_rate = 0.08`, `epsilon = 0.02`, `q_param = 0.002`, `diff_u = 0.2`, `diff_v = 0.08`, `view_mode = both`).
+  2. Watch the seeded half-line and lower-right inhibitor quadrant break into rotating spiral waves; note `Excited Fraction`.
+  3. Increase `diff_u` from `0.2` to `0.4`, then lower `feed_rate` toward `0.04`: observe wave speed, spiral core radius, and wavelength changes.
+  4. Switch `view_mode` between `both`, `u`, and `v` to compare activator wavefronts with the trailing inhibitor wake.
+- **What to Measure / Observe**: `Excited Fraction` (primary metric), `Mean Inhibitor`, wave wavelength, spiral rotation period, and whether broken wavefronts form spirals.
+- **Physics / Math**: In the Oregonator `∂u/∂t = D_u ∇²u + (1/ε)(u - u² - f v (u-q)/(u+q))`, `∂v/∂t = D_v ∇²v + u - v`, the activator `u` diffuses quickly (`D_u > D_v`) while inhibitor `v` recovers slowly. Higher `D_u` increases propagation speed; `f` and `ε` set excitability and refractory duration, and a broken wavefront curls to form spiral waves when a wave tip experiences the refractory zone asymmetrically.
+- **Follow-up Question**: How does raising `diff_u` change the spiral wavelength and rotation period, and what happens to the spiral when `feed_rate` is low enough that excitation fails to sustain?
+
+### Experiment 98: Pacemaker vs Target Waves and Pointer Pacing (Left/Right Click)
+- **Simulation / Preset**: `bz_reaction` — Pacemaker (`pacemaker`), Target Waves (`target_waves`)
+- **Parameters to Change**: Pointer left-click (`u = 1.0`) and right-click (`v = 0.8`), `diff_u`, `view_mode`
+- **Procedure**:
+  1. Load `pacemaker` (single excited center cell `u(cx, cy) = 1.0`) and observe periodic concentric waves expanding across the toroidal grid.
+  2. Load `target_waves` (vertical line `u = 1.0` from center downward) and compare the wavefront geometry with `pacemaker`.
+  3. Left-click in an unexcited region of `pacemaker` to spawn a second pacemaker; watch whether the two collide and annihilate or mutually entrain.
+  4. Right-click (`v = 0.8`) across an active wavefront to paint refractory inhibitor and block propagation; observe the resulting gap and wave break.
+- **What to Measure / Observe**: `Excited Fraction`, `Mean Inhibitor`, wave period, wave collision annihilation, and whether a painted gap curls into a spiral.
+- **Physics / Math**: An excitable medium supports circular waves from point pacemakers and spiral pairs from broken wave tips. Two colliding wavefronts annihilate because each encounters tissue already in its refractory `v`-high state. Painting `v = 0.8` prematurely forces a wave into refractory recovery, creating a broken tip that can curl into a spiral.
+- **Follow-up Question**: Why do two circular wavefronts annihilate upon collision instead of passing through each other, and how does a right-click inhibitor barrier differ from a passive obstacle?
+
+### Experiment 99: Oregonator Turbulence and Activator/Inhibitor View Modes
+- **Simulation / Preset**: `bz_reaction` — Turbulence (`turbulence`), Spiral Wave (`spiral_wave`)
+- **Parameters to Change**: `seed`, `feed_rate`, `q_param`, `diff_v`, `time_scale`, `view_mode`
+- **Procedure**:
+  1. Load `turbulence` (random initial `u ∈ [0, 1]`, `v ∈ [0, 0.5]`) and let it evolve at `time_scale = 1.0`.
+  2. Observe whether the random field organizes into a few large spiral waves or remains in spatiotemporal turbulence; record `Excited Fraction` and `Mean Inhibitor`.
+  3. Change `seed` (`1337` -> other values) and compare how initial noise dictates the number and chirality of surviving spiral pairs.
+  4. Inspect `view_mode = u` versus `v` versus `both` to see pulse fronts and refractory wakes.
+- **What to Measure / Observe**: `Excited Fraction`, `Mean Inhibitor`, `Steps`, and whether spiral defects persist or merge over time.
+- **Physics / Math**: Random initial conditions contain many wave breaks and phase singularities. In the excitable Oregonator regime, neighboring spiral pairs attract and annihilate until a small number of defects (or sustained turbulence in weak-excitability regimes) remain. The `both` view `u + 0.6 v` highlights the traveling pulse plus its refractory shadow.
+- **Follow-up Question**: Across different `seed` values, how does `Excited Fraction` fluctuate over time, and why do spiral pairs tend to annihilate until a subset survives?
+
+---
+
+## 54. Kelvin–Helmholtz Instability (`kelvin_helmholtz`)
+
+### Experiment 100: Shear Strength and Perturbation Amplitude at Roll-Up Onset
+- **Simulation / Preset**: `kelvin_helmholtz` — Low Noise (`low_noise`), Classic Roll-Up (`classic`), Strong Shear (`strong_shear`)
+- **Parameters to Change**: `shear` (Shear Strength), `perturbation` (Perturbation), `vortex_count` (Vortex Count), `time_scale`
+- **Procedure**:
+  1. Load `low_noise` (`shear = 1.0`, `perturbation = 0.02`) and observe how long the vortex sheet stays nearly flat before billows emerge.
+  2. Switch to `classic` (`perturbation = 0.08`) and `strong_shear` (`shear = 2.0`, `perturbation = 0.12`); compare roll-up onset time and billow height.
+  3. Reset `perturbation` to `0.0` at fixed `shear = 1.0`: observe whether roll-up stalls or is seeded by numerical/round-off perturbations.
+  4. Double `vortex_count` from `240` to `480` at `strong_shear` and check resolution of the rolled-up cores.
+- **What to Measure / Observe**: `Enstrophy`, `Circulation`, `Vortices`, onset time of visible billows, and core spacing of rolled-up vortices.
+- **Physics / Math**: In an inviscid shear layer, the Kelvin–Helmholtz instability grows linearly from perturbations `amplitudes ∝ exp(γ_kh t)` with growth rate proportional to `shear`. The initial sinusoidal perturbation `y = amp sin(2π x / 0.8)` selects the billow wavelength, while higher `shear` (larger `Gamma = ±shear / (0.5 n)`) drives faster roll-up and stronger vortex pairing. Setting `perturbation = 0` suppresses seeded modes, delaying or eliminating visible roll-up.
+- **Follow-up Question**: Why does the initial sinusoidal perturbation wavelength determine where the vortex sheet pinches into discrete billows, and how does `shear = 2.0` shorten the onset time?
+
+### Experiment 101: Viscosity Regularization, Enstrophy, and Vortex Merging
+- **Simulation / Preset**: `kelvin_helmholtz` — Classic Roll-Up (`classic`), Turbulent (`turbulent`)
+- **Parameters to Change**: `viscosity` (Viscosity), `time_scale`, `seed`, `view_mode`
+- **Procedure**:
+  1. Load `classic` (`viscosity = 0.02`) and record `Enstrophy` and `Circulation` as the sheet rolls up and neighboring vortices merge.
+  2. Lower `viscosity` to `0.0` and observe whether close vortex pairs spin tighter or produce faster motion.
+  3. Raise `viscosity` to `0.2` and compare how softened cores (`eps^2 = 0.002 + 0.02 * viscosity`) spread vortex disks and slow close encounters.
+  4. Load `turbulent` (`perturbation = 0.25`, `viscosity = 0.01`) and track `Vortices` and `Enstrophy` over time.
+- **What to Measure / Observe**: `Enstrophy` (`Σ Γ_i²`), `Circulation` (`sqrt(Σ Γ_i²)`), `Vortices`, and presence of close vortex pairs vs smooth merged structures.
+- **Physics / Math**: The Biot–Savart point-vortex model conserves total circulation `Σ Γ_i` while `Enstrophy = Σ Γ_i²` stays constant for fixed vortex strengths (`Γ_i` fixed per vortex), so changes in `Enstrophy` occur only when pointer clicks inject vortices. Viscosity enters through core regularization `eps^2 = 0.002 + 0.02 * viscosity`, capping peak tangential velocity near a vortex core and preventing unphysical close-pair ejection.
+- **Follow-up Question**: With fixed `vortex_count` and no pointer clicks, why does `Enstrophy` stay constant while `Circulation` stays constant too, and how does `viscosity` change the visual roll-up even though `Γ_i` is unchanged?
+
+### Experiment 102: Double Shear Interaction and Pointer Vortex Injection
+- **Simulation / Preset**: `kelvin_helmholtz` — Double Shear (`double_shear`), Classic Roll-Up (`classic`)
+- **Parameters to Change**: `preset`, `shear`, `perturbation`, pointer left-click, `view_mode`
+- **Procedure**:
+  1. Load `double_shear`: the classic shear layer at `y ≈ 0` is paired with a second counter-signed row at `y ≈ 0.7` (`n2 = max(n / 2, 8)` vortices).
+  2. Observe how the upper and lower sheets roll up and whether billows from opposite signs interact across the gap.
+  3. Left-click several times inside the shear layer to inject positive vortices (`g = 0.05 * shear`) and note the jump in `Vortices` and `Enstrophy`.
+  4. Toggle `view_mode` between `vorticity` and `particles` and compare how positive (orange-red) and negative (blue) vortices pair and orbit each other.
+- **What to Measure / Observe**: `Vortices`, `Enstrophy`, `Circulation`, symmetry of counter-rotating billows, and sign-colored pairing patterns.
+- **Physics / Math**: Each point vortex moves in the induced velocity field of all others (`dx_i/dt = -(1/2π) Σ Γ_j (y_i - y_j)/r_{ij}^2`, `dy_i/dt = (1/2π) Σ Γ_j (x_i - x_j)/r_{ij}^2`). Same-sign vortices rotate around their centroid while opposite-sign pairs advect together as dipoles. Adding a second opposite-signed sheet creates four-sheet-like intersheet dipole interactions and cross-gap pairing.
+- **Follow-up Question**: In `double_shear`, do opposite-sign vortices across the two sheets form bound dipole pairs or pass around each other, and how does injecting a positive vortex via left-click perturb neighboring trajectories?
+
+---
+
+## 55. Turing Patterns (Morphogenesis) (`turing`)
+
+### Experiment 103: Diffusion-Driven Instability and Pattern Selection
+- **Simulation / Preset**: `turing` — Spots (`spots`), Stripes (`stripes`), Labyrinth (`labyrinth`)
+- **Parameters to Change**: `diff_a` (Activator diffusion), `diff_h` (Inhibitor diffusion), `view_mode` (View Mode), `time_scale`
+- **Procedure**:
+  1. Load `spots` (`feed_rate = 0.08`, `decay_rate = 0.03`, `diff_a = 0.15`, `diff_h = 0.8`, `view_mode = both`).
+  2. Watch the initial noisy homogeneous field break symmetry and organize into isolated activator spots; record `Pattern Contrast` and `Activator Mass` at steady state.
+  3. Reset and compare `stripes` (`diff_a = 0.12`, `diff_h = 0.6`) and `labyrinth` (`diff_a = 0.15`, `diff_h = 0.9`).
+  4. Raise `diff_a` toward `0.5` so that `diff_h / diff_a` shrinks toward unity: observe whether pattern formation stalls.
+- **What to Measure / Observe**: `Pattern Contrast` (primary metric), `Activator Mass`, dominant wavelength, and morphology (spots vs stripes vs labyrinth).
+- **Physics / Math**: In the Gierer–Meinhardt system `da/dt = D_a ∇²a + ρ (a²/h)/(1 + sat a²) - μ_a a` and `dh/dt = D_h ∇²h + ρ a² - μ_h h`, short-range activation (`local auto-catalysis`) and long-range inhibition (`D_h > D_a`) create a Turing diffusion-driven instability. Modes near the fastest-growing wavelength are amplified until nonlinear saturation selects spots or stripes.
+- **Follow-up Question**: At fixed `feed_rate = 0.08` and `decay_rate = 0.03`, what threshold ratio `diff_h / diff_a` is required for visible symmetry breaking?
+
+### Experiment 104: Morphology Transition Across the Feed–Decay Plane
+- **Simulation / Preset**: `turing` — Spots (`spots`), Stripes (`stripes`), Inverted Holes (`holes`)
+- **Parameters to Change**: `feed_rate` (Production rate), `decay_rate` (Decay rate), `saturation` (Saturation)
+- **Procedure**:
+  1. Load `spots` and sweep `feed_rate` downward from `0.08` to `0.06` (Stripes) and upward to `0.10` (Inverted Holes).
+  2. Increase `decay_rate` from `0.03` to `0.04` at `feed_rate = 0.10` and observe how the background/inhibitor balance changes `Activator Mass`.
+  3. Vary `saturation` from `0.0` to `0.2` at fixed `feed_rate = 0.08`, `decay_rate = 0.03`: note how saturation limits peak activator growth and alters `Pattern Contrast`.
+  4. Switch `view_mode` between `both`, `a`, and `h` to compare activator peaks with inhibitor troughs in **Inverted Holes**.
+- **What to Measure / Observe**: `Pattern Contrast`, `Activator Mass`, spot/hole count, and spatial symmetry.
+- **Physics / Math**: The ratio `feed_rate / decay_rate` sets the homogeneous steady state `a* ~ μ_h / ρ` and the relative strength of inhibitor saturation; shifting it moves the system between spot, stripe, and inverted-hole (hole-island) regimes, while `saturation` bounds `a² / (1 + sat a²)` to prevent runaway activation.
+- **Follow-up Question**: Why does raising `feed_rate` invert the pattern from isolated activator spots to an activator sea punctuated by regular inhibitor holes?
+
+### Experiment 105: Self-Replication and Local Pointer Morphogenesis
+- **Simulation / Preset**: `turing` — Self-Replication (`self_rep`), Inverted Holes (`holes`)
+- **Parameters to Change**: `feed_rate`, `decay_rate`, `diff_a`, `diff_h`, pointer left-click (`a = 3.0`) and right-click (`h = 4.0`)
+- **Procedure**:
+  1. Load `self_rep` (`feed_rate = 0.14`, `decay_rate = 0.035`, `diff_a = 0.25`, `diff_h = 1.2`).
+  2. Observe localized activator blobs grow, elongate, and split into self-replicating daughter spots while `Activator Mass` climbs.
+  3. Left-drag on an empty or low-activator patch to seed `a = 3.0` and watch a new spot nucleate and expand.
+  4. Right-drag `h = 4.0` across an existing pattern to cut a stripe or suppress a spot and observe healing or re-patterning.
+- **What to Measure / Observe**: `Pattern Contrast`, `Activator Mass`, branching/splitting cadence, and local defect recovery after pointer edits.
+- **Physics / Math**: High production rate and large activator diffusion allow an activator peak to broaden until the inhibitor can no longer stabilize a single peak, splitting it into daughter peaks — the Peplow/Gierer–Meinhardt self-replication regime. Perturbing `a` or `h` locally injects a finite-amplitude disturbance that either decays back to the ground state or locks onto a new pattern branch.
+- **Follow-up Question**: Does a left-click burst of `a = 3.0` always survive into a spot, or is there a critical patch size below which diffusion washes out the seed?
+
+---
+
+## 56. Hopfield Network Memory (`hopfield`)
+
+### Experiment 106: Associative Recall and Noise Tolerance
+- **Simulation / Preset**: `hopfield` — Recall Letter A (`letter_A`), Recall Letter X (`letter_X`), Noisy Recall (`noisy_recall`)
+- **Parameters to Change**: `noise` (Input Noise), `temperature` (Temperature), `pattern_count` (`patterns`), `seed`
+- **Procedure**:
+  1. Load `letter_A` (`pattern_count = 3`, `noise = 0.2`, `temperature = 0.1`) and watch the corrupted grid relax toward the stored letter A as `Overlap` rises toward `+1`.
+  2. Load `noisy_recall` (`noise = 0.35`, `temperature = 0.1`) and compare how quickly recall succeeds or fails.
+  3. Manually sweep `noise` from `0.0` to `0.6` at `temperature = 0.05` and find the error threshold where the network fails to recall the stored pattern.
+  4. Switch to `letter_X` (`noise = 0.15`, `temperature = 0.05`) and compare the recalled shape with `letter_A`.
+- **What to Measure / Observe**: `Overlap` (primary metric), `Energy`, and `Steps` to recall.
+- **Physics / Math**: Hebbian outer-product weights `w_ij = (1/N) Σ_μ ξ_i^μ ξ_j^μ` turn each stored pattern into a local energy minimum `E = -½ Σ w_ij s_i s_j`. Corrupted initial states near the basin of attraction descend toward `ξ^μ`; too much noise places the state across the basin boundary into another pattern or a spurious mixture.
+- **Follow-up Question**: How does the maximum recoverable `noise` scale when `pattern_count` increases from `1` to `3`?
+
+### Experiment 107: Energy Descent and Glauber Thermal Noise
+- **Simulation / Preset**: `hopfield` — Energy Descent (`energy_descent`), Recall Letter A (`letter_A`)
+- **Parameters to Change**: `temperature` (Temperature), `time_scale` (Time Scale), pointer left-click
+- **Procedure**:
+  1. Load `energy_descent` (`temperature = 0.01`, `noise = 0.3`) and watch `Overlap` approach `+1` while the grid stabilizes.
+  2. Raise `temperature` through `0.1`, `0.4`, and `1.0`: observe persistent spin flips and fluctuating `Overlap`/`Energy`.
+  3. Return to `temperature = 0.01`, let the state settle, then left-click a few cells to flip spins manually and watch the network descend back to the attractor.
+  4. Compare `Energy` at `T = 0.01` vs `T = 0.4` after the same number of steps.
+- **What to Measure / Observe**: `Energy`, `Overlap`, and whether the state settles to a stable fixed point vs thermal fluctuation.
+- **Physics / Math**: For `T < 0.01`, deterministic `sign(h_i)` updates strictly never increase `E` for symmetric zero-diagonal `w_ij`, guaranteeing convergence to a local minimum. Above threshold, Glauber acceptance `P(s_i = +1) = 1 / (1 + exp(-2 h_i / T))` samples the Boltzmann distribution, raising equilibrium energy and letting the system hop between nearby basins.
+- **Follow-up Question**: Why does `Energy` stop decreasing monotonically when `temperature` is raised above `0.1`, and what happens to `Overlap` at very high `T`?
+
+### Experiment 108: Storage Capacity, Crosstalk, and Network Size
+- **Simulation / Preset**: `hopfield` — Crosstalk (`crosstalk`), Recall Letter A (`letter_A`)
+- **Parameters to Change**: `patterns` (Stored Patterns), `neurons` (Neurons k×k), `noise`, `temperature`, pointer left-click
+- **Procedure**:
+  1. Load `crosstalk` (`pattern_count = 8`, `neurons = 64`, `noise = 0.25`, `temperature = 0.4`).
+  2. Observe spurious mixture states: `Overlap` with the target drops or settles at intermediate values instead of `+1`.
+  3. Reset with `patterns = 3` and compare `Overlap`; then raise `neurons` to `100` (`10×10`) at `patterns = 8` and check whether increased `N` improves recall.
+  4. Left-click single cells to nudge the state off a spurious mixture and see whether it falls into a stored letter attractor.
+- **What to Measure / Observe**: `Overlap`, `Energy`, and whether attractors correspond to pure stored letters or mixed states.
+- **Physics / Math**: Hopfield capacity scales as `P_max ≈ 0.138 N` for reliable recall. With `N = 64` and `P = 8`, `P / N = 0.125` sits right at the capacity boundary where cross-talk between patterns (and the presence of only 5 underlying glyph families cycling via `idx % 5`) generates spurious minima. Increasing `N` spreads stored patterns across more orthogonal dimensions.
+- **Follow-up Question**: From `P_max ≈ 0.138 N`, what is the maximum number of simultaneously stored patterns for `8×8` (`N = 64`) and `10×10` (`N = 100`) grids?
+
+---
+
+## 57. Rayleigh–Bénard Convection (`rayleigh_benard`)
+
+### Experiment 109: Conduction-to-Convection Transition Near Critical Rayleigh Number
+- **Simulation / Preset**: `rayleigh_benard` — Conduction (`conduction`), Onset of Convection (`onset`), Convection Rolls (`rolls`)
+- **Parameters to Change**: `rayleigh` (Rayleigh Number), `buoyancy` (Buoyancy), `view_mode` (View Mode)
+- **Procedure**:
+  1. Load `conduction` (`rayleigh = 1000`, `buoyancy = 0.5`) and observe nearly horizontal isotherms with minimal circulation.
+  2. Switch to `onset` (`rayleigh = 1800`, `buoyancy = 1.0`) and watch the sinusoidal perturbation grow into weak convection cells above `Ra_c ≈ 1708`.
+  3. Load `rolls` (`rayleigh = 8000`, `viscosity = 0.1`, `diffusion = 0.1`) and observe steady counter-rotating rolls.
+  4. Switch `view_mode` between `temp`, `vorticity`, and `speed` to inspect temperature plumes, vortex cores, and speed peaks.
+- **What to Measure / Observe**: `Max Speed`, `Kinetic Energy` (primary metric), `Nusselt Number`, and roll structure in `vorticity` view.
+- **Physics / Math**: The 2D Boussinesq system `∂ω/∂t = ν∇²ω + Bu ∂T/∂x` and `∂T/∂t = κ∇²T` is linearly stable to conduction for `Ra < Ra_c ≈ 1708`; above threshold, buoyancy forcing overcomes viscous and thermal dissipation and locks the flow into rolls with wavelength close to `2 ×` layer depth.
+- **Follow-up Question**: Why is `Max Speed` near zero in `conduction` yet grows rapidly in `rolls`, and how does lowering `buoyancy` shift the effective onset `rayleigh`?
+
+### Experiment 110: Plumes, Turbulent Convection, and Dissipation Controls
+- **Simulation / Preset**: `rayleigh_benard` — Convection Rolls (`rolls`), Thermal Plumes (`plumes`), Turbulent Convection (`turbulent`)
+- **Parameters to Change**: `rayleigh`, `viscosity` (Viscosity), `diffusion` (Thermal Diffusion), `time_scale`
+- **Procedure**:
+  1. Load `rolls` (`rayleigh = 8000`, `viscosity = 0.1`, `diffusion = 0.1`) and record `Max Speed` and `Kinetic Energy`.
+  2. Switch to `plumes` (`rayleigh = 15000`, `viscosity = 0.08`) and observe detached hot plumes rising near the bottom plate and cold fingers sinking from the top.
+  3. Load `turbulent` (`rayleigh = 40000`, `viscosity = 0.05`, `diffusion = 0.08`) and observe time-dependent chaotic mixing and intermittent velocity spikes.
+  4. Lower `viscosity` from `0.1` to `0.02` on `plumes` and compare `Max Speed` and boundary-layer thickness.
+- **What to Measure / Observe**: `Kinetic Energy`, `Max Speed`, `Nusselt Number`, and plume detachment frequency in `temp`/`vorticity` views.
+- **Physics / Math**: Increasing `Ra` (or reducing `ν` and `κ`) increases the ratio of buoyancy forcing to dissipation (`Ra ∝ buoyancy / (ν κ)` in reduced units), thinning thermal boundary layers and destabilizing steady rolls into plume detachment and unsteady turbulence.
+- **Follow-up Question**: At fixed `rayleigh`, which parameter change produces thinner boundary layers and higher `Max Speed`: halving `viscosity` or halving `diffusion`?
+
+### Experiment 111: Pointer Thermal Forcing and Flow Control
+- **Simulation / Preset**: `rayleigh_benard` — Convection Rolls (`rolls`), Thermal Plumes (`plumes`)
+- **Parameters to Change**: Pointer left-click/drag (hot `T = 1.0`, `w += 2.0`), right-click/drag (cold `T = 0.0`), `view_mode`, `rayleigh`
+- **Procedure**:
+  1. Load **Convection Rolls** (`rolls`) in `temp` view and let steady rolls form.
+  2. Left-drag along the bottom-middle to inject a hot spot (`T = 1.0`, `w += 2.0`) and watch a new rising plume launch.
+  3. Right-drag near the top or inside an existing rising plume to inject a cold patch (`T = 0.0`) and observe local suppression or roll splitting.
+  4. Switch `view_mode` to `vorticity` and `speed` while dragging to track the induced vortex dipole and speed surge.
+- **What to Measure / Observe**: `Kinetic Energy`, `Max Speed`, `Nusselt Number`, and survival/decay of pointer-forced plumes and vortices.
+- **Physics / Math**: Localized `T` and `ω` perturbations act as buoyancy dipoles and vorticity sources: a hot patch accelerates upward while surrounding fluid sinks to conserve mass, generating a counter-rotating vortex pair (`u = ∇×ψ`). At higher `rayleigh`, perturbations amplify into persistent rolls; at low `rayleigh`, viscosity and diffusion dissipate them.
+- **Follow-up Question**: In `rolls` vs `turbulent`, how long does a pointer-injected hot spot remain visible before it is advected, mixed, or damped out?
+
+---
+
+## 58. 3D Ising Model (`ising_3d`)
+
+### Experiment 112: Spontaneous Magnetization Across Tc ≈ 4.51 J
+- **Simulation / Preset**: `ising_3d` — Ferromagnetic Order (`ferromagnetic`), Near Critical Point (`critical`), Paramagnetic (`paramagnetic`)
+- **Parameters to Change**: `temperature` (Temperature), `coupling` (Coupling J), `sweeps` (Sweeps / Frame)
+- **Procedure**:
+  1. Load `ferromagnetic` (`T = 2.0`, `J = 1.0`, all spins `+1`) and record `Magnetization ≈ +1` and `Domain Fraction ≈ 0`.
+  2. Raise `temperature` through `3.5`, `4.51` (`critical`), and `6.0`: watch `Magnetization` fall toward zero and `Domain Fraction` rise toward `0.5`.
+  3. Load `critical` (`T = 4.51`, random init) and let it run for many sweeps near `Tc`: observe large fluctuations in `Magnetization`.
+  4. Keep `temperature = 4.5` fixed and vary `coupling` from `0.2` to `3.0`: verify the transition depends on `T / J` rather than `T` alone.
+- **What to Measure / Observe**: `Magnetization` (primary metric), `Energy per Spin`, `Domain Fraction`, and spatial domain sizes in the 3D projected lattice.
+- **Physics / Math**: The 3D cubic-lattice Ising Hamiltonian `H = -J Σ_<ij> s_i s_j - h Σ s_i` with Metropolis acceptance `min(1, exp(-ΔE / (TJ)))` undergoes a continuous ferromagnetic-to-paramagnetic phase transition near `T_c ≈ 4.51 J` (infinite-lattice value). Below `T_c`, aligned domains percolate and `|Magnetization|` stays non-zero; above `T_c`, thermal fluctuations destroy long-range order. On the finite `10×10×10` lattice, the transition is rounded over a narrow window around `T_c`.
+- **Follow-up Question**: Why is the 3D critical temperature `T_c ≈ 4.51 J` roughly double the 2D Ising value `2.269 J`, and how does finite lattice size smooth the sharp transition?
+
+### Experiment 113: Domain Wall Drift, External Field, and Thermal Quench
+- **Simulation / Preset**: `ising_3d` — Domain Wall (`domain_wall`), Thermal Quench (`quench`)
+- **Parameters to Change**: `field` (External Field), `temperature` (Temperature), `coupling` (Coupling J)
+- **Procedure**:
+  1. Load `domain_wall` (`+1` for `x < 5`, `-1` for `x >= 5`) with `temperature = 2.0`, `field = 0.0`. Watch the planar interface fluctuate while overall `Magnetization` stays near `0`.
+  2. Raise `field` to `+0.5` then `+1.0`: observe the `+1` domain expand and the interface migrate as `Magnetization` shifts positive.
+  3. Flip `field` to `-0.5`: watch the interface reverse direction.
+  4. Load `quench` (random spins at `T = 1.5`) and track `Domain Fraction` falling as same-spin clusters coarsen.
+- **What to Measure / Observe**: `Magnetization`, `Energy per Spin`, `Domain Fraction`, and domain wall roughness/motion.
+- **Physics / Math**: A planar domain wall adds interface energy proportional to its cross-sectional area; an external field `h` creates bulk energy gain `-h Σ s_i` favoring the `+1` phase, producing a pressure difference `2h` that drives the wall toward the minority phase. After a thermal quench from `T = ∞` to below `T_c`, curvature-driven coarsening (Lifshitz–Slyozov / Allen–Cahn-like dynamics) reduces interface area and raises `|m|` with logarithmic time growth.
+- **Follow-up Question**: In `domain_wall`, at what field magnitude does the interface flatten and drift steadily rather than diffusing randomly?
+
+### Experiment 114: Sweep Rate, Finite-Size Fluctuations, and Pointer Spin Flips
+- **Simulation / Preset**: `ising_3d` — Near Critical Point (`critical`), Paramagnetic (`paramagnetic`)
+- **Parameters to Change**: `sweeps` (Sweeps / Frame), `time_scale`, `seed`, pointer left-click (`2×2×2` flip)
+- **Procedure**:
+  1. Load `critical` (`T = 4.51`) with `sweeps = 1` vs `sweeps = 10`: confirm trajectories agree at equal `Steps` (`sweeps * 1000` per step) while wall-clock advancement speeds up.
+  2. Change `seed` across several runs at `T = 4.51` and compare early-time `Magnetization` and `Energy per Spin` fluctuations.
+  3. Load `paramagnetic` (high `T`) and left-click a `2×2×2` region to flip spins; watch how quickly surrounding spins thermalize the flipped cluster.
+  4. Load `ferromagnetic` at `T = 2.0` and repeatedly left-click to carve a small `-1` droplet inside the `+1` phase: check whether the droplet shrinks or triggers a larger domain.
+- **What to Measure / Observe**: `Magnetization`, `Energy per Spin`, `Domain Fraction`, and `Steps`.
+- **Physics / Math**: Because each sweep performs `N3 = 1000` random-site Metropolis trials, trajectories depend on RNG seed and total sweep count rather than frame rate. At `T ≈ T_c`, critical slowing down increases autocorrelation times, so large fluctuations persist over many sweeps; below `T_c`, droplets smaller than the critical nucleation radius shrink due to interface tension.
+- **Follow-up Question**: In `ferromagnetic` at `T = 2.0`, why does a left-click `-1` droplet disappear while the same flip at `T = 4.51` can seed a growing domain?
+

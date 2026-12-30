@@ -217,5 +217,201 @@ export const SIM_TRANSLATIONS_6 = {
       eccentric_comet: "Sao chổi lệch tâm",
       newtonian_control: "Đối chứng Newton"
     }
+  },
+  double_pendulum: {
+    name_vi: "Con Lắc Kép Hỗn Loạn",
+    category_vi: "Cơ học",
+    desc_vi: "Hai thanh cứng và hai khối lượng dao động theo phương trình Lagrange chính xác, bộc lộ nhạy cảm điều kiện đầu, lật vòng và vệt pha mờ dần.",
+    explain_vi: "Con lắc kép gồm hai thanh cứng nối tiếp với hai khối lượng m1, m2, được tích phân bằng phương pháp điểm giữa 8 bước con mỗi khung hình theo đúng phương trình Lagrange nên năng lượng toàn phần gần như được bảo toàn khi không có tắt dần. Vì hệ là hỗn loạn, chỉ cần lệch góc thả ban đầu một chút là hai quỹ đạo tách xa nhau rất nhanh, khiến đầu con lắc lật vòng thất thường và vệt chuyển động màu xanh nhạt vẽ nên những hình rối rắm. Khi tăng tắt dần, con lắc tắt dần về vị trí treo thẳng đứng, còn khi giảm trọng lực về 0 thì chuyển động trở nên gần như quán tính. Anh hãy thử các preset Dao động nhỏ, Lật vòng và Gần đường phân ly để so sánh chuyển động tuần hoàn với hỗn loạn, hoặc nhấn chuột vào màn hình để truyền xung vận tốc làm đổi quỹ đạo.",
+    explain_en: "Two coupled rigid rods with masses m1 and m2 follow the exact Lagrangian equations, integrated with eight midpoint substeps per frame so total energy is nearly conserved without damping. Because the system is chaotic, tiny differences in release angle grow rapidly into unpredictable flips and a tangled tip trail. Try the Small Oscillation, Full Flip, and Near Separatrix presets to contrast periodic motion with chaos, or click to kick the angular velocities.",
+    controls_vi: {
+      m1: "Khối lượng 1",
+      m2: "Khối lượng 2",
+      l1: "Chiều dài thanh 1",
+      l2: "Chiều dài thanh 2",
+      gravity: "Trọng lực",
+      damping: "Độ tắt dần",
+      theta1: "Góc thanh 1",
+      theta2: "Góc thanh 2",
+      trail_length: "Độ dài vệt quỹ đạo",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      chaotic: "Hỗn loạn",
+      periodic_small: "Dao động nhỏ",
+      flip: "Lật vòng",
+      high_energy: "Năng lượng cao",
+      near_separatrix: "Gần đường phân ly"
+    }
+  },
+  bz_reaction: {
+    name_vi: "Phản Ứng Belousov–Zhabotinsky",
+    category_vi: "Hóa học",
+    desc_vi: "Môi trường phản ứng–khuếch tán Oregonator dễ kích thích: sóng chất hoạt hóa tự xúc tác, vệt trơ và sóng xoắn ốc quay trong phản ứng Belousov–Zhabotinsky.",
+    explain_vi: "Mô hình Oregonator mô tả hai trường hóa chất trên lưới 128×128 tuần hoàn: chất hoạt hóa u khuếch tán nhanh và tự xúc tác, còn chất ức chế v khuếch tán chậm hơn và hồi phục theo u − v. Vùng u bùng lên nhanh tạo thành ngọn sóng đỏ–cam lan truyền, phía sau nó v tăng cao để lại vệt trơ màu tối khiến sóng không quay ngược lại ngay, và ở chỗ đầu sóng bị đứt gãy sẽ xuất hiện các sóng xoắn ốc quay đều. Hệ số bơm f, thang thời gian ε và hằng số q quyết định độ dễ kích thích cùng chu kỳ hồi phục, nên tăng f hoặc giảm ε làm môi trường dễ tự dao động hơn. Anh hãy nhấn chuột trái lên lưới để gieo vùng hoạt hóa, nhấn chuột phải để phủ chất ức chế chặn sóng, hoặc đổi chế độ hiển thị sang riêng u hay v để tách hai trường.",
+    explain_en: "The Oregonator model evolves two chemical fields on a 128x128 periodic grid: autocatalytic activator u diffuses faster while inhibitor v diffuses slower and recovers via u - v. Excited fronts spread as bright waves, leaving a dark refractory wake behind them, and broken fronts curl into rotating spiral waves. Left-click to seed activator, right-click to deposit inhibitor, and switch View Mode to isolate u or v.",
+    controls_vi: {
+      feed_rate: "Tốc độ bơm f",
+      epsilon: "Thang thời gian ε",
+      q_param: "Hằng số Oregonator q",
+      diff_u: "Khuếch tán u",
+      diff_v: "Khuếch tán v",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        both: "Cả hai trường",
+        u: "Chất hoạt hóa u",
+        v: "Chất ức chế v"
+      }
+    },
+    presets_vi: {
+      spiral_wave: "Sóng xoắn ốc",
+      target_waves: "Sóng mục tiêu",
+      turbulence: "Nhiễu loạn",
+      broken_wave: "Sóng đứt gãy",
+      pacemaker: "Điểm tạo nhịp"
+    }
+  },
+  kelvin_helmholtz: {
+    name_vi: "Bất Ổn Định Kelvin–Helmholtz",
+    category_vi: "Chất lưu",
+    desc_vi: "Lớp cắt 2D gồm các xoáy điểm rời rạc: bất ổn định Kelvin–Helmholtz cuộn tấm xoáy thành các cuộn xoáy và sáp nhập xoáy.",
+    explain_vi: "Hàng trăm xoáy điểm mang lưu số dương (cam đỏ) và âm (xanh lam) xếp xen kẽ dọc một lớp cắt ngang, mỗi xoáy chuyển động theo tổng vận tốc Biot–Savart từ tất cả các xoáy còn lại với lõi được làm mịn theo độ nhớt. Ban đầu lớp xoáy được làm nhiễu điều hòa theo biên độ perturbation nên những nơi dồn cục phình lên thành các cuộn xoáy cuốn hai dòng trượt vào nhau, rồi các xoáy cùng dấu hút và nhập lại thành xoáy lớn hơn. Tăng cường độ cắt làm quá trình cuộn và trộn diễn ra nhanh, còn biên độ nhiễu loạn cao đẩy nhanh chuyển tiếp sang trạng thái rối với nhiều xoáy nhỏ đan xen. Anh hãy nhấn chuột vào màn hình để thêm một xoáy mới, đổi chế độ hiển thị giữa Độ xoáy và Hạt xoáy, hoặc thử preset Cắt kép với hai lớp cắt song song và Rối loạn để thấy chế độ rối.",
+    explain_en: "Positive (orange-red) and negative (blue) point vortices alternate along a horizontal shear layer, advected by the Biot–Savart velocity of all other vortices with viscous core regularization. The sinusoidal perturbation seeds roll-up of the sheet into billows and vortex mergers, while stronger shear or higher perturbation accelerates the transition to turbulence. Click to inject an extra vortex, and try the Double Shear or Turbulent presets.",
+    controls_vi: {
+      vortex_count: "Số xoáy",
+      shear: "Cường độ cắt",
+      perturbation: "Biên độ nhiễu loạn",
+      viscosity: "Độ nhớt",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        vorticity: "Độ xoáy",
+        particles: "Hạt xoáy"
+      }
+    },
+    presets_vi: {
+      classic: "Cuộn cổ điển",
+      double_shear: "Cắt kép",
+      strong_shear: "Cắt mạnh",
+      low_noise: "Nhiễu thấp",
+      turbulent: "Rối loạn"
+    }
+  },
+  turing: {
+    name_vi: "Hoa Văn Turing (Phát Sinh Hình Thái)",
+    category_vi: "Sinh học",
+    desc_vi: "Phản ứng–khuếch tán Gierer–Meinhardt giữa chất hoạt hóa tầm ngắn và chất ức chế tầm xa, phá vỡ đối xứng để hình thành chấm, vân sọc và mê lộ.",
+    explain_vi: "Trên lưới tuần hoàn 128×128, hai trường hóa chất a và h bắt đầu từ nhiễu nhỏ quanh 1,0 rồi tiến hóa theo mô hình Gierer–Meinhardt với nguồn tự xúc tác ρ·a²/h (có bão hòa) và độ suy giảm μ_a, μ_h. Vì chất hoạt hóa a khuếch tán chậm hơn nhiều so với chất ức chế h, các cụm a tự khuếch đại tại chỗ trong khi vùng h lân cận bị ức chế và ức chế ngược lại khoảng cách xa, nhờ đó vỡ đối xứng thành các hoa văn ổn định thay vì đồng nhất. Tham số sản xuất, suy giảm, hệ số khuếch tán và bão hòa quyết định bước sóng cùng hình dạng chấm tròn, sọc, mê lộ hay lỗ đảo ngược. Anh hãy nhấn giữ chuột trái để gieo thêm chất hoạt hóa hoặc chuột phải để bơm chất ức chế vào lưới, đồng thời đổi chế độ hiển thị sang riêng a hoặc h để quan sát tương tác của hai trường.",
+    explain_en: "On a 128x128 periodic grid, Gierer–Meinhardt reaction–diffusion evolves an autocatalytic activator a and a faster-diffusing inhibitor h from tiny random perturbations around 1.0. The short-range activator and long-range inhibitor break symmetry into spots, stripes, labyrinths, and inverted holes depending on production, decay, diffusion, and saturation rates. Left-drag to paint activator, right-drag to deposit inhibitor, or isolate a and h in View Mode.",
+    controls_vi: {
+      feed_rate: "Tốc độ sản xuất ρ",
+      decay_rate: "Tốc độ suy giảm",
+      diff_a: "Khuếch tán chất hoạt hóa",
+      diff_h: "Khuếch tán chất ức chế",
+      saturation: "Độ bão hòa",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        both: "Cả hai trường",
+        a: "Chất hoạt hóa a",
+        h: "Chất ức chế h"
+      }
+    },
+    presets_vi: {
+      spots: "Chấm tròn",
+      stripes: "Vân sọc",
+      labyrinth: "Mê lộ",
+      holes: "Lỗ đảo ngược",
+      self_rep: "Tự nhân bản"
+    }
+  },
+  hopfield: {
+    name_vi: "Trí Nhớ Mạng Hopfield",
+    category_vi: "Hệ phức hợp",
+    desc_vi: "Mạng nơ-ron hồi quy Hopfield lưu mẫu chữ cái bằng trọng số Hebb và hạ năng lượng để khôi phục mẫu từ trạng thái nhiễu.",
+    explain_vi: "Mạng gồm các nơ-ron pixel k×k trạng thái ±1, lưu một số mẫu chữ cái bằng trọng số Hebb w_ij = (1/N)·Σ ξ_i·ξ_j với đường chéo bằng 0, sau đó trạng thái khởi đầu bị lật ngẫu nhiên theo tỉ lệ nhiễu đầu vào. Ở mỗi bước, một nơ-ron được chọn ngẫu nhiên và cập nhật theo trường cục bộ h = Σ w_ij·s_j: khi nhiệt độ gần 0, nơ-ron quyết định dấu theo sign(h) nên mạng trượt xuống đáy năng lượng E = −½ Σ w_ij·s_i·s_j và khôi phục mẫu gốc; khi nhiệt độ cao, luật Glauber ngẫu nhiên p = 1/(1 + exp(−2h/T)) giúp mạng thoát khỏi cực tiểu giả nhưng dễ dao động nhiệt. Nếu lưu quá nhiều mẫu, các cực tiểu giao thoa (crosstalk) xuất hiện làm trạng thái hội tụ về ảnh lai hoặc trạng thái rác, thể hiện qua chỉ số độ trùng lặp (Overlap) và năng lượng. Anh hãy bấm chuột vào từng ô để lật tay một nơ-ron, hoặc thử tăng nhiễu và số mẫu lưu để so sánh preset Gợi nhớ nhiễu với Giao thoa.",
+    explain_en: "A k×k spin-±1 Hopfield network stores letter patterns via zero-diagonal Hebbian weights w_ij = (1/N) sum xi_i xi_j and starts from a noisy version of a target pattern. Asynchronous updates descend the energy E = -1/2 sum w_ij s_i s_j toward stored attractors at low temperature, while higher temperature uses stochastic Glauber updates that can escape spurious minima. Click cells to flip spins and compare Noisy Recall with Crosstalk and Energy Descent.",
+    controls_vi: {
+      neurons: "Số nơ-ron (k×k)",
+      patterns: "Số mẫu lưu",
+      noise: "Nhiễu đầu vào",
+      temperature: "Nhiệt độ",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      letter_A: "Gợi nhớ chữ A",
+      letter_X: "Gợi nhớ chữ X",
+      noisy_recall: "Gợi nhớ nhiễu",
+      crosstalk: "Giao thoa mẫu",
+      energy_descent: "Hạ năng lượng"
+    }
+  },
+  rayleigh_benard: {
+    name_vi: "Đối Lưu Rayleigh–Bénard",
+    category_vi: "Chất lưu",
+    desc_vi: "Đối lưu nhiệt Boussinesq 2D giữa bản nóng phía dưới và bản lạnh phía trên: từ dẫn nhiệt chuyển sang cuộn đối lưu và cột nhiệt khi vượt ngưỡng Rayleigh.",
+    explain_vi: "Trong khoang chữ nhật 96×64 với đáy cố định nóng T = 1 và đỉnh cố định lạnh T = 0, trường nhiệt khuếch tán theo κ∇²T còn độ xoáy chịu hiệu ứng nổi tỉ lệ với số Rayleigh nhân đạo hàm ngang ∂T/∂x. Khi số Rayleigh thấp, nhiệt truyền dẫn ổn định theo chiều dọc; vượt quá ngưỡng tới hạn, nhiễu sin ban đầu bị khuếch đại thành các cuộn đối lưu xoay ngược chiều nhau, và ở số Rayleigh lớn các cột nhiệt nóng bốc lên sôi động hơn, thể hiện qua chỉ số Nusselt, tốc độ cực đại và động năng. Lưu ý trong bản mô phỏng hiện tại trường vận tốc dùng xấp xỉ từ độ xoáy và hệ số Prandtl được giữ làm tham số điều khiển bên cạnh độ nhớt ν và khuếch tán nhiệt κ. Anh hãy kéo chuột trái để thả một cột chất lỏng nóng kèm xoáy dương hoặc chuột phải để làm nguội cục bộ, đổi chế độ hiển thị sang Độ xoáy hay Tốc độ, và thử lần lượt các preset Dẫn nhiệt, Chớp đối lưu và Rối loạn.",
+    explain_en: "A 2D 96x64 Boussinesq box is held hot (T = 1) at the bottom and cold (T = 0) at the top, evolving thermal diffusion kappa grad^2 T alongside buoyancy-driven vorticity proportional to Ra dT/dx. Below the critical Rayleigh number heat conducts vertically, while above it perturbations grow into counter-rotating convection rolls and rising thermal plumes tracked by Nusselt number and kinetic energy. Left-drag to inject a hot buoyant plume, right-drag to cool locally, and compare the Conduction, Onset, Rolls, Plumes, and Turbulent presets.",
+    controls_vi: {
+      rayleigh: "Số Rayleigh",
+      prandtl: "Số Prandtl",
+      buoyancy: "Độ nổi",
+      viscosity: "Độ nhớt",
+      diffusion: "Khuếch tán nhiệt",
+      time_scale: "Tốc độ thời gian",
+      view_mode: "Chế độ hiển thị",
+      seed: "Hạt giống"
+    },
+    options_vi: {
+      view_mode: {
+        temp: "Nhiệt độ",
+        vorticity: "Độ xoáy",
+        speed: "Tốc độ"
+      }
+    },
+    presets_vi: {
+      conduction: "Dẫn nhiệt",
+      onset: "Chớp đối lưu",
+      rolls: "Cuộn đối lưu",
+      plumes: "Cột nhiệt",
+      turbulent: "Đối lưu rối"
+    }
+  },
+  ising_3d: {
+    name_vi: "Mô Hình Ising 3D",
+    category_vi: "Thống kê",
+    desc_vi: "Mô hình Ising trên mạng lập phương 3D cập nhật bằng Monte Carlo Metropolis: từ hóa tự phát, vách đô-men và chuyển pha sắt từ quanh Tc ≈ 4,51 J.",
+    explain_vi: "Lưới lập phương 10×10×10 tuần hoàn gồm 1000 spin s_i = ±1 tương tác với 6 láng giềng gần nhất theo Hamiltonian H = −J·Σ s_i·s_j − h·Σ s_i, được vẽ xoay 3D với màu đồng cho spin hướng lên và xanh cho spin hướng xuống. Mỗi khung hình thực hiện vài lượt quét Metropolis: chọn ngẫu nhiên một ô, tính độ biến thiên năng lượng ΔE = 2s_i(J·Σ_nn s_j + h) khi lật spin và chấp nhận nếu ΔE ≤ 0 hoặc với xác suất exp(−ΔE / (k_B·T)). Ở nhiệt độ thấp hơn nhiệt độ tới hạn Tc ≈ 4,51·J, các đô-men cùng chiều chiếm ưu thế và từ hóa tự phát gần ±1; gần Tc các đám spin nhảy múa trên mọi thang đo, còn ở nhiệt độ cao mạng trở nên thuận từ với từ hóa gần 0. Anh hãy bấm chuột vào khối 3D để lật một cụm 2×2×2 spin, thử đặt từ trường ngoài khác 0 hoặc tăng số lượt quét mỗi khung hình, và so sánh preset Sắt từ, Gần điểm tới hạn, Vách đô-men cùng Quench nhiệt.",
+    explain_en: "A 10x10x10 periodic cubic lattice of 1000 spins s_i = ±1 follows H = -J sum s_i s_j - h sum s_i and renders as a rotating 3D projection with copper spins up and blue spins down. Each frame runs Metropolis Monte Carlo sweeps: random sites flip with probability 1 if Delta E <= 0 or exp(-Delta E / (k_B T)) otherwise, where Delta E = 2 s_i (J sum_nn s_j + h). Below Tc ≈ 4.51 J ferromagnetic order emerges, near Tc clusters fluctuate across scales, and above it the lattice becomes paramagnetic. Click to flip a 2x2x2 spin block and try the Ferromagnetic, Critical, Paramagnetic, Domain Wall, and Quench presets.",
+    controls_vi: {
+      temperature: "Nhiệt độ",
+      coupling: "Hằng số liên kết J",
+      field: "Từ trường ngoài",
+      sweeps: "Số lượt quét mỗi khung",
+      time_scale: "Tốc độ thời gian",
+      seed: "Hạt giống"
+    },
+    options_vi: {},
+    presets_vi: {
+      ferromagnetic: "Trật tự sắt từ",
+      critical: "Gần điểm tới hạn",
+      paramagnetic: "Thuận từ",
+      domain_wall: "Vách đô-men",
+      quench: "Quench nhiệt"
+    }
   }
 };

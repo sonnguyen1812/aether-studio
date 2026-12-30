@@ -216,3 +216,41 @@ fn presets_all_apply() {
         }
     }
 }
+
+#[test]
+fn same_seed_deterministic_across_sims() {
+    for meta in all_meta() {
+        let mut e1 = AetherEngine::new();
+        let mut e2 = AetherEngine::new();
+        assert!(e1.create(meta.id, W, H, 42), "{}: create failed (e1)", meta.id);
+        assert!(e2.create(meta.id, W, H, 42), "{}: create failed (e2)", meta.id);
+        if let Some(preset) = meta.presets.first() {
+            e1.apply_preset(preset.id);
+            e2.apply_preset(preset.id);
+        }
+        for _ in 0..10 {
+            e1.step(DT);
+            e2.step(DT);
+        }
+        let m1 = e1.metrics_json().to_vec();
+        let m2 = e2.metrics_json().to_vec();
+        assert_eq!(
+            std::str::from_utf8(&m1).unwrap(),
+            std::str::from_utf8(&m2).unwrap(),
+            "{}: same-seed metrics JSON diverged",
+            meta.id
+        );
+
+        let mut e3 = AetherEngine::new();
+        assert!(e3.create(meta.id, W, H, 43), "{}: create failed (e3)", meta.id);
+        if let Some(preset) = meta.presets.first() {
+            e3.apply_preset(preset.id);
+        }
+        for _ in 0..10 {
+            e3.step(DT);
+        }
+        let mode = e3.render("copper");
+        assert!(mode == 0 || mode == 1, "{}: invalid render mode {mode}", meta.id);
+        assert_finite_buffers(&e3, meta.id);
+    }
+}

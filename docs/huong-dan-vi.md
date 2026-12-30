@@ -6,9 +6,9 @@
 
 ## 1. Giới thiệu Aether
 
-**Aether — Vật lý tính toán** là một studio tương tác chạy hoàn toàn trên trình duyệt (giao diện ES module thuần + Canvas2D, engine mô phỏng viết bằng Rust an toàn biên dịch sang WebAssembly). Bộ sưu tập hiện có **69 mô phỏng** thuộc nhiều lĩnh vực như Hấp dẫn, Chất lưu, Sóng, Hỗn loạn, Mẫu hình, Điện từ, Plasma, Phân dạng, Lượng tử, Xác suất – Thống kê, Cơ học, Sinh thái, Sinh học, Quang học, Địa vật lý, Âm học, Nhiệt động và Tương đối.
+**Aether — Vật lý tính toán** là một studio tương tác chạy hoàn toàn trên trình duyệt (giao diện ES module thuần + Canvas2D, engine mô phỏng viết bằng Rust an toàn biên dịch sang WebAssembly). Bộ sưu tập hiện có **76 mô phỏng** thuộc nhiều lĩnh vực như Hấp dẫn, Chất lưu, Sóng, Hỗn loạn, Mẫu hình, Hóa học, Điện từ, Từ học, Plasma, Phân dạng, Lượng tử, Xác suất – Thống kê, Cơ học, Hệ phức hợp, Sinh thái, Sinh học, Quang học, Tăng trưởng, Địa vật lý, Âm học, Nhiệt động và Tương đối — trong đó các mô phỏng mới bổ sung gồm `double_pendulum`, `bz_reaction`, `kelvin_helmholtz`, `turing`, `hopfield`, `rayleigh_benard` và `ising_3d`.
 
-Mỗi mô phỏng đi kèm phương trình chủ đạo, các cấu hình mẫu (preset), thanh trượt tham số cập nhật trực tiếp, 12 bảng màu khoa học, đồ thị và bảng chỉ số đo lường, nút xuất dữ liệu (PNG/CSV/JSON), sổ thí nghiệm lưu cục bộ và bảng giải thích hiện tượng. Ứng dụng cũng đăng ký service worker để xem lại khi rảnh mạng.
+Mỗi mô phỏng đi kèm phương trình chủ đạo, các cấu hình mẫu (preset), thanh trượt tham số cập nhật trực tiếp, 12 bảng màu khoa học, đồ thị và bảng chỉ số đo lường, nút xuất dữ liệu (PNG/CSV/JSON), xuất/nhập trạng thái JSON, sổ thí nghiệm lưu cục bộ và bảng giải thích hiện tượng. Ứng dụng cũng đăng ký service worker để xem lại khi rảnh mạng.
 
 ---
 
@@ -45,17 +45,18 @@ Từ trên xuống dưới gồm:
    - **Bảng chỉ số**: giá trị đo lường chi tiết của mô phỏng đang chọn.
 5. **Xuất & Dữ liệu**:
    - **PNG**: tải ảnh khung hình hiện tại (`aether-<id>.png`).
-   - **CSV**: tải lịch sử đo lường của đồ thị chính (`aether-<id>-telemetry.csv`).
-   - **Xuất / Nhập JSON**: lưu và khôi phục trạng thái mô phỏng (mô phỏng, preset, bảng màu, seed, tham số và sổ thí nghiệm).
-   - **Ghi lại**: ghi mẫu đo lường mỗi 200 ms rồi tải tệp `aether-recording-<id>-<thời-gian>.csv` (`time_s, metric_key, value`) khi bấm dừng.
-   - **Sao chép URL**: cập nhật và chép liên kết chia sẻ kèm trạng thái hiện tại (mọi thay đổi tự đồng bộ vào hash URL `#sim=...`).
-   - **Ngẫu nhiên hóa hạt giống / tham số**: đổi seed kèm đặt lại, hoặc ngẫu nhiên các thanh trượt (trừ `seed`).
+   - **CSV**: tải lịch sử đo lường của đồ thị chính (`aether-<id>-telemetry.csv`, gồm các cột `timestamp_ms,iso_timestamp,<chỉ-số-chính>`).
+   - **Xuất trạng thái JSON**: tải tệp `aether-state-<id>-<thời-gian>.json` chứa mô phỏng, preset, bảng màu, seed, tham số và toàn bộ sổ thí nghiệm.
+   - **Nhập trạng thái JSON**: khôi phục trạng thái từ tệp JSON (kiểm tra mã mô phỏng và tùy chọn hợp lệ, kẹp tham số trong miền cho phép và gộp sổ thí nghiệm theo `id`, tối đa 40 mục).
+   - **Ghi lại**: ghi mẫu đo lường mỗi 200 ms (cả chỉ số chính lẫn toàn bộ chỉ số hiện tại) rồi tải tệp `aether-recording-<id>-<thời-gian>.csv` (`time_s, metric_key, value`) khi bấm dừng.
+   - **Sao chép URL**: cập nhật và chép liên kết chia sẻ kèm trạng thái hiện tại (mọi thay đổi tự đồng bộ vào hash URL `#sim=...&colormap=...&preset=...&p.<khóa>=...`).
+   - **Ngẫu nhiên hóa hạt giống / tham số**: đổi seed kèm đặt lại, hoặc ngẫu nhiên các thanh trượt (trừ `seed`) rồi đặt lại.
    - **Cấu hình mẫu tiếp theo**: chuyển vòng qua danh sách preset.
 6. **Sổ thí nghiệm (Lab Notebook)**:
-   - **Lưu ảnh chụp**: lưu mô phỏng, preset, bảng màu, tham số, đuôi đồ thị và chỉ số hiện tại vào `localStorage` (tối đa 40 ảnh chụp).
-   - **Xuất / Nhập / Xóa**: tải hoặc nhập tệp `aether-notebook.json` (khi nhập sẽ gộp theo `id`), xóa từng mục hoặc xóa toàn bộ; mỗi mục có nút **Khôi phục** và **Xóa**.
+   - **Lưu ảnh chụp**: lưu mô phỏng, preset, bảng màu, tham số, 12 mẫu cuối của đồ thị và chỉ số hiện tại vào `localStorage` (khóa `aether-notebook-v1`, tối đa 40 ảnh chụp).
+   - **Xuất / Nhập / Xóa**: tải hoặc nhập tệp `aether-notebook.json` (khi nhập sẽ gộp theo `id` và chấp nhận mảng hoặc `{ snapshots }` / `{ items }`), xóa từng mục hoặc xóa toàn bộ; mỗi mục có nút **Khôi phục** (áp dụng lại cấu hình và đặt lại mô phỏng) và **Xóa**.
 7. **Mô tả**: đoạn giới thiệu ngắn về mô phỏng đang chọn.
-8. **Hiện tượng & Giải thích**: giải thích cơ chế vật lý của hiện tượng quan sát được và các chỉ số chính của mô phỏng.
+8. **Hiện tượng & Giải thích**: giải thích cơ chế vật lý của hiện tượng quan sát được và các chỉ số chính của mô phỏng, tự cập nhật theo mô phỏng và ngôn ngữ đang chọn.
 
 ---
 
@@ -63,7 +64,7 @@ Từ trên xuống dưới gồm:
 
 - Giao diện mặc định dùng **tiếng Việt (`vi`)**.
 - Bấm nút **VI/EN** trên thanh trên cùng để chuyển qua lại (nút hiển thị ngôn ngữ đích: `EN` khi đang ở tiếng Việt, `VI` khi đang ở tiếng Anh).
-- Lựa chọn ngôn ngữ được lưu vào `localStorage` với khóa `aether-lang`.
+- Lựa chọn ngôn ngữ được lưu vào `localStorage` với khóa `aether-lang` và cập nhật thuộc tính `lang` của trang; nhãn giao diện, tên mô phỏng, mô tả, giải thích hiện tượng, tham số và chỉ số đều được dịch tương ứng.
 - Có thể mở thẳng bằng tham số URL `?lang=en` hoặc `?lang=vi`; tham số URL được ưu tiên hơn giá trị đã lưu khi tải trang.
 
 ---
@@ -79,6 +80,7 @@ Phím tắt bị bỏ qua khi đang gõ trong ô nhập liệu (`input`, `select
 | `.` | Tiến một khung (single step) |
 | `F` | Bật / tắt toàn màn hình khung mô phỏng |
 | `T` | Đổi giao diện (nền tối / nền giấy) |
+| `L` | Đổi ngôn ngữ giao diện (Tiếng Việt / English) |
 | `S` | Bật / tắt yêu thích mô phỏng hiện tại |
 | `1`–`9` | Chọn nhanh mô phỏng theo thứ tự 1–9 trong danh sách đăng ký |
 | `[` / `]` | Chuyển sang cấu hình mẫu trước / sau |
@@ -147,4 +149,4 @@ Có thể chọn trong khung **Cấu hình mẫu** hoặc chuyển nhanh bằng 
 
 - `docs/slime-mold-vi.md`: cơ sở sinh học, ba mô hình toán học (Jones 2010, Tero–Nakagaki, shuttle streaming), bảng tham số, chỉ số và tài liệu tham khảo đầy đủ.
 - `docs/user-guide.md`: hướng dẫn studio và dòng lệnh đầy đủ.
-- `README.md`: danh sách 69 mô phỏng, kiến trúc và cách chạy cục bộ.
+- `README.md`: danh sách 76 mô phỏng, kiến trúc và cách chạy cục bộ.
