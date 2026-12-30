@@ -418,8 +418,10 @@ function loadNotebook() {
   try { const raw = JSON.parse(localStorage.getItem(NOTEBOOK_KEY) || "[]"); return Array.isArray(raw) ? raw : []; } catch { return []; }
 }
 function saveNotebook(items) {
-  try { localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(items)); } catch {}
+  let ok = true;
+  try { localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(items)); } catch { ok = false; }
   renderNotebook();
+  return ok;
 }
 function saveSnapshot() {
   if (!currentMeta) return;
@@ -449,7 +451,49 @@ function restoreSnapshot(item) {
   renderControls(); updatePresetHighlight(); resetSim(); syncUrlNow();
 }
 function exportNotebook() {
-  triggerDownload(new Blob([JSON.stringify(loadNotebook(), null, 2)], { type: "application/json" }), "aether-notebook.json");
+  try {
+    const items = loadNotebook();
+    triggerDownload(new Blob([JSON.stringify(items, null, 2)], { type: "application/json" }), "aether-notebook.json");
+    showToast(items.length ? `Exported ${items.length} snapshot${items.length === 1 ? "" : "s"}` : "Exported empty notebook");
+    return true;
+  } catch (err) {
+    showToast("Export failed: " + (err?.message || "unknown error"), true);
+    return false;
+  }
+}
+function importNotebookData(data) {
+  try {
+    const list = Array.isArray(data) ? data : (data && typeof data === "object" && Array.isArray(data.snapshots) ? data.snapshots : Array.isArray(data?.items) ? data.items : null);
+    if (!list) throw new Error("expected an array of snapshots");
+    const existing = loadNotebook(), byId = new Map();
+    for (const item of existing) if (item && item.id) byId.set(item.id, item);
+    let imported = 0, skipped = 0;
+    for (const raw of list) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw) || typeof raw.sim !== "string" || !raw.sim.trim()) { skipped++; continue; }
+      const ts = Number.isFinite(Number(raw.timestamp)) ? Number(raw.timestamp) : Date.now();
+      const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `${ts}-${Math.random().toString(36).slice(2, 7)}`;
+      const params = raw.params && typeof raw.params === "object" && !Array.isArray(raw.params) ? raw.params : {};
+      byId.set(id, { ...raw, id, timestamp: ts, sim: raw.sim.trim(), simName: typeof raw.simName === "string" && raw.simName.trim() ? raw.simName.trim() : raw.sim.trim(), params });
+      imported++;
+    }
+    if (!imported) throw new Error("no valid snapshots found");
+    const merged = Array.from(byId.values()).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, 40);
+    if (!saveNotebook(merged)) throw new Error("could not save to localStorage");
+    showToast(`Imported ${imported} snapshot${imported === 1 ? "" : "s"}${skipped ? ` (${skipped} skipped)` : ""}`);
+    return true;
+  } catch (err) {
+    showToast("Import failed: " + (err?.message || "invalid notebook"), true);
+    return false;
+  }
+}
+async function importNotebookFile(file) {
+  if (!file) return false;
+  try {
+    return importNotebookData(JSON.parse(await file.text()));
+  } catch (err) {
+    showToast("Import failed: " + (err?.message || "invalid JSON"), true);
+    return false;
+  }
 }
 function renderNotebook() {
   const list = $("notebook-list");
@@ -472,10 +516,20 @@ function buildNotebookSection() {
   const rail = document.querySelector(".rail-right");
   if (!rail || $("notebook-panel")) return;
   const mk = (id, label, fn) => { const b = el("button", { id, type: "button", className: "preset-btn", text: label, style: "flex:1 1 auto;font-size:11px;padding:6px 8px;" }); b.addEventListener("click", fn); return b; };
+  const fileInput = el("input", { id: "notebook-import-file", type: "file", attrs: { accept: "application/json,.json", "aria-label": "Import notebook JSON file" }, style: "display:none;" });
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (file) await importNotebookFile(file);
+  });
   const section = el("section", { id: "notebook-panel", className: "panel-block" },
     el("div", { className: "block-title", text: "Lab Notebook" }),
     el("div", { className: "notebook-actions", style: "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" },
-      mk("notebook-save-btn", "Save Snapshot", saveSnapshot), mk("notebook-export-btn", "Export Notebook JSON", exportNotebook), mk("notebook-clear-btn", "Clear", () => saveNotebook([]))),
+      mk("notebook-save-btn", "Save Snapshot", saveSnapshot),
+      mk("notebook-export-btn", "Export Notebook", exportNotebook),
+      mk("notebook-import-btn", "Import Notebook", () => fileInput.click()),
+      mk("notebook-clear-btn", "Clear", () => { if (saveNotebook([])) showToast("Notebook cleared"); }),
+      fileInput),
     el("div", { id: "notebook-list", className: "notebook-list" }));
   const exp = $("export-panel");
   if (exp) rail.insertBefore(section, exp.nextSibling); else rail.appendChild(section);
@@ -965,7 +1019,7 @@ function exposeDebugApi() {
     get running() { return running; }, get fps() { return fps; },
     getPlotHistory: () => plotHistory.slice(), getParams: () => ({ ...paramState }),
     copyURL, copyMetricsCsv, randomizeSeed, randomizeParams, cyclePreset, toggleHelp, toggleTheme, applyHashState, serializeState,
-    getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
+    getNotebook: loadNotebook, saveSnapshot, restoreSnapshot, exportNotebook, importNotebook: importNotebookFile,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
     toggleRecording, get recording() { return recording; },
     toggleRail,

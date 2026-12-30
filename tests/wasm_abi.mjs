@@ -209,7 +209,7 @@ async function main() {
   try { metaList = JSON.parse(decoder.decode(memU8(metaPtr, metaLen))); }
   catch (err) { fail(`meta JSON parse failed: ${err.message}`); }
   assert(Array.isArray(metaList), "meta JSON is not an array");
-  assert(metaList.length >= 53, `expected >= 53 simulations, got ${metaList.length}`);
+  assert(metaList.length >= 57, `expected >= 57 simulations, got ${metaList.length}`);
 
   const seen = new Set();
   for (const meta of metaList) {

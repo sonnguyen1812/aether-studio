@@ -7,7 +7,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`crates/aether-core`** — Pure safe Rust simulation engine (zero external crates):
   - `math/`: `Vec2`, `Vec3`, seeded `Rng`, RK4 / Velocity Verlet / symplectic leapfrog integrators, radix-2 1D/2D FFT, value noise and fBm.
   - `engine/`: `Simulation` trait, `SimMeta` / `ParamSpec` / `PresetSpec` metadata, `DrawList` flat `f32` geometry buffer, 12 scientific colormaps (`viridis`, `inferno`, `plasma`, `magma`, `turbo`, `coolwarm`, `ocean`, `fire`, `neon`, `copper`, `cyanotype`, `grayscale`), `AetherEngine` facade, and JSON metadata/metrics serializers.
-  - `sims/`: 53 registered simulations (all implemented), listed below.
+  - `sims/`: 57 registered simulations (all implemented), listed below.
 - **`crates/aether-wasm`** — `cdylib` built for `wasm32-unknown-unknown`. Exposes a C ABI over a single global `Mutex<AetherEngine>` that writes RGBA pixels or `DrawList` float buffers directly into WASM linear memory; strings pass through a 4096-byte scratch buffer. No `wasm-bindgen`.
 - **`crates/aether-cli`** — Native CLI for metadata inspection, headless runs, benchmarks, convergence studies, preset reports, validation, fuzzing, gallery generation, and PPM frame export.
 - **`crates/aether-server`** — Zero-dependency HTTP/1.1 server serving `web/` and `.audit/credit_latest.json` at `/credit.json`.
@@ -16,17 +16,18 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 - **`tools/`** — PowerShell scripts for WASM builds, full check runs, and credit ledger monitoring.
 - **`docs/`** — Architecture, physics, user guide, benchmark methodology, performance notes, design system, experiments, and simulation references.
 
-## Simulations (53 registered)
+## Simulations (57 registered)
 
-### Gravity (3)
+### Gravity (4)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
 | `nbody` | N-Body Gravity | DrawList | Barnes-Hut quadtree (`N > 32`; direct sum for `N <= 32`), symplectic leapfrog, trails, camera pan/zoom |
 | `blackhole` | Gravitational Lensing | Field (RGBA) | Per-pixel Schwarzschild ray bending: shadow, photon ring, Einstein ring, starfield lensing, Doppler-beamed accretion disk |
 | `orbital3d` | 3D Orbital Mechanics | DrawList | Perspective 3D orbital sandbox with symplectic leapfrog gravity and projected 3D orbit trails |
+| `grav_wave` | Gravitational Waves Chirp | DrawList | Quadrupole binary inspiral: chirp mass, frequency/phase evolution, strain waveform, orbit trails, merger/ringdown; GW150914/BNS/SMBH/EMRI presets |
 
-### Fluid (4)
+### Fluid (6)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -34,6 +35,8 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `sph` | SPH Fluid Particles | DrawList | 2D SPH with Poly6 density, Spiky pressure, viscosity, and spatial hash grid |
 | `vortex` | Point Vortex Dynamics | DrawList | Hamiltonian 2D point vortices with softened cores, midpoint integration, circulation-coloured trails, dipole/Kármán/ring/merger/turbulence presets |
 | `airfoil` | Joukowski Airfoil Flow | Field (RGBA) | Conformal Joukowski potential flow around cambered/thick airfoil; Kutta circulation, pressure C_p, speed, streamfunction views; pointer adjusts angle of attack |
+| `shock_tube` | 1D Euler Shock Tube | Field (RGBA) | 1D compressible Euler finite-volume solver with HLL/Rusanov flux and CFL substepping; density/pressure/velocity kymograph and profile; Sod, Lax, blast, strong-shock, rarefaction presets |
+| `heat_flow` | 2D Heat Conduction | Field (RGBA) | 2D explicit heat equation on a 5-point Laplacian with Dirichlet/Neumann/periodic boundaries; hot-spot, hot-plate, insulated, ring, two-source presets; temperature and flux views |
 
 ### Waves (2)
 
@@ -97,7 +100,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `hydrogen` | Hydrogen Atom Orbitals | Field (RGBA) | Analytic hydrogenic ψ_nlm cross-sections (n ≤ 4) with Laguerre radial functions, real spherical harmonics, phase hue, nodal contours, hybrid superposition |
 | `gpe` | Bose-Einstein Condensate | Field (RGBA) | 2D Gross-Pitaevskii equation via Strang split-step Fourier on a 64x64 grid; vortex lattices, dark solitons, breathing/dipole modes, quantum turbulence |
 
-### Statistical (7)
+### Statistical (8)
 
 | ID | Name | Render Mode | Method / Notes |
 | --- | --- | --- | --- |
@@ -108,6 +111,7 @@ A zero-dependency Rust workspace and browser studio for exploring computational 
 | `brownian` | Brownian Motion & Langevin | DrawList | Overdamped 2D Langevin particles with drag, thermal noise, drift, optical trap, active self-propulsion; trails and MSD(t) vs 4Dt inset |
 | `percolation` | Percolation & Clusters | DrawList | 96x96 site/bond/invasion/sweep percolation with union-find cluster labeling, spanning detection, and p vs p_c ≈ 0.5927 threshold bar |
 | `molecular_dynamics` | Lennard-Jones Molecular Dynamics | DrawList | 2D periodic-box Lennard-Jones MD: velocity Verlet, 2.5σ cutoff, Berendsen/Langevin thermostat, speed-colored particles, optional g(r) inset; gas/liquid/crystal/coexistence/cluster_collapse presets |
+| `stochastic_resonance` | Stochastic Resonance | DrawList | Overdamped Langevin dynamics in a double-well potential with periodic forcing and seeded white noise; Kramers escape rate, SNR vs noise, switch rate, residence time |
 
 ### Mechanics (3)
 
@@ -294,7 +298,7 @@ The server maps `/credit.json` to `.audit/credit_latest.json`, and the studio he
 ├── Cargo.toml
 ├── CHANGELOG.md
 ├── crates/
-│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 53 registered sims, tests
+│   ├── aether-core/        # Pure Rust engine: math, engine contracts, 57 registered sims, tests
 │   ├── aether-wasm/        # wasm32-unknown-unknown C ABI wrapper
 │   ├── aether-cli/         # Native CLI: list, meta, run, bench, bench-suite, convergence, report, validate, check-all, fuzz, gallery, render
 │   └── aether-server/      # Zero-dependency HTTP server for web/ and /credit.json

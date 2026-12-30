@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (53 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), and the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (57 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), and the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -2553,3 +2553,293 @@ Lift coefficient (Kutta-Joukowski):
 - Switch to **Cambered Wing** at `alpha = 0` and observe positive lift from camber alone.
 - Raise `angle_of_attack` in **High AoA** and watch `Min Cp` drop sharply and `Max Speed` increase over the upper surface.
 - Compare `pressure`, `speed`, and `streamfunction` views to connect the suction peak with streamfunction crowding over the upper surface.
+
+
+---
+
+## 39. 1D Euler Shock Tube (`shock_tube`)
+
+- **Category**: Fluid
+- **Render mode**: Field (1D finite-volume grid rendered as a scrolling space-time kymograph plus live density/pressure/velocity profile; copper colormap)
+
+### Governing Equations
+
+```text
+1D compressible Euler equations (ideal gas, ratio of specific heats gamma):
+  ∂ρ/∂t + ∂(ρ u)/∂x = 0
+  ∂(ρ u)/∂t + ∂(ρ u² + p)/∂x = 0
+  ∂E/∂t + ∂((E + p) u)/∂x = 0
+  E = p / (gamma - 1) + 0.5 ρ u²,   p = (gamma - 1)(E - 0.5 ρ u²)
+
+Wave speeds and Mach number:
+  c_s = sqrt(gamma p / ρ),   λ_1 = u - c_s,  λ_2 = u,  λ_3 = u + c_s
+  Mach = |u| / c_s
+
+Riemann problem initial states (x < x_0 left, x > x_0 right):
+  (ρ_L, u_L, p_L) and (ρ_R, u_R, p_R)
+```
+
+### Numerical Method
+
+- **Discretization**: 1D finite-volume solver with Godunov-type numerical flux (HLL/Rusanov) and slope-limited MUSCL reconstruction; explicit SSP-RK2/RK3 time integration with CFL substepping `h <= CFL * dx / max(|u| + c_s)`.
+- **Boundaries**: Transmissive/outflow ends; initial discontinuity placed at the domain midpoint.
+- **Diagnostics**: Conserved integrals of mass, momentum, and energy over the 1D domain; shock/rarefaction wave speeds and peak Mach number; space-time kymograph history for the selected field.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Riemann scenario (`sod`, `lax`, `blast`, `strong_shock`, `rarefaction`) |
+| `gamma` | Adiabatic Index γ | Ratio of specific heats for the ideal-gas equation of state |
+| `resolution` | Grid Resolution | Number of 1D finite-volume cells |
+| `cfl` | CFL Number | Courant–Friedrichs–Lewy substep factor |
+| `dt` | Time Step | Frame time increment |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | Displayed field (`density`, `velocity`, `pressure`, `temperature`, `kymograph`) |
+| `seed` | Seed | Seed for any initial perturbation |
+| `reset` | Reset | Reinitializes the Riemann problem |
+
+### Presets
+
+- **Sod Shock Tube** (`sod`): Classic left/right states `(ρ_L = 1, p_L = 1, u_L = 0)` and `(ρ_R = 0.125, p_R = 0.1, u_R = 0)`; left rarefaction fan, contact discontinuity, and right shock.
+- **Lax Shock Tube** (`lax`): `(ρ_L = 0.445, u_L = 0.698, p_L = 3.528)` and `(ρ_R = 0.5, u_R = 0, p_R = 0.571)`; stronger contact and shock interaction.
+- **Blast Wave** (`blast`): High-pressure central region (`p = 1000`) in ambient gas; two outward shocks and contact discontinuities.
+- **Strong Shock** (`strong_shock`): Large pressure ratio (`p_L / p_R = 100`) producing a strong right-moving shock and rarefaction.
+- **Rarefaction** (`rarefaction`): Opposite-pressure jump emphasizing a smooth expansion fan.
+
+### Metrics
+
+- **Mass / Momentum / Energy**: Conserved integral quantities over the 1D domain.
+- **Max Mach**: Peak `|u| / c_s` across the domain.
+- **Shock Speed**: Propagation speed of the leading strong-compression wave.
+- **Pressure Ratio**: `max(p) / min(p)`.
+- **Time / Steps**: Elapsed simulated time and substeps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a localized Gaussian pressure/density pulse at the cursor's `x` position.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Compare the Sod solution against the analytic rarefaction/contact/shock positions and verify conservation of Mass, Momentum, and Energy.
+- Increase `resolution` and observe sharper shock and contact transitions.
+- Run **Blast Wave** and watch two shocks propagate to the boundaries.
+- Sweep `gamma` and observe how wave speeds and post-shock densities change.
+
+---
+
+## 40. 2D Heat Conduction (`heat_flow`)
+
+- **Category**: Fluid
+- **Render mode**: Field (2D grid resampled to viewport; temperature `T` or heat flux `|∇T|`; copper colormap)
+
+### Governing Equations
+
+```text
+2D heat (diffusion) equation:
+  ∂T/∂t = α ∇²T + Q(x, y)
+  q = -k ∇T   (Fourier heat flux)
+  ∇²T ≈ T_{i-1,j} + T_{i+1,j} + T_{i,j-1} + T_{i,j+1} - 4 T_{i,j}
+
+Steady-state Poisson limit (∂T/∂t = 0):
+  ∇²T = -Q / α
+```
+
+### Numerical Method
+
+- **Discretization**: Explicit finite-difference (or RK2) time stepping on a 2D grid with the 5-point Laplacian; stability requires `α dt / dx² <= 1/4` in 2D, enforced by substepping.
+- **Boundaries**: Fixed-temperature Dirichlet plates, zero-flux insulated Neumann walls, or periodic boundaries.
+- **Sources**: Gaussian hot spots, heated rods, or ring sources; pointer paints heat or cold into the temperature field.
+- **Diagnostics**: Peak, mean, and minimum temperature; total thermal energy `sum T dx dy`; mean/peak heat flux `|∇T|`; gradient energy `0.5 sum |∇T|²`.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`hot_spot`, `hot_plate`, `insulated`, `ring`, `two_sources`) |
+| `diffusivity` | Diffusivity α | Thermal diffusion coefficient |
+| `dt` | Time Step | Explicit diffusion time step (CFL-limited) |
+| `boundary` | Boundaries | `dirichlet`, `neumann`, or `periodic` |
+| `source_strength` | Source Strength | Heat source/sink amplitude |
+| `view_mode` | View Mode | `temperature` or `flux` (gradient magnitude) |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `seed` | Seed | Seed for initial noise/source placement |
+| `reset` | Reset | Resets the temperature field |
+
+### Presets
+
+- **Hot Spot** (`hot_spot`): Gaussian hot spot at the center of a cold insulated domain; radially symmetric diffusion.
+- **Hot Plate** (`hot_plate`): Left boundary held hot, right boundary cold (Dirichlet); a linear steady temperature gradient emerges.
+- **Insulated Bar** (`insulated`): Zero-flux boundaries and an off-center hot region; temperature homogenizes to the uniform mean.
+- **Ring Source** (`ring`): Annular heat source diffusing inward and outward.
+- **Two Sources** (`two_sources`): Two hot spots (or hot and cold spots) whose diffusion fronts merge.
+
+### Metrics
+
+- **Max / Mean Temp**: Peak and spatial-average temperature.
+- **Total Heat**: Integral `sum T dx dy` (conserved under insulated boundaries with no source).
+- **Heat Flux**: Mean or maximum `|∇T|`.
+- **Gradient Energy**: `0.5 sum |∇T|²` (decays monotonically in isolated diffusion).
+- **Steps**: Substeps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints heat (`+`) or cold (`-`) into the temperature field.
+- **Mouse wheel**: Adjusts brush radius or source strength.
+
+### Experiments
+
+- Verify `Total Heat` is conserved in **Insulated Bar** with no source.
+- Compare hot-spot spreading at low vs high `diffusivity`; the variance grows linearly in time.
+- In **Hot Plate**, wait for steady state and check the linear temperature profile between plates.
+- Increase `dt` past the 2D CFL limit and observe checkerboard instability.
+
+---
+
+## 41. Stochastic Resonance (`stochastic_resonance`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (double-well potential curve, particle/bob trajectories in the wells, and a time-series or SNR inset)
+
+### Governing Equations
+
+```text
+Overdamped Langevin equation in a symmetric double-well potential:
+  dx/dt = -dV/dx + A sin(2π f t) + sqrt(2 D) ξ(t),   ⟨ξ(t) ξ(t')⟩ = δ(t - t')
+  V(x) = -a x² / 2 + b x⁴ / 4
+  barrier height ΔV = a² / (4 b),   minima x_± = ±sqrt(a / b)
+
+Kramers escape rate:
+  r_K = (ω_0 ω_b / (2π γ)) exp(-ΔV / D),   ω_0 = sqrt(a),  ω_b = sqrt(2 a)
+
+Signal-to-noise ratio (weak-signal approximation):
+  SNR ≈ (π A² / (4 D²)) exp(ΔV / D)  (peaks at moderate noise D ≈ ΔV / 2)
+```
+
+### Numerical Method
+
+- **Integrator**: Explicit Euler-Maruyama with Gaussian white noise `sqrt(2 D dt) N(0, 1)` from the seeded RNG; optional damped second-order Langevin form `m x'' = -γ x' - V'(x) + A sin(ω t) + noise`.
+- **Ensemble**: Tracks one or more particles in the double well with fading trails and drive phase `phase += 2π f dt`.
+- **Spectral measurement**: Windowed FFT or lock-in correlation at the drive frequency `f` to estimate output PSD peak, SNR, and spectral amplification; switch events counted whenever `x` crosses the central barrier.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`subthreshold`, `optimal`, `high_noise`, `strong_drive`, `weak_signal`) |
+| `noise` | Noise D | Noise intensity (diffusion coefficient) |
+| `drive_amp` | Drive Amplitude A | Periodic forcing amplitude |
+| `drive_freq` | Drive Frequency f | Forcing frequency |
+| `barrier` | Barrier Depth | Double-well potential depth/curvature (`a`, `b`) |
+| `damping` | Damping γ | Friction coefficient |
+| `dt` | Time Step | Integrator time step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `seed` | Seed | Noise stream seed |
+| `reset` | Reset | Resets the ensemble and SNR history |
+
+### Presets
+
+- **Sub-threshold** (`subthreshold`): Low noise (`D << ΔV`); the particle stays trapped in one well despite the drive, giving low SNR.
+- **Optimal Noise** (`optimal`): Moderate noise (`D ≈ ΔV / 2`); switches synchronize with the periodic drive and SNR peaks.
+- **High Noise** (`high_noise`): Large `D`; random switching dominates and SNR drops.
+- **Strong Drive** (`strong_drive`): Large `A` drives coherent well-to-well transitions even at low noise.
+- **Weak Signal** (`weak_signal`): Small `A` requiring noise to amplify the periodic response.
+
+### Metrics
+
+- **SNR**: Signal-to-noise ratio at the drive frequency (primary metric; peaks at optimal noise).
+- **Spectral Amplification**: Output signal power at `f` divided by input drive power.
+- **Switch Rate**: Number of inter-well transitions per unit time.
+- **Mean Residence Time**: Average dwell time in each well (compare with Kramers prediction `1 / r_K`).
+- **Position / Phase**: Current state `x` and drive phase.
+- **Steps**: Integrator steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a position/velocity kick or places particles in a chosen well.
+- **Mouse wheel**: Adjusts noise intensity `D`.
+
+### Experiments
+
+- Sweep `noise` from low to high and watch `SNR` rise to a maximum near `D ≈ ΔV/2` then fall: the stochastic resonance peak.
+- Compare the observed `Switch Rate` with the Kramers rate `r_K`.
+- Increase `drive_amp` until transitions occur synchronously even at low noise.
+- Change `drive_freq` and observe how the optimal noise level shifts.
+
+---
+
+## 42. Gravitational Waves Chirp (`grav_wave`)
+
+- **Category**: Gravity
+- **Render mode**: DrawList (inspiraling binary orbit with trails, projected strain waveform `h(t)` and frequency chirp track)
+
+### Governing Equations
+
+```text
+Quadrupole inspiral of a compact binary (masses m1, m2, total M = m1 + m2):
+  Chirp mass: M_c = (m1 m2)^(3/5) / (m1 + m2)^(1/5)
+  Kepler:     ω_orb² = G M / a³,   f_GW = 2 f_orb = ω_orb / π
+  Frequency chirp (Newtonian quadrupole):
+    df_GW/dt = (96/5) π^(8/3) (G M_c / c³)^(5/3) f_GW^(11/3)
+  Time to coalescence:
+    t_c = (5/256) (G M_c / c³)^(-5/3) (π f_GW)^(-8/3)
+  Plus-polarization strain (luminosity distance D):
+    h_+(t) = (4 / D) (G M_c / c²) (π f_GW / c)^(2/3) cos(Φ(t))
+    Φ(t) = ∫ 2π f_GW(t) dt
+  Quadrupole luminosity:
+    P = (32/5) G/c⁵ (μ a² ω_orb³)²,   μ = m1 m2 / M
+```
+
+### Numerical Method
+
+- **Evolution**: ODE integration (RK4) of the orbital frequency/separation and phase via the quadrupole chirp equations up to the innermost stable circular orbit (`f_ISCO = c³ / (6^(3/2) π G M)`), followed by an exponentially damped ringdown envelope.
+- **Units & scaling**: Solar-mass / geometric scaling (`G = c = 1` or rescaled) keeps frequencies, phase, and strain numerically stable across binary classes.
+- **Rendering**: Binary components orbit the center of mass with fading trails; the strain waveform strip displays the growing amplitude and frequency chirp; ringdown appears after merger.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Binary scenario (`gw150914`, `bns`, `smbh`, `emri`, `high_freq`) |
+| `mass1` | Primary Mass m₁ | Primary mass in solar masses |
+| `mass2` | Secondary Mass m₂ | Secondary mass in solar masses |
+| `distance` | Luminosity Distance | Distance controlling strain amplitude `h ∝ 1 / D` |
+| `dt` | Time Step | ODE integration step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `trail_length` | Trail Length | Orbit/waveform trail history length |
+| `inclination` | Inclination | Viewing angle affecting polarization amplitude |
+| `waveform` | Model | Waveform approximation (`newtonian`, `quadrupole`, `post_newtonian`) |
+| `show_waveform` | Show Waveform | Toggles the strain waveform inset |
+| `seed` | Seed | Seed for initial phase/perturbation |
+| `reset` | Reset | Restarts the inspiral |
+
+### Presets
+
+- **GW150914-like BBH** (`gw150914`): `m1 ≈ 36 M☉`, `m2 ≈ 29 M☉`; short chirp rising to merger peak in ~0.2 s.
+- **Binary Neutron Star** (`bns`): `m1 = m2 ≈ 1.4 M☉`; longer, higher-frequency chirp.
+- **Supermassive Binary** (`smbh`): `m1 ≈ m2 ≈ 10^6 M☉`; low-frequency, long-duration LISA-band chirp.
+- **Extreme Mass Ratio** (`emri`): `m1 >> m2`; slow inspiral with a persistent small companion.
+- **High-Frequency Inspiral** (`high_freq`): Compact tight binary near merger for rapid cycles.
+
+### Metrics
+
+- **Chirp Mass**: `M_c` in solar masses (primary diagnostic).
+- **GW Frequency**: Current `f_GW`.
+- **Strain Amplitude**: Current `h` (scaled).
+- **Phase / Cycles**: Accumulated GW phase `Φ` or number of cycles.
+- **Time to Merger**: Remaining `t_c` until coalescence.
+- **Orbital Separation**: Current binary separation `a`.
+- **Steps**: ODE steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adjusts the viewing angle or orbital separation/phase.
+- **Mouse wheel**: Zooms the orbit/waveform display.
+
+### Experiments
+
+- Compare **GW150914-like BBH** vs **Binary Neutron Star**: how do chirp mass and mass ratio change chirp duration and peak frequency?
+- Watch `GW Frequency` and `Strain Amplitude` grow as separation shrinks: verify `f_GW ∝ a^(-3/2)` and `df/dt ∝ f^(11/3)`.
+- Change `distance` and observe `Strain Amplitude` scale as `1 / D` while frequency evolution is unchanged.
+- Observe that the **Supermassive Binary** chirps much more slowly, scaling with chirp mass `M_c`.

@@ -118,6 +118,34 @@ const result = await page.evaluate(async () => {
     if (help.style.display !== "none") fail("help overlay did not close on Escape");
   }
 
+  // T/S keyboard shortcuts smoke check: must not throw, toggle and restore state.
+  {
+    const root = document.documentElement;
+    const beforeTheme = root.dataset.theme || "dark";
+    const favToggle = document.getElementById("fav-toggle-btn");
+    const beforeFav = favToggle?.getAttribute("aria-pressed") === "true";
+    const errCountBefore = (window.__e2eErrors || []).length;
+    try {
+      key("t", "KeyT");
+      await sleep(20);
+      if ((root.dataset.theme || "dark") === beforeTheme) fail("T shortcut did not toggle theme");
+      key("t", "KeyT");
+      await sleep(20);
+      if ((root.dataset.theme || "dark") !== beforeTheme) fail("T shortcut did not restore theme");
+      key("s", "KeyS");
+      await sleep(20);
+      if (favToggle && (favToggle.getAttribute("aria-pressed") === "true") === beforeFav) fail("S shortcut did not toggle favorite");
+      key("s", "KeyS");
+      await sleep(20);
+      if (favToggle && (favToggle.getAttribute("aria-pressed") === "true") !== beforeFav) fail("S shortcut did not restore favorite");
+    } catch (err) {
+      fail("T/S shortcuts threw: " + (err && err.message ? err.message : String(err)));
+    }
+    if ((window.__e2eErrors || []).length > errCountBefore) {
+      fail("T/S shortcuts produced page errors: " + (window.__e2eErrors || []).slice(errCountBefore).join("; "));
+    }
+  }
+
   const plotCanvas = document.getElementById("plot-canvas");
   if (!plotCanvas || plotCanvas.tagName !== "CANVAS" || plotCanvas.width < 1 || plotCanvas.height < 1) {
     fail("missing or invalid #plot-canvas telemetry plot canvas");
@@ -141,6 +169,18 @@ const result = await page.evaluate(async () => {
       if (delBtn) delBtn.click();
     }
   }
+
+  // Notebook export/import buttons smoke check (existence only; avoid triggering file dialogs).
+  const exportNotebookBtn = document.getElementById("notebook-export-btn") ||
+    Array.from(document.querySelectorAll("#notebook-panel button, .notebook-actions button")).find((b) => /export/i.test((b.textContent || "").trim()));
+  if (!exportNotebookBtn) fail("missing notebook export button");
+  else if (exportNotebookBtn.disabled || exportNotebookBtn.hidden || exportNotebookBtn.getAttribute("aria-disabled") === "true") fail("notebook export button is disabled");
+  const importNotebookBtn = document.getElementById("notebook-import-btn") ||
+    document.getElementById("notebook-import-input") ||
+    Array.from(document.querySelectorAll("#notebook-panel button, #notebook-panel label, .notebook-actions button, .notebook-actions label, button")).find((b) => /import/i.test((b.textContent || "").trim())) ||
+    document.querySelector('#notebook-panel input[type="file"], .notebook-actions input[type="file"]');
+  if (!importNotebookBtn) fail("missing notebook import button");
+  else if (importNotebookBtn.tagName === "BUTTON" && (importNotebookBtn.disabled || importNotebookBtn.hidden || importNotebookBtn.getAttribute("aria-disabled") === "true")) fail("notebook import button is disabled");
 
   // Copy Metrics CSV button smoke check (added dynamically in the Telemetry section).
   const copyMetricsBtn =

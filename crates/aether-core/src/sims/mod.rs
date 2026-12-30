@@ -1,8 +1,10 @@
 pub mod airfoil;
 pub mod billiards;
 pub mod blackhole;
+pub mod bloch;
 pub mod boids;
 pub mod brownian;
+pub mod cahn_hilliard;
 pub mod celauto;
 pub mod chaos_map;
 pub mod chladni;
@@ -32,6 +34,7 @@ pub mod magnetic_pendulum;
 pub mod mhd;
 pub mod molecular_dynamics;
 pub mod nbody;
+pub mod ocean_wave;
 pub mod orbital3d;
 pub mod pendulum;
 pub mod percolation;
@@ -47,6 +50,7 @@ pub mod rigid_body;
 pub mod sandpile;
 pub mod seismic;
 pub mod shock_tube;
+pub mod sine_gordon;
 pub mod soliton;
 pub mod sph;
 pub mod spin_wave;
@@ -117,6 +121,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "heat_flow" => Some(Box::new(heat_flow::HeatFlowSim::new(width, height, seed))),
         "stochastic_resonance" => Some(Box::new(stochastic_resonance::StochasticResonanceSim::new(width, height, seed))),
         "grav_wave" => Some(Box::new(grav_wave::GravWaveSim::new(width, height, seed))),
+        "cahn_hilliard" => Some(Box::new(cahn_hilliard::CahnHilliardSim::new(width, height, seed))),
+        "sine_gordon" => Some(Box::new(sine_gordon::SineGordonSim::new(width, height, seed))),
+        "bloch" => Some(Box::new(bloch::BlochSim::new(width, height, seed))),
+        "ocean_wave" => Some(Box::new(ocean_wave::OceanWaveSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -180,5 +188,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &heat_flow::HeatFlowSim::META,
         &stochastic_resonance::StochasticResonanceSim::META,
         &grav_wave::GravWaveSim::META,
+        &cahn_hilliard::CahnHilliardSim::META,
+        &sine_gordon::SineGordonSim::META,
+        &bloch::BlochSim::META,
+        &ocean_wave::OceanWaveSim::META,
     ]
 }

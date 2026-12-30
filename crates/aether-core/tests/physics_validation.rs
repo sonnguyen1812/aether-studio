@@ -1315,3 +1315,245 @@ fn fourier_optics_single_slit_symmetric_double_slit_scales_and_render_non_unifor
     let equivalent = render(&mut sim);
     assert_eq!(short, equivalent, "Fresnel pattern should depend only on wavelength*propagate_z");
 }
+
+#[test]
+fn molecular_dynamics_crystal_stays_ordered_and_temperature_regulated() {
+    use aether_core::sims::molecular_dynamics::MolecularDynamicsSim;
+
+    let mut sim = MolecularDynamicsSim::new(800, 600, 1337);
+    sim.apply_preset("crystal");
+    assert_eq!(metric_f64(&sim, "Steps"), 0.0);
+
+    let particle_positions = |s: &mut MolecularDynamicsSim| -> (Vec<[f64; 2]>, f64) {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        assert_eq!(dl.segments.len() % 8, 0);
+        assert_eq!(dl.circles.len() % 7, 0);
+        let box_width = (dl.segments[2] - dl.segments[0]).abs();
+        assert!(box_width > 0.0, "missing box border segment");
+        let pos: Vec<[f64; 2]> = dl
+            .circles
+            .chunks_exact(7)
+            .map(|c| [c[0] as f64, c[1] as f64])
+            .collect();
+        (pos, box_width as f64)
+    };
+
+    let (p0, box_w) = particle_positions(&mut sim);
+    assert_eq!(p0.len(), 140, "crystal preset should have 140 particles");
+    for _ in 0..120 {
+        sim.step(0.01);
+    }
+    let (p1, box_w1) = particle_positions(&mut sim);
+    assert_eq!(p1.len(), p0.len());
+    assert!((box_w1 - box_w).abs() < 1e-6);
+    let mut sum_d = 0.0;
+    for (a, b) in p0.iter().zip(p1.iter()) {
+        let mut dx = a[0] - b[0];
+        let mut dy = a[1] - b[1];
+        dx -= box_w * (dx / box_w).round();
+        dy -= box_w * (dy / box_w).round();
+        sum_d += (dx * dx + dy * dy).sqrt();
+    }
+    let mean_disp = sum_d / p0.len() as f64;
+    assert!(
+        mean_disp < box_w * 0.15,
+        "crystal should stay ordered: mean displacement {mean_disp} px (box {box_w} px)"
+    );
+    for key in ["Temperature", "Potential Energy", "Kinetic Energy", "Total Energy", "Pressure"] {
+        assert!(metric_f64(&sim, key).is_finite(), "non-finite metric `{key}`");
+    }
+    assert!(metric_f64(&sim, "Steps") > 0.0);
+
+    // Berendsen thermostat regulates liquid near target temperature.
+    let mut reg = MolecularDynamicsSim::new(800, 600, 7);
+    reg.apply_preset("liquid");
+    reg.set_param("temperature", ParamValue::Float(1.3));
+    reg.set_param("thermostat", ParamValue::Str("berendsen".into()));
+    for _ in 0..400 {
+        reg.step(0.01);
+    }
+    let t_ber = metric_f64(&reg, "Temperature");
+    assert!(t_ber.is_finite() && (t_ber - 1.3).abs() < 0.35, "berendsen T={t_ber}, target 1.3");
+
+    // Langevin thermostat regulates near a lower target temperature.
+    reg.set_param("thermostat", ParamValue::Str("langevin".into()));
+    reg.set_param("temperature", ParamValue::Float(0.6));
+    for _ in 0..400 {
+        reg.step(0.01);
+    }
+    let t_lang = metric_f64(&reg, "Temperature");
+    assert!(t_lang.is_finite() && (t_lang - 0.6).abs() < 0.35, "langevin T={t_lang}, target 0.6");
+}
+
+#[test]
+fn plasma_pic_plasma_frequency_and_landau_damping() {
+    use aether_core::sims::plasma_pic::PlasmaPicSim;
+
+    const NCELL: usize = 64;
+    let mode1_from_drawlist = |s: &mut PlasmaPicSim| -> (f64, f64) {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        assert_eq!(dl.segments.len() % 8, 0);
+        assert!(dl.segments.len() >= (10 + NCELL) * 8, "missing field curve segments");
+        let ez = dl.segments[9 * 8 + 1] as f64;
+        let st = dl.segments[5 * 8 + 1] as f64;
+        let sb = dl.segments[6 * 8 + 1] as f64;
+        let sh = (sb - st) * 0.45;
+        let dx = std::f64::consts::TAU / NCELL as f64;
+        let mut sum = 0.0;
+        for c in 0..NCELL {
+            let y1 = dl.segments[(10 + c) * 8 + 1] as f64;
+            let e_norm = (ez - y1) / sh;
+            sum += e_norm * ((c as f64 + 0.5) * dx).sin();
+        }
+        let field_peak = metric_f64(s, "Field Peak");
+        (sum, field_peak)
+    };
+
+    // Plasma oscillation: first Fourier mode oscillates at omega_p.
+    let mut sim = PlasmaPicSim::new(800, 600, 1337);
+    sim.apply_preset("plasma_osc");
+    let n = match sim.param("particle_count") {
+        Some(ParamValue::Int(v)) => v as f64,
+        _ => 256.0,
+    };
+    let dt = match sim.param("dt") {
+        Some(ParamValue::Float(v)) => v,
+        _ => 0.02,
+    };
+    let wp = (0.015625 * n / std::f64::consts::TAU).sqrt();
+    let mut prev = mode1_from_drawlist(&mut sim).0;
+    let mut t = 0.0;
+    let mut crossings = Vec::new();
+    for _ in 0..400 {
+        sim.step(dt as f32);
+        t += dt;
+        let cur = mode1_from_drawlist(&mut sim).0;
+        if prev * cur < 0.0 {
+            crossings.push(t);
+            if crossings.len() == 2 {
+                break;
+            }
+        }
+        prev = cur;
+    }
+    assert!(
+        crossings.len() >= 2,
+        "expected two plasma oscillation zero crossings, got {crossings:?}"
+    );
+    let half = crossings[1] - crossings[0];
+    let omega = std::f64::consts::PI / half.max(1e-6);
+    assert!(
+        (omega - wp).abs() / wp < 0.25,
+        "plasma oscillation omega={omega}, expected omega_p={wp}"
+    );
+
+    // Landau damping: coherent first mode decays while field remains finite.
+    sim.apply_preset("landau");
+    let (m0_norm, peak0) = mode1_from_drawlist(&mut sim);
+    let m0 = m0_norm.abs() * peak0;
+    let fe0 = metric_f64(&sim, "Field Energy");
+    assert!(m0 > 0.0 && fe0 > 0.0 && fe0.is_finite());
+    for _ in 0..200 {
+        sim.step(dt as f32);
+    }
+    let (m1_norm, peak1) = mode1_from_drawlist(&mut sim);
+    let m1 = m1_norm.abs() * peak1;
+    let fe1 = metric_f64(&sim, "Field Energy");
+    assert!(
+        m1 < m0 * 0.5,
+        "Landau damping should decay coherent mode: m0={m0}, m1={m1}"
+    );
+    assert!(
+        fe1.is_finite() && fe1 > 0.0,
+        "Landau field energy should stay finite and positive: {fe0} -> {fe1}"
+    );
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+}
+
+#[test]
+fn quasicrystal_five_fold_symmetry_peaks_and_diffraction_non_uniform() {
+    use aether_core::sims::quasicrystal::QuasicrystalSim;
+
+    let n = 64usize;
+    let mut sim = QuasicrystalSim::new(n as u32, n as u32, 1);
+    sim.apply_preset("five_fold");
+    let mut buf = vec![0u8; n * n * 4];
+    assert!(sim.render_field(&mut buf, n as u32, n as u32, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+
+    // 5-fold rotational symmetry: rotating rendered image by 72 degrees preserves pattern.
+    let (sn, cs) = (std::f64::consts::TAU / 5.0).sin_cos();
+    let lum = |b: &[u8], x: usize, y: usize| -> f64 {
+        let o = (y * n + x) * 4;
+        b[o] as f64 + b[o + 1] as f64 + b[o + 2] as f64
+    };
+    let (mut dot, mut na, mut nb) = (0.0f64, 0.0f64, 0.0f64);
+    for y in 0..n {
+        for x in 0..n {
+            let (dx, dy) = (x as f64 - n as f64 * 0.5, y as f64 - n as f64 * 0.5);
+            let rx = ((cs * dx - sn * dy + n as f64 * 0.5).round() as isize)
+                .clamp(0, n as isize - 1) as usize;
+            let ry = ((sn * dx + cs * dy + n as f64 * 0.5).round() as isize)
+                .clamp(0, n as isize - 1) as usize;
+            let (a, b) = (lum(&buf, x, y), lum(&buf, rx, ry));
+            dot += a * b;
+            na += a * a;
+            nb += b * b;
+        }
+    }
+    let corr = dot / (na * nb).sqrt();
+    assert!(corr > 0.75, "5-fold pattern should be rotationally symmetric, corr={corr}");
+    assert!(sim.metrics().iter().any(|(k, v)| k == "Rotational Order" && v == "5-fold"));
+    assert!(metric_f64(&sim, "Peak Count") > 5.0, "expected multiple real-space peaks");
+
+    // Diffraction mode: sparse Bragg peaks and non-uniform rendered image.
+    sim.apply_preset("diffraction");
+    let mut diff = vec![0u8; n * n * 4];
+    assert!(sim.render_field(&mut diff, n as u32, n as u32, "copper"));
+    assert!(diff.chunks_exact(4).all(|px| px[3] == 255));
+    let colors: HashSet<[u8; 3]> = diff.chunks_exact(4).map(|px| [px[0], px[1], px[2]]).collect();
+    assert!(
+        colors.len() > 8,
+        "diffraction render should be non-uniform, got {} colors",
+        colors.len()
+    );
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for y in 0..n {
+        for x in 0..n {
+            let l = lum(&diff, x, y);
+            lo = lo.min(l);
+            hi = hi.max(l);
+        }
+    }
+    assert!(hi > lo + 50.0, "diffraction render should have strong contrast: {lo}..{hi}");
+    assert!(metric_f64(&sim, "Peak Count") >= 5.0, "expected Bragg peaks in diffraction mode");
+    assert!(metric_f64(&sim, "Contrast") > 0.0);
+    assert!(metric_f64(&sim, "Entropy").is_finite());
+}
+
+#[test]
+fn airfoil_symmetric_lift_positive_for_positive_aoa_and_zero_at_zero_aoa() {
+    use aether_core::sims::airfoil::AirfoilSim;
+
+    let mut sim = AirfoilSim::new(128, 96, 1337);
+    sim.apply_preset("symmetric_airfoil");
+    sim.set_param("camber", ParamValue::Float(0.0));
+    sim.set_param("angle_of_attack", ParamValue::Float(6.0));
+    let cl_pos = metric_f64(&sim, "Lift Coefficient Cl");
+    assert!(cl_pos.is_finite() && cl_pos > 0.0, "positive AoA must yield positive lift: Cl={cl_pos}");
+    assert!((sim.primary_metric().expect("lift primary metric").1 - cl_pos).abs() < 1e-3);
+    assert!(metric_f64(&sim, "Max Speed").is_finite() && metric_f64(&sim, "Min Cp").is_finite());
+
+    sim.set_param("angle_of_attack", ParamValue::Float(0.0));
+    let cl_zero = metric_f64(&sim, "Lift Coefficient Cl");
+    assert!(
+        cl_zero.is_finite() && cl_zero.abs() < 1e-6,
+        "symmetric foil at zero AoA must have zero lift: Cl={cl_zero}"
+    );
+
+    sim.set_param("angle_of_attack", ParamValue::Float(-6.0));
+    let cl_neg = metric_f64(&sim, "Lift Coefficient Cl");
+    assert!(cl_neg.is_finite() && cl_neg < 0.0, "negative AoA must yield negative lift: Cl={cl_neg}");
+}
