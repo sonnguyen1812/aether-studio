@@ -34,16 +34,16 @@ fn rand_gauss(s: &mut u64) -> f64 {
     (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
 }
 pub struct StochasticResonanceSim {
-    width: u32, height: u32, particles: Vec<Particle>,
+    width: u32, particles: Vec<Particle>,
     time: f64, steps: u64, switches: u64, sync_acc: f64, mean_hist: Vec<f64>, drive_hist: Vec<f64>,
     drive_amp: f64, drive_freq: f64, noise: f64, barrier: f64, damping: f64,
     particle_count: usize, trail_length: usize, time_scale: f64, seed: u64, rng: u64,
 }
 impl StochasticResonanceSim {
     pub const META: SimMeta = META_DEF;
-    pub fn new(width: u32, height: u32, seed: u64) -> Self {
+    pub fn new(width: u32, _height: u32, seed: u64) -> Self {
         let mut sim = Self {
-            width: width.max(64), height: height.max(64), particles: Vec::new(),
+            width: width.max(64), particles: Vec::new(),
             time: 0.0, steps: 0, switches: 0, sync_acc: 0.0,
             mean_hist: Vec::with_capacity(120), drive_hist: Vec::with_capacity(120),
             drive_amp: 0.9, drive_freq: 0.35, noise: 0.25, barrier: 1.0, damping: 0.25,
@@ -68,7 +68,7 @@ impl StochasticResonanceSim {
 }
 impl Simulation for StochasticResonanceSim {
     fn meta(&self) -> &'static SimMeta { &Self::META }
-    fn resize(&mut self, w: u32, h: u32) { self.width = w.max(64); self.height = h.max(64); }
+    fn resize(&mut self, w: u32, _h: u32) { self.width = w.max(64); }
     fn reset(&mut self) {
         self.rng = self.seed.max(1); self.time = 0.0; self.steps = 0; self.switches = 0; self.sync_acc = 0.0;
         self.mean_hist.clear(); self.drive_hist.clear(); self.particles.clear();

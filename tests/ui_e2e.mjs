@@ -146,6 +146,49 @@ const result = await page.evaluate(async () => {
     }
   }
 
+  // "/" and "P" keyboard shortcuts smoke check: focus search input, cycle colormap, restore state.
+  {
+    const search = document.getElementById("sim-search");
+    if (!search) fail("missing #sim-search");
+    else {
+      const wasFocused = document.activeElement === search;
+      const errCountBefore = (window.__e2eErrors || []).length;
+      try {
+        if (document.activeElement && document.activeElement !== search && typeof document.activeElement.blur === "function") document.activeElement.blur();
+        key("/", "Slash");
+        await sleep(20);
+        if (document.activeElement !== search) fail("/ shortcut did not focus #sim-search");
+        search.blur();
+        if (wasFocused) search.focus();
+      } catch (err) {
+        fail("/ shortcut threw: " + (err && err.message ? err.message : String(err)));
+      }
+      if ((window.__e2eErrors || []).length > errCountBefore) {
+        fail("/ shortcut produced page errors: " + (window.__e2eErrors || []).slice(errCountBefore).join("; "));
+      }
+    }
+    const cmSel = document.getElementById("colormap-select");
+    if (!cmSel) fail("missing #colormap-select");
+    else {
+      const beforeCm = cmSel.value;
+      const errCountBefore = (window.__e2eErrors || []).length;
+      try {
+        key("p", "KeyP");
+        await sleep(20);
+        if (cmSel.value === beforeCm) fail("P shortcut did not cycle colormap");
+        cmSel.value = beforeCm;
+        cmSel.dispatchEvent(new Event("change", { bubbles: true }));
+        await sleep(20);
+        if (cmSel.value !== beforeCm) fail("P shortcut did not restore colormap " + beforeCm);
+      } catch (err) {
+        fail("P shortcut threw: " + (err && err.message ? err.message : String(err)));
+      }
+      if ((window.__e2eErrors || []).length > errCountBefore) {
+        fail("P shortcut produced page errors: " + (window.__e2eErrors || []).slice(errCountBefore).join("; "));
+      }
+    }
+  }
+
   const plotCanvas = document.getElementById("plot-canvas");
   if (!plotCanvas || plotCanvas.tagName !== "CANVAS" || plotCanvas.width < 1 || plotCanvas.height < 1) {
     fail("missing or invalid #plot-canvas telemetry plot canvas");

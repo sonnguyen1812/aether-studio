@@ -1557,3 +1557,143 @@ fn airfoil_symmetric_lift_positive_for_positive_aoa_and_zero_at_zero_aoa() {
     let cl_neg = metric_f64(&sim, "Lift Coefficient Cl");
     assert!(cl_neg.is_finite() && cl_neg < 0.0, "negative AoA must yield negative lift: Cl={cl_neg}");
 }
+
+#[test]
+fn shock_tube_sod_positivity_shock_rarefaction_and_strong_shock_comparison() {
+    use aether_core::sims::shock_tube::ShockTubeSim;
+
+    let mut sod = ShockTubeSim::new(320, 240, 42);
+    sod.apply_preset("sod");
+    for _ in 0..60 {
+        sod.step(1.0 / 60.0);
+    }
+    let max_rho = metric_f64(&sod, "Max Density");
+    let max_p = metric_f64(&sod, "Max Pressure");
+    let cfl = metric_f64(&sod, "CFL");
+    let sod_speed = metric_f64(&sod, "Shock Speed");
+    assert!(max_rho.is_finite() && max_rho > 0.0, "Sod density lost positivity: {max_rho}");
+    assert!(max_p.is_finite() && max_p > 0.0, "Sod pressure lost positivity: {max_p}");
+    assert!(cfl.is_finite() && cfl > 0.0 && cfl <= 1.0, "unstable CFL: {cfl}");
+    assert!(sod_speed.is_finite() && sod_speed > 0.0, "shock should propagate right: {sod_speed}");
+
+    let (w, h) = (160usize, 120usize);
+    let mut buf = vec![0u8; w * h * 4];
+    assert!(sod.render_field(&mut buf, w as u32, h as u32, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let bottom = &buf[(h - 1) * w * 4..];
+    let left_lum = bottom[4] as u32 + bottom[5] as u32 + bottom[6] as u32;
+    let right_lum = bottom[(w - 1) * 4] as u32
+        + bottom[(w - 1) * 4 + 1] as u32
+        + bottom[(w - 1) * 4 + 2] as u32;
+    assert!(left_lum > right_lum, "rarefaction/shock profile should drop across tube: left={left_lum}, right={right_lum}");
+    let first = [buf[0], buf[1], buf[2]];
+    assert!(buf.chunks_exact(4).any(|px| [px[0], px[1], px[2]] != first), "shock tube render should vary");
+
+    let mut strong = ShockTubeSim::new(320, 240, 42);
+    strong.apply_preset("strong_shock");
+    for _ in 0..30 {
+        sod.step(1.0 / 60.0);
+        strong.step(1.0 / 60.0);
+    }
+    let strong_p = metric_f64(&strong, "Max Pressure");
+    let strong_speed = metric_f64(&strong, "Shock Speed");
+    assert!(strong_p.is_finite() && strong_p > max_p, "strong shock pressure {strong_p} <= Sod {max_p}");
+    assert!(strong_speed.is_finite() && strong_speed > sod_speed, "strong shock speed {strong_speed} <= Sod {sod_speed}");
+}
+
+#[test]
+fn heat_flow_gradient_energy_decays_and_steady_sink_bounds_max_temp() {
+    use aether_core::sims::heat_flow::HeatFlowSim;
+
+    let mut rod = HeatFlowSim::new(800, 600, 1);
+    rod.apply_preset("uniform_rod");
+    let grad0 = metric_f64(&rod, "Gradient Energy");
+    assert!(grad0.is_finite() && grad0 > 0.0, "initial gradient energy should be positive: {grad0}");
+    for _ in 0..60 {
+        rod.step(0.016);
+    }
+    let grad1 = metric_f64(&rod, "Gradient Energy");
+    assert!(grad1.is_finite() && grad1 < grad0, "gradient energy should decay: {grad0} -> {grad1}");
+    assert!(metric_f64(&rod, "Mean Temp") > 0.0);
+
+    let mut sink = HeatFlowSim::new(800, 600, 7);
+    sink.apply_preset("heat_sink");
+    sink.set_param("sink_temp", ParamValue::Float(5.0));
+    sink.reset();
+    for _ in 0..80 {
+        sink.step(0.02);
+    }
+    let max_t = metric_f64(&sink, "Max Temp");
+    let min_t = metric_f64(&sink, "Min Temp");
+    assert!(max_t.is_finite() && max_t < 80.0, "steady sink should bound max temp: {max_t}");
+    assert!(min_t.is_finite() && min_t >= 4.9, "sink temperature floor violated: {min_t}");
+}
+
+#[test]
+fn stochastic_resonance_noise_and_drive_response() {
+    use aether_core::sims::stochastic_resonance::StochasticResonanceSim;
+
+    let run_noise = |noise: f64| -> f64 {
+        let mut sim = StochasticResonanceSim::new(400, 300, 42);
+        sim.set_param("drive_amp", ParamValue::Float(0.0));
+        sim.set_param("noise", ParamValue::Float(noise));
+        sim.set_param("barrier", ParamValue::Float(1.2));
+        sim.reset();
+        for _ in 0..400 {
+            sim.step(0.02);
+        }
+        metric_f64(&sim, "Switching Rate")
+    };
+    let low_rate = run_noise(0.01);
+    let high_rate = run_noise(0.8);
+    assert!(low_rate.is_finite() && high_rate.is_finite());
+    assert!(high_rate > low_rate, "higher noise should increase switching: low={low_rate}, high={high_rate}");
+
+    let run_drive = |amp: f64| -> (f64, f64) {
+        let mut sim = StochasticResonanceSim::new(400, 300, 7);
+        sim.set_param("drive_amp", ParamValue::Float(amp));
+        sim.set_param("drive_freq", ParamValue::Float(0.25));
+        sim.set_param("noise", ParamValue::Float(0.15));
+        sim.set_param("barrier", ParamValue::Float(0.8));
+        sim.set_param("damping", ParamValue::Float(0.25));
+        sim.reset();
+        for _ in 0..300 {
+            sim.step(0.02);
+        }
+        (metric_f64(&sim, "Synchronization"), metric_f64(&sim, "Mean Position"))
+    };
+    let (free_sync, free_mean) = run_drive(0.0);
+    let (driven_sync, driven_mean) = run_drive(1.8);
+    assert!(free_sync.is_finite() && driven_sync.is_finite());
+    assert!(driven_sync > free_sync + 0.1, "drive should synchronize ensemble: driven={driven_sync}, free={free_sync}");
+    assert!(
+        driven_mean.abs() > free_mean.abs() + 0.05,
+        "ensemble mean should respond to drive: driven={driven_mean}, free={free_mean}"
+    );
+}
+
+#[test]
+fn grav_wave_chirp_frequency_increases_and_strain_decays_with_distance() {
+    use aether_core::sims::grav_wave::GravWaveSim;
+
+    let mut sim = GravWaveSim::new(128, 96, 7);
+    let f0 = metric_f64(&sim, "GW Frequency");
+    let sep0 = metric_f64(&sim, "Separation");
+    assert!(f0.is_finite() && f0 > 0.0);
+    for _ in 0..60 {
+        sim.step(1.0 / 60.0);
+    }
+    let f1 = metric_f64(&sim, "GW Frequency");
+    let sep1 = metric_f64(&sim, "Separation");
+    let chirp = metric_f64(&sim, "Chirp Rate");
+    assert!(f1.is_finite() && f1 > f0, "GW frequency should chirp upward: {f0} -> {f1}");
+    assert!(sep1.is_finite() && sep1 < sep0, "binary separation should shrink: {sep0} -> {sep1}");
+    assert!(chirp.is_finite() && chirp > 0.0, "chirp rate should be positive: {chirp}");
+
+    sim.set_param("distance", ParamValue::Float(1.0));
+    let h1 = metric_f64(&sim, "Strain Amplitude");
+    sim.set_param("distance", ParamValue::Float(2.0));
+    let h2 = metric_f64(&sim, "Strain Amplitude");
+    assert!(h1.is_finite() && h2.is_finite() && h1 > 0.0 && h2 > 0.0);
+    assert!(h2 < h1, "strain should decrease with distance: d=1 -> {h1}, d=2 -> {h2}");
+}

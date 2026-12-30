@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (57 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), and the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs` (61 registered simulations total, all implemented), including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`), the Wave 11–12 additions (`vortex`, `chaos_map`, `wildfire`, `rigid_body`, `elastic_beam`, `percolation`, `gpe`, `magnetic_pendulum`, `spin_wave`, `mhd`, `fourier_optics`), the Wave 13–14 additions (`molecular_dynamics`, `plasma_pic`, `quasicrystal`, `airfoil`), the Wave 15 additions (`shock_tube`, `heat_flow`, `stochastic_resonance`, `grav_wave`), and the Wave 16 additions (`cahn_hilliard`, `sine_gordon`, `bloch`, `ocean_wave`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -2843,3 +2843,305 @@ Quadrupole inspiral of a compact binary (masses m1, m2, total M = m1 + m2):
 - Watch `GW Frequency` and `Strain Amplitude` grow as separation shrinks: verify `f_GW ∝ a^(-3/2)` and `df/dt ∝ f^(11/3)`.
 - Change `distance` and observe `Strain Amplitude` scale as `1 / D` while frequency evolution is unchanged.
 - Observe that the **Supermassive Binary** chirps much more slowly, scaling with chirp mass `M_c`.
+
+
+---
+
+## 43. Cahn-Hilliard Phase Separation (`cahn_hilliard`)
+
+- **Category**: Patterns
+- **Render mode**: Field (2D grid resampled to viewport; copper colormap; composition `c` or chemical potential `mu` views)
+
+### Governing Equations
+
+```text
+Cahn-Hilliard equation for conserved composition c in a binary mixture:
+  ∂c/∂t = ∇ · (M ∇μ)
+  μ = δF/δc = -ε² ∇²c + c³ - c   (double-well free energy f(c) = 1/4 (c² - 1)²)
+  F[c] = ∫ [ (ε²/2) |∇c|² + 1/4 (c² - 1)² ] dA
+
+Spinodal instability threshold (linear stability):
+  |k|² < 1 / ε²   grows at rate σ(k) = M k² (1 - ε² k²)
+  Fastest-growing wavelength: k_max = 1 / (sqrt(2) ε)
+```
+
+### Numerical Method
+
+- **Discretization**: Semi-implicit Fourier spectral / finite-difference solver on a periodic 2D grid with the 5-point (or spectral) Laplacian; linear stiff biharmonic term `-M ε² ∇⁴ c` treated implicitly, nonlinear `∇²(c³ - c)` treated explicitly.
+- **Initialization**: Small-amplitude random composition noise around `c = 0` (seeded) or structured droplet/bicontinuous seeds; conserved mean composition `<c>`.
+- **Stability & accuracy**: Conservative form preserves total mass `∫ c dA` to floating-point precision; explicit nonlinear update constrained by `M dt / dx²` substepping. Interface width is governed by gradient penalty `ε`.
+- **Diagnostics**: Domain morphology (bicontinuous vs droplets), total interfacial free energy, phase fraction, and characteristic domain scale `L(t) ~ t^(1/3)` (Lifshitz-Slyozov-Wagner coarsening).
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`spinodal`, `droplet`, `bicontinuous`, `coarsening`, `stripes`) |
+| `mobility` | Mobility M | Cahn-Hilliard mobility coefficient controlling coarsening rate |
+| `epsilon` | Interface Width ε | Gradient-energy parameter setting interfacial thickness |
+| `mean_composition` | Mean Composition c₀ | Average conserved composition `<c>` |
+| `noise` | Noise Amplitude | Initial random perturbation amplitude around `c₀` |
+| `dt` | Time Step | Time increment (substepped for stability) |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | `composition` (`c`) or `potential` (`μ`) |
+| `seed` | Seed | Seed for initial noise field |
+| `reset` | Reset | Reinitializes the composition field |
+
+### Presets
+
+- **Spinodal Decomposition** (`spinodal`): Uniform near-zero mean with noise; spontaneous spinodal decomposition into interconnected domains.
+- **Droplet Growth** (`droplet`): Localized circular droplet of minority phase in a majority background; droplet growth/coarsening via Ostwald ripening.
+- **Bicontinuous Network** (`bicontinuous`): Symmetric 50/50 mixture forming a labyrinthine bicontinuous morphology.
+- **Coarsening** (`coarsening`): Late-stage domain growth demonstrating the `t^(1/3)` characteristic length scaling.
+- **Lamellar Stripes** (`stripes`): 1D periodic composition modulation aligned along one axis forming alternating stripes.
+
+### Metrics
+
+- **Free Energy**: Total Ginzburg-Landau free energy `F` (monotonically decreases without external forcing).
+- **Interface Length**: Gradient energy / total interface perimeter proxy.
+- **Domain Scale**: Characteristic domain size / inverse first moment of structure factor.
+- **Mean Composition**: Conserved spatial mean `<c>`.
+- **Phase Fraction**: Fraction of domain with `c > 0`.
+- **Steps**: Time steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Paints a localized composition perturbation (`+c` or `-c`) into the field, nucleating new domains.
+- **Mouse wheel**: Adjusts brush radius.
+
+### Experiments
+
+- Run **Spinodal Decomposition** and watch `Free Energy` decrease while domains coarsen; check that `Mean Composition` stays constant.
+- Increase `mobility` and observe faster domain coarsening (time rescaling).
+- Compare small vs large `epsilon`: interface thickness and spinodal wavelength change accordingly.
+- In **Droplet Growth**, seed multiple droplets of different sizes and observe Ostwald ripening (large droplets grow at the expense of small ones).
+
+---
+
+## 44. Sine-Gordon Solitons (`sine_gordon`)
+
+- **Category**: Waves
+- **Render mode**: Field (1D/2D field rendered as scrolling space-time kymograph plus live waveform profile; copper colormap)
+
+### Governing Equations
+
+```text
+Damped, driven sine-Gordon equation:
+  ∂²u/∂t² + γ ∂u/∂t = c² ∂²u/∂x² - sin(u) + S(x, t)
+
+Traveling kink / antikink solution (light-cone coordinates):
+  u(x, t) = 4 arctan( exp( ± (x - v t) / sqrt(1 - v²) ) )   (c = 1)
+  Kink-antikink collision: elastic pair with topological charge Q = ±1
+
+Breather (bound bound state):
+  u(x, t) = 4 arctan( (η / ω) sin(ω t) / cosh(η x) ),   ω² + η² = 1
+
+Pendulum chain interpretation:
+  u_tt = c² u_xx - sin(u)   (continuum limit of coupled pendula)
+```
+
+### Numerical Method
+
+- **Discretization**: Second-order explicit finite differences (or leapfrog/Verlet) on a 1D periodic/fixed chain with `c dt / dx <= 1` CFL substepping; optional split-step spectral / RK4 stepping for the nonlinear `-sin(u)` term.
+- **Initialization**: Analytic kink/antikink profiles, breather profiles, or sinusoidal/fluxon lattice seeds.
+- **Boundaries**: Periodic or absorbing sponge boundaries.
+- **Diagnostics**: Topological charge `Q = (u(+∞) - u(-∞)) / (2π)`, total energy, field maximum, and kymograph history.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`kink_antikink`, `breather`, `pendulum_chain`, `fluxon_lattice`, `kink_collision`) |
+| `wave_speed` | Wave Speed c | Characteristic sine-Gordon wave speed |
+| `damping` | Damping γ | Velocity damping coefficient |
+| `drive_amp` | Drive Amplitude | External sinusoidal drive amplitude |
+| `drive_freq` | Drive Frequency | External drive frequency |
+| `dt` | Time Step | Time increment (CFL-substepped) |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | `kymograph`, `profile`, or `energy` |
+| `seed` | Seed | Seed for initial perturbation/noise |
+| `reset` | Reset | Reinitializes the field |
+
+### Presets
+
+- **Kink-Antikink** (`kink_antikink`): Approaching kink and antikink pair colliding and rebounding (or annihilating with radiation depending on relative velocity).
+- **Breather** (`breather`): Localized oscillating bound state with internal oscillation frequency `ω`.
+- **Pendulum Chain** (`pendulum_chain`): Coupled rotor chain showing nonlinear wave propagation and soliton formation.
+- **Fluxon Lattice** (`fluxon_lattice`): Periodic array of kinks (Josephson fluxons) in a driven chain.
+- **Kink Collision** (`kink_collision`): Two kinks with opposite/same topological charge undergoing elastic scattering.
+
+### Metrics
+
+- **Topological Charge**: Total winding / fluxon number `Q`.
+- **Energy**: Total field energy `∫ [ 0.5 u_t² + 0.5 c² u_x² + (1 - cos u) ] dx`.
+- **Peak |u|**: Maximum field amplitude.
+- **Kink Speed**: Estimated soliton propagation velocity.
+- **Field Momentum**: Canonical momentum `∫ u_t u_x dx`.
+- **Steps**: Time steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a localized pulse / phase kick at the cursor's `x` position.
+- **Mouse wheel**: Unused.
+
+### Experiments
+
+- Run **Kink-Antikink** and observe elastic rebound: solitons pass through each other without dispersing, confirming integrability.
+- Compare **Breather** with a free wave packet: the breather oscillates in place while radiating minimal energy.
+- Increase `damping` and watch soliton velocity decay while topological charge `Q` remains conserved.
+- In **Fluxon Lattice**, vary `drive_amp` and `drive_freq` to observe Shapiro-step-like locking.
+
+---
+
+## 45. Bloch Oscillations (`bloch`)
+
+- **Category**: Quantum
+- **Render mode**: DrawList (1D tight-binding lattice sites, wave packet probability distribution `|ψ_n|²`, Bloch band/velocity indicator, and trajectory trace)
+
+### Governing Equations
+
+```text
+1D tight-binding Hamiltonian on a periodic lattice (N sites, spacing a, hopping J):
+  i ħ dψ_n/dt = -J (ψ_{n+1} + ψ_{n-1}) + F a n ψ_n
+
+Bloch band dispersion and group velocity (no force):
+  E(k) = -2 J cos(k a)
+  v_g(k) = (1/ħ) dE/dk = (2 J a / ħ) sin(k a)
+
+Under constant force F:
+  ħ dk/dt = F   =>   k(t) = k_0 + F t / ħ
+  Bloch frequency:   ω_B = F a / ħ,   T_B = 2π ħ / (F a)
+  Bloch oscillation amplitude: A_B = 2 J / (F a)
+  Wannier-Stark ladder spacing: ΔE = F a
+```
+
+### Numerical Method
+
+- **Evolution**: Time-dependent Schrödinger equation integrated with unitary split-step / Crank-Nicolson or RK4 on the tight-binding lattice; optional continuum effective-mass form for comparison.
+- **Lattice & boundaries**: Finite `N`-site chain with periodic or open boundaries; optional weak harmonic/impurity disorder to demonstrate Landau-Zener tunneling between Wannier-Stark ladders.
+- **Observables**: Site probabilities `|ψ_n|²`, mean position `<x>(t)`, mean velocity `d<x>/dt`, momentum-space population `|ψ(k)|²`, and band energy `<E>`.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`bloch_osc`, `wannier_stark`, `landau_zener`, `free_packet`, `band_scan`) |
+| `force` | Force F | Constant force (lattice tilt) driving Bloch oscillations |
+| `hopping` | Hopping J | Tight-binding hopping amplitude setting bandwidth `4J` |
+| `sites` | Lattice Sites N | Number of lattice sites |
+| `packet_width` | Packet Width | Initial Gaussian wave packet width in sites |
+| `disorder` | Disorder W | Static on-site disorder strength |
+| `dt` | Time Step | Integrator time step |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | `position`, `momentum`, or `band` |
+| `seed` | Seed | Seed for disorder realization |
+| `reset` | Reset | Reinitializes the wave packet |
+
+### Presets
+
+- **Bloch Oscillation** (`bloch_osc`): Clean lattice with constant force `F`; wave packet oscillates in real space with period `T_B = 2π ħ / (F a)` and amplitude `A_B = 2J / (F a)`.
+- **Wannier-Stark Ladder** (`wannier_stark`): Strong tilt localizes the wave packet across a few sites; discrete ladder spacing `ΔE = F a`.
+- **Landau-Zener Tunneling** (`landau_zener`): Weak disorder or band coupling causes interband Zener tunneling and dephasing of Bloch oscillations.
+- **Free Packet** (`free_packet`): `F = 0`; ballistic spread across the band at group velocity `v_g(k)`.
+- **Band Scan** (`band_scan`): Launches wave packets across different quasimomenta `k` to trace the sinusoidal dispersion `E(k) = -2J cos(k a)`.
+
+### Metrics
+
+- **Bloch Period**: Theoretical `T_B = 2π ħ / (F a)` and measured oscillation period.
+- **Bloch Frequency**: `ω_B = F a / ħ`.
+- **Packet Position**: Mean position `<x>` in lattice sites.
+- **Packet Width**: RMS spread of `|ψ_n|²`.
+- **Mean Velocity**: Instantaneous `d<x>/dt` (oscillates sinusoidally).
+- **Band Energy**: Expectation `<E>` and energy spread.
+- **Steps**: Time steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects or shifts the initial wave packet position / quasimomentum.
+- **Mouse wheel**: Adjusts the driving force `F`.
+
+### Experiments
+
+- Run **Bloch Oscillation** and verify `Packet Position` oscillates with period `T_B = 2π ħ / (F a)` and amplitude `A_B = 2J / (F a)`.
+- Increase `force` and observe that both `ω_B` and `A_B` scale accordingly (`ω_B ∝ F`, `A_B ∝ 1/F`).
+- Turn on `disorder` in **Landau-Zener Tunneling** and watch coherent Bloch oscillations damp out.
+- In **Free Packet** (`F = 0`), compare packet spreading with `v_g = (2 J a / ħ) sin(k a)` near band center vs band edge where group velocity vanishes.
+
+---
+
+## 46. Nonlinear Ocean Waves (`ocean_wave`)
+
+- **Category**: Fluid
+- **Render mode**: Field (2D sea-surface elevation / slope field resampled to viewport; copper colormap; elevation, steepness, or breaking views)
+
+### Governing Equations
+
+```text
+Directional ocean surface wave spectrum (JONSWAP):
+  S(f) = α g² (2π)^(-4) f^(-5) exp[ -5/4 (f_p / f)^4 ] · γ^r
+  r = exp[ -(f - f_p)² / (2 σ² f_p²) ]
+  Significant wave height: H_s = 4 sqrt(m_0),  m_0 = ∫ S(f) df
+
+Linear dispersion and phase speed:
+  ω² = g k tanh(k h)   (finite depth h; deep water ω² = g k)
+
+Weakly nonlinear Stokes wave (steepness ε = k a):
+  η(x, t) = a cos(θ) + 0.5 k a² cos(2 θ) + O((k a)³)
+  c = sqrt(g / k) (1 + 0.5 (k a)²)
+
+Nonlinear wave steepness and breaking criterion:
+  steepness = k a = a ω² / g,   breaking when H / L > ~1/7
+```
+
+### Numerical Method
+
+- **Field representation**: 2D spectral / directional wave synthesis or nonlinear shallow-water / Boussinesq / KP-like evolution on a periodic grid; spectral amplitudes initialized from the JONSWAP directional spectrum with seeded phases.
+- **Nonlinear evolution**: Weakly nonlinear wave-wave interaction / dispersive shock or breaking dissipation when local steepness exceeds threshold; wind forcing and whitecap dissipation terms.
+- **Rendering**: Height field mapped to copper colormap; optional steepness `|∇η|` or breaking-foam overlay; wave profile strip.
+- **Diagnostics**: Significant wave height `H_s`, peak period `T_p`, spectral peak frequency, mean steepness, breaking fraction.
+
+### Controls
+
+| Key | Label | Role |
+|---|---|---|
+| `preset` | Preset | Scenario (`jongswrap_sea`, `rogue_wave`, `shallow_breaking`, `swell`, `storm`) |
+| `wind_speed` | Wind Speed | Wind forcing controlling spectral peak and `H_s` |
+| `steepness` | Steepness | Initial wave steepness `k a` |
+| `nonlinearity` | Nonlinearity | Strength of nonlinear wave interactions |
+| `damping` | Damping | Viscous / breaking dissipation coefficient |
+| `depth` | Depth h | Water depth (shallow vs deep water dispersion) |
+| `dt` | Time Step | Time increment (CFL-substepped) |
+| `time_scale` | Time Scale | Simulation speed multiplier |
+| `view_mode` | View Mode | `elevation`, `steepness`, or `breaking` |
+| `seed` | Seed | Seed for random spectral phases |
+| `reset` | Reset | Regenerates the wave field |
+
+### Presets
+
+- **JONSWAP Sea** (`jongswrap_sea`): Realistic wind-driven directional sea state with `H_s` and peak frequency from JONSWAP.
+- **Rogue Wave** (`rogue_wave`): Constructive wave-group focusing forming an extreme wave crest (`H > 2 H_s`).
+- **Shallow-Water Breaking** (`shallow_breaking`): Waves shoaling into shallow water until crests steepen and break.
+- **Long Swell** (`swell`): Narrow-band low-frequency swell with clean parallel wave crests.
+- **Storm Sea** (`storm`): High wind speed and steepness producing short, chaotic, breaking waves.
+
+### Metrics
+
+- **Significant Wave Height Hs**: `4 sqrt(m_0)` (primary diagnostic).
+- **Peak Frequency / Period**: Spectral peak `f_p` and `T_p = 1 / f_p`.
+- **Mean Steepness**: Mean `k a` across the wave field.
+- **Max Crest**: Peak surface elevation `max(η)`.
+- **Breaking Fraction**: Fraction of surface exceeding the breaking steepness threshold.
+- **Wave Energy**: Total surface wave energy density.
+- **Steps**: Time steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adds a localized wave crest / disturbance or wind gust at the cursor.
+- **Mouse wheel**: Adjusts wind speed / wave amplitude.
+
+### Experiments
+
+- Run **JONSWAP Sea** and verify `Significant Wave Height` matches the spectral estimate `4 sqrt(m_0)`.
+- In **Rogue Wave**, watch wave groups focus into a single extreme crest with `Max Crest > 2 Hs` before dispersing.
+- Lower `depth` in **Shallow-Water Breaking** and observe shoaling, steepening, and wave breaking.
+- Increase `steepness` or `nonlinearity` and observe Stokes harmonics and crest sharpening.

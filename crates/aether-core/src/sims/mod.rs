@@ -24,6 +24,7 @@ pub mod galton;
 pub mod gpe;
 pub mod grav_wave;
 pub mod hard_disks;
+pub mod heat_engine;
 pub mod heat_flow;
 pub mod hydrogen;
 pub mod ising;
@@ -41,11 +42,13 @@ pub mod percolation;
 pub mod physarum;
 pub mod plasma;
 pub mod plasma_pic;
+pub mod porous_flow;
 pub mod quantum;
 pub mod quasicrystal;
 pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
+pub mod relativity;
 pub mod rigid_body;
 pub mod sandpile;
 pub mod seismic;
@@ -125,6 +128,9 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "sine_gordon" => Some(Box::new(sine_gordon::SineGordonSim::new(width, height, seed))),
         "bloch" => Some(Box::new(bloch::BlochSim::new(width, height, seed))),
         "ocean_wave" => Some(Box::new(ocean_wave::OceanWaveSim::new(width, height, seed))),
+        "porous_flow" => Some(Box::new(porous_flow::PorousFlowSim::new(width, height, seed))),
+        "heat_engine" => Some(Box::new(heat_engine::HeatEngineSim::new(width, height, seed))),
+        "relativity" => Some(Box::new(relativity::RelativitySim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -192,5 +198,8 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &sine_gordon::SineGordonSim::META,
         &bloch::BlochSim::META,
         &ocean_wave::OceanWaveSim::META,
+        &porous_flow::PorousFlowSim::META,
+        &heat_engine::HeatEngineSim::META,
+        &relativity::RelativitySim::META,
     ]
 }

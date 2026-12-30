@@ -52,7 +52,7 @@ fn hll_flux(l: ([f64; 3], f64, f64, f64), r: ([f64; 3], f64, f64, f64)) -> [f64;
 }
 
 pub struct ShockTubeSim {
-    width: u32, height: u32, seed: u64, preset: String,
+    width: u32, seed: u64, preset: String,
     left_rho: f64, left_p: f64, right_rho: f64, right_p: f64,
     gamma: f64, dt: f64, time_scale: f64,
     u: Vec<f64>, hist: Vec<f32>, hist_head: usize, field: Vec<f32>,
@@ -69,9 +69,9 @@ impl ShockTubeSim {
         controls: CONTROLS, presets: PRESETS, default_colormap: "copper",
     };
 
-    pub fn new(width: u32, height: u32, seed: u64) -> Self {
+    pub fn new(width: u32, _height: u32, seed: u64) -> Self {
         let mut s = Self {
-            width: width.max(64), height: height.max(64), seed: if seed == 0 { 42 } else { seed },
+            width: width.max(64), seed: if seed == 0 { 42 } else { seed },
             preset: "sod".into(), left_rho: 1.0, left_p: 1.0, right_rho: 0.125, right_p: 0.1,
             gamma: 1.4, dt: 0.001, time_scale: 1.0,
             u: vec![0.0; 3 * N], hist: vec![0.0; HIST * N], hist_head: 0, field: Vec::new(),
@@ -152,7 +152,7 @@ impl ShockTubeSim {
 
 impl Simulation for ShockTubeSim {
     fn meta(&self) -> &'static SimMeta { &Self::META }
-    fn resize(&mut self, width: u32, height: u32) { self.width = width.max(64); self.height = height.max(64); }
+    fn resize(&mut self, width: u32, _height: u32) { self.width = width.max(64); }
     fn reset(&mut self) {
         self.steps = 0; self.time = 0.0; self.cfl = 0.0; self.hist_head = 0; self.dragging = false;
         self.build_initial();

@@ -526,7 +526,14 @@ select {
 }
 select:hover { border-color: var(--copper-dim); background-color: var(--surface-hover); }
 select option { background-color: var(--surface); color: var(--text); }
-select:focus-visible { outline: none; border-color: var(--copper); box-shadow: 0 0 0 2px var(--copper-glow); }
+#colormap-select { max-width: 100%; min-width: 0; }
+select:focus-visible,
+#colormap-select:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
 input[type="checkbox"] {
   -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
   margin: 0; flex-shrink: 0; border: 1px solid var(--line-strong); border-radius: var(--radius);
@@ -633,6 +640,12 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
   scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
 }
 .help-dialog:focus { outline: none; }
+.help-dialog:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 3px var(--copper-wash);
+}
 .help-dialog::-webkit-scrollbar { width: 6px; height: 6px; }
 .help-dialog::-webkit-scrollbar-track { background: transparent; }
 .help-dialog::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
@@ -663,6 +676,12 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
 }
 .help-close:hover { background: var(--surface-hover); border-color: var(--copper-dim); color: #fbead6; }
 .help-close:active { transform: translateY(1px); }
+.help-close:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
 
 .toast-region,
 .toast-container,
@@ -767,11 +786,33 @@ input[type="checkbox"]:focus-visible { outline: none; border-color: var(--copper
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
+#sim-search {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 0 8px 6px;
+  padding: 6px 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
 #sim-search::placeholder { color: var(--muted); opacity: 1; }
-#sim-search:focus-visible { outline: 2px solid var(--copper); outline-offset: 1px; }
+#sim-search:hover { border-color: var(--copper-dim); }
+#sim-search:focus-visible,
+.rail-search input:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 1px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
 .notebook-item [style*="font-size:10.5px"],
 #notebook-list .notebook-item .preset-btn,
-#notebook-list .notebook-item [style*="font-size:10.5px"] {
+#notebook-panel #notebook-list .notebook-item .preset-btn,
+#notebook-list .notebook-item [style*="font-size:10.5px"],
+#notebook-panel #notebook-list .notebook-item [style*="font-size:10.5px"] {
   font-size: 11px !important;
 }
 .fav-toggle:focus-visible,
@@ -852,7 +893,36 @@ html[data-theme="paper"] input[type="checkbox"]:checked {
 html[data-theme="paper"] .plot-canvas { background: var(--stage); }
 html[data-theme="paper"] .help-overlay { background: rgba(29, 34, 38, 0.38); }
 html[data-theme="paper"] .help-dialog { box-shadow: 0 12px 32px rgba(29, 34, 38, 0.16); }
+html[data-theme="paper"] .help-dialog:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 12px 32px rgba(29, 34, 38, 0.16), 0 0 0 3px var(--copper-wash);
+}
+html[data-theme="paper"] .help-close { background: var(--surface-2); border-color: var(--line); color: var(--text); }
 html[data-theme="paper"] .help-close:hover { color: var(--copper-dim); }
+html[data-theme="paper"] .help-close:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
+html[data-theme="paper"] #sim-search {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+html[data-theme="paper"] #sim-search::placeholder { color: var(--muted); }
+html[data-theme="paper"] #sim-search:hover { border-color: var(--copper-dim); }
+html[data-theme="paper"] #sim-search:focus-visible,
+html[data-theme="paper"] .rail-search input:focus-visible,
+html[data-theme="paper"] select:focus-visible,
+html[data-theme="paper"] #colormap-select:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
+}
 html[data-theme="paper"] .toast { background: var(--stage); color: var(--text); box-shadow: 0 6px 18px rgba(29, 34, 38, 0.14); }
 html[data-theme="paper"] .fav-toggle[aria-pressed="true"],
 html[data-theme="paper"] #theme-toggle-btn[aria-pressed="true"] {
@@ -1194,9 +1264,18 @@ html[data-theme="paper"] .rail-toggle[aria-expanded="false"]:hover:not(:disabled
 #notebook-panel #notebook-save-btn:focus-visible,
 #notebook-panel #notebook-export-btn:focus-visible,
 #notebook-panel #notebook-import-btn:focus-visible,
-#notebook-panel #notebook-clear-btn:focus-visible {
+#notebook-panel #notebook-clear-btn:focus-visible,
+#notebook-panel #notebook-list .notebook-item .preset-btn:focus-visible,
+#notebook-panel #notebook-list .notebook-item .snapshot-btn:focus-visible,
+#notebook-panel #notebook-list .notebook-item .notebook-btn:focus-visible,
+#notebook-panel #notebook-list .notebook-item button:focus-visible,
+.snapshot-btn:focus-visible,
+.notebook-btn:focus-visible,
+.notebook-actions button:focus-visible,
+.notebook-item:focus-visible {
   outline: 2px solid var(--copper);
   outline-offset: 2px;
+  border-color: var(--copper);
   box-shadow: 0 0 0 3px var(--copper-wash);
 }
 #notebook-panel #notebook-list {
@@ -1302,6 +1381,19 @@ html[data-theme="paper"] #notebook-panel #notebook-list .notebook-item .preset-b
   background: var(--surface-hover);
   border-color: var(--copper-dim);
   color: var(--text);
+}
+html[data-theme="paper"] #notebook-panel .notebook-actions > button:focus-visible,
+html[data-theme="paper"] #notebook-panel .notebook-actions > .preset-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-save-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-export-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-import-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-clear-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-list .notebook-item .preset-btn:focus-visible,
+html[data-theme="paper"] #notebook-panel #notebook-list .notebook-item button:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px var(--copper-wash);
 }
 
 @media (max-width: 760px) {

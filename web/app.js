@@ -413,6 +413,11 @@ function cyclePreset(delta = 1) {
   paramState = defaultParamsFor(currentMeta);
   renderControls(); updatePresetHighlight(); updateMetrics(true); scheduleUrlUpdate();
 }
+function cycleColormap(delta = 1) {
+  colormapId = (colormapId + delta + COLORMAPS.length) % COLORMAPS.length;
+  if (els.colormapSelect) els.colormapSelect.value = COLORMAPS[colormapId];
+  scheduleUrlUpdate();
+}
 const NOTEBOOK_KEY = "aether-notebook-v1";
 function loadNotebook() {
   try { const raw = JSON.parse(localStorage.getItem(NOTEBOOK_KEY) || "[]"); return Array.isArray(raw) ? raw : []; } catch { return []; }
@@ -973,6 +978,11 @@ function wireEvents() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "?") { e.preventDefault(); toggleHelp(); }
     else if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.key === "/") {
+      const search = $("sim-search");
+      if (search) { e.preventDefault(); search.focus(); search.select(); }
+    }
+    else if (e.key === "p" || e.key === "P") cycleColormap(1);
     else if (e.key === "r" || e.key === "R") resetSim();
     else if (e.key === ".") stepOnce();
     else if (e.key === "f" || e.key === "F") els.btnFullscreen.click();
@@ -986,7 +996,7 @@ function wireEvents() {
   });
 }
 
-const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
+const HELP_SHORTCUTS = [["Space", "Play / pause"], ["R", "Reset"], [".", "Step once"], ["F", "Fullscreen"], ["T", "Toggle theme"], ["S", "Toggle favorite"], ["1–9", "Select simulation"], ["[ / ]", "Cycle presets"], ["/", "Focus search"], ["P", "Cycle colormap"], ["?", "Toggle help"], ["Esc", "Close overlay"]];
 function toggleHelp(force) {
   if (!helpOverlay) {
     const body = el("div", { style: "max-width:440px;width:calc(100% - 32px);max-height:82vh;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);padding:18px 20px;font-size:12.5px;line-height:1.55;box-shadow:0 18px 50px rgba(0,0,0,.55);" });
