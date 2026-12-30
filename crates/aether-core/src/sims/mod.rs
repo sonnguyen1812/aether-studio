@@ -20,7 +20,9 @@ pub mod fourier_optics;
 pub mod fractal;
 pub mod galton;
 pub mod gpe;
+pub mod grav_wave;
 pub mod hard_disks;
+pub mod heat_flow;
 pub mod hydrogen;
 pub mod ising;
 pub mod kuramoto;
@@ -44,9 +46,11 @@ pub mod reaction;
 pub mod rigid_body;
 pub mod sandpile;
 pub mod seismic;
+pub mod shock_tube;
 pub mod soliton;
 pub mod sph;
 pub mod spin_wave;
+pub mod stochastic_resonance;
 pub mod traffic;
 pub mod vortex;
 pub mod wave;
@@ -109,6 +113,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "plasma_pic" => Some(Box::new(plasma_pic::PlasmaPicSim::new(width, height, seed))),
         "quasicrystal" => Some(Box::new(quasicrystal::QuasicrystalSim::new(width, height, seed))),
         "airfoil" => Some(Box::new(airfoil::AirfoilSim::new(width, height, seed))),
+        "shock_tube" => Some(Box::new(shock_tube::ShockTubeSim::new(width, height, seed))),
+        "heat_flow" => Some(Box::new(heat_flow::HeatFlowSim::new(width, height, seed))),
+        "stochastic_resonance" => Some(Box::new(stochastic_resonance::StochasticResonanceSim::new(width, height, seed))),
+        "grav_wave" => Some(Box::new(grav_wave::GravWaveSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -168,5 +176,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &plasma_pic::PlasmaPicSim::META,
         &quasicrystal::QuasicrystalSim::META,
         &airfoil::AirfoilSim::META,
+        &shock_tube::ShockTubeSim::META,
+        &heat_flow::HeatFlowSim::META,
+        &stochastic_resonance::StochasticResonanceSim::META,
+        &grav_wave::GravWaveSim::META,
     ]
 }
