@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether — Computational Physics Studio</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#stage">Skip to simulation</a>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">Aether</span>
+        <span class="brand-sub">Computational Physics</span>
+      </div>
+      <div class="sim-selector-wrap">
+        <label for="sim-select" class="sr-only">Simulation</label>
+        <select id="sim-select" class="sim-select"></select>
+        <span id="sim-category" class="sim-category"></span>
+      </div>
+      <div class="topbar-right">
+        <div id="credit-badge" class="credit-readout" title="Delify GOAT credit monitor">
+          <span class="credit-dot" aria-hidden="true"></span>
+          <span id="credit-text">Credit —</span>
+        </div>
+        <div class="transport" role="group" aria-label="Simulation transport">
+          <button id="btn-step" class="icon-btn" title="Single step (.)" aria-label="Single step">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+          <button id="btn-play" class="icon-btn primary" title="Play / Pause (Space)" aria-label="Pause or play">
+            <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/></svg>
+            <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <button id="btn-reset" class="icon-btn" title="Reset (R)" aria-label="Reset simulation">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+          </button>
+          <button id="btn-fullscreen" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="rail-left" aria-label="Simulations">
+        <div class="rail-heading">Disciplines</div>
+        <nav id="sim-list" class="sim-list"></nav>
+        <div class="rail-foot">
+          <span><kbd>Space</kbd> play</span>
+          <span><kbd>R</kbd> reset</span>
+          <span><kbd>.</kbd> step</span>
+          <span><kbd>F</kbd> full</span>
+        </div>
+      </aside>
+
+      <main class="stage-column">
+        <div id="stage" class="stage">
+          <canvas id="sim-canvas" tabindex="0" aria-label="Simulation canvas"></canvas>
+          <div id="loading-overlay" class="loading-overlay">Initializing engine…</div>
+        </div>
+        <div class="stage-strip">
+          <div id="equation" class="equation"></div>
+          <div id="metric-strip" class="metric-strip" aria-live="polite"></div>
+        </div>
+      </main>
+
+      <aside class="rail-right" aria-label="Controls and telemetry">
+        <section class="panel-block">
+          <div class="block-title">Presets</div>
+          <div id="preset-list" class="preset-list"></div>
+        </section>
+        <section class="panel-block">
+          <div class="block-title">Parameters</div>
+          <div id="controls-list" class="controls-list"></div>
+        </section>
+        <section class="panel-block">
+          <div class="block-title">Palette</div>
+          <label class="select-row">
+            <span>Field colormap</span>
+            <select id="colormap-select"></select>
+          </label>
+        </section>
+        <section class="panel-block">
+          <div class="block-title">Telemetry</div>
+          <div id="plot-header" class="plot-header"></div>
+          <canvas id="plot-canvas" class="plot-canvas" width="560" height="160"></canvas>
+          <div id="metrics-table" class="metrics-table"></div>
+        </section>
+        <section class="panel-block desc-block">
+          <p id="sim-description" class="sim-description"></p>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+target/
+.audit/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
