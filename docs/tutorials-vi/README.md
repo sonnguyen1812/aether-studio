@@ -48,6 +48,10 @@ Tài liệu liên quan:
 - **Chủ đề:** mạng vận chuyển không có hệ thần kinh: kiếm ăn (foraging), giải mê cung Tero–Nakagaki, dòng chảy con thoi và trí nhớ/quen hóa.
 - **Mô phỏng liên quan:** [slime_mold](../sims-vi/slime_mold.md), [physarum](../sims-vi/physarum.md), [dla](../sims-vi/dla.md), [reaction](../sims-vi/reaction.md).
 
+### [mo-phong-moi.md](mo-phong-moi.md) — Mô phỏng mới bổ sung
+- **Chủ đề:** giới thiệu các mô phỏng mới được thêm vào Aether ngoài các nhóm chủ đề truyền thống, kèm gợi ý thứ tự khám phá và các tham số, hiện tượng đáng chú ý.
+- **Mô phỏng liên quan:** các mô phỏng mới được trình bày trong bài (xem thêm danh mục đầy đủ tại [sims-vi/README.md](../sims-vi/README.md)).
+
 ---
 
 ## 2. Thứ tự học gợi ý cho người mới
@@ -70,3 +74,4 @@ Tài liệu liên quan:
 - **Vật lý cổ điển & kỹ thuật:** [mechanics.md](mechanics.md) → [fluids.md](fluids.md) → [fields_optics.md](fields_optics.md) → [materials_stats.md](materials_stats.md).
 - **Hệ phức hợp & sinh học:** [biology_emergence.md](biology_emergence.md) → [chaos.md](chaos.md) → [slime_mold.md](slime_mold.md).
 - **Vũ trụ & lượng tử:** [quantum_waves.md](quantum_waves.md) → [astronomy.md](astronomy.md) → [materials_stats.md](materials_stats.md).
+- **Khám phá mô phỏng mới:** [mo-phong-moi.md](mo-phong-moi.md) — các mô phỏng mới bổ sung ngoài các nhóm chủ đề.

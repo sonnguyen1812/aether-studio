@@ -8,6 +8,7 @@ Tài liệu liên quan:
 - [Danh mục hướng dẫn mô phỏng (Sims VI)](../sims-vi/README.md) — phương trình chủ đạo, tham số, chỉ số và thí nghiệm gợi ý cho từng mô phỏng.
 - [Chuyên đề chuỗi phi tuyến FPU](../fpu-chain-vi.md) — nền tảng lý thuyết cho mô phỏng `fpu_chain`.
 - [Chuyên đề bước đi lượng tử](../quantum-walk-vi.md) — nền tảng lý thuyết cho mô phỏng `quantum_walk`.
+- [Chuyên đề Nấm nhầy *Physarum polycephalum*](../slime-mold-vi.md) — nền tảng lý thuyết cho mô phỏng `slime_mold`.
 
 ---
 
@@ -25,6 +26,7 @@ Tài liệu liên quan:
 | [sinh_hoc.md](sinh_hoc.md) | Sinh học, hoa văn & hệ phức hợp | `reaction`, `turing`, `bz_reaction`, `fitzhugh_nagumo`, `izhikevich_network`, `hopfield`, `boids`, `lenia`, `kuramoto`, `lotka_volterra`, `epidemic`, `dla`, `physarum`, `slime_mold` |
 | [thien_van.md](thien_van.md) | Thiên văn, hấp dẫn & tương đối | `nbody`, `three_body`, `orbital3d`, `precession`, `blackhole`, `grav_wave`, `relativity`, `spiral_galaxy` |
 | [toan_vat_ly.md](toan_vat_ly.md) | Toán vật lý, tự động ô bào & địa vật lý | `celauto`, `traffic`, `erosion`, `wildfire`, `falling_sand`, `fractal`, `mandelbulb`, `raymarch3d`, `quasicrystal` |
+| [mo-phong-moi.md](mo-phong-moi.md) | Sáu mô phỏng mới nhất: chuỗi FPU, bước đi lượng tử, Maxwell 2D, cộng hưởng quỹ đạo, Rayleigh–Taylor & mạng Izhikevich | `fpu_chain`, `quantum_walk`, `maxwell_2d`, `orbital_resonance`, `rayleigh_taylor`, `izhikevich_network` |
 | [slime_mold.md](slime_mold.md) | Chuyên đề Nấm nhầy *Physarum polycephalum* | `slime_mold` |
 
 ---

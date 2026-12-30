@@ -6,6 +6,7 @@ Related documentation:
 - [Aether User Guide](../user-guide.md) — interface, keyboard shortcuts, canvas interaction, Lab Notebook, and export/import tools.
 - [Topic Tutorials (English)](../tutorials-en/README.md) — guided walkthroughs by physics domain before attempting exercises.
 - [Simulation Guides (English)](../sims-en/README.md) — governing equations, parameters, metrics, and guided experiments for every simulation.
+- [Slime Mold Special](../slime-mold.md) — biology, mathematical model, and interactive labs for `slime_mold`.
 
 ---
 
@@ -23,6 +24,7 @@ Related documentation:
 | [biology.md](biology.md) | Biology, patterns & complex systems | `reaction`, `turing`, `bz_reaction`, `fitzhugh_nagumo`, `izhikevich_network`, `hopfield`, `boids`, `lenia`, `kuramoto`, `lotka_volterra`, `epidemic`, `dla`, `physarum`, `slime_mold` |
 | [astronomy.md](astronomy.md) | Astronomy, gravity & relativity | `nbody`, `three_body`, `orbital3d`, `precession`, `blackhole`, `grav_wave`, `relativity`, `spiral_galaxy` |
 | [applied_math.md](applied_math.md) | Applied math, cellular automata & geophysics | `celauto`, `traffic`, `erosion`, `wildfire`, `falling_sand`, `fractal`, `mandelbulb`, `raymarch3d`, `quasicrystal` |
+| [new-simulations.md](new-simulations.md) | Six newest simulations: FPU chain, quantum walk, 2D Maxwell FDTD, orbital resonances, Rayleigh–Taylor & Izhikevich network | `fpu_chain`, `quantum_walk`, `maxwell_2d`, `orbital_resonance`, `rayleigh_taylor`, `izhikevich_network` |
 | [slime_mold.md](slime_mold.md) | *Physarum polycephalum* slime mold special | `slime_mold` |
 
 ---

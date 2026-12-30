@@ -66,3 +66,28 @@ All notable changes to Aether are recorded here by version and development phase
 - Added `docs/performance.md` for runtime architecture, resolution caps, spatial acceleration, profiling commands, and known limits.
 - Updated `README.md` with the full 80-simulation catalog grouped by category, current CLI commands, browser features, and test instructions.
 - Documented the Wave 11–18 simulations in `docs/simulations-extended.md`.
+
+## Waves 35–41 — 89-simulation catalog, studio upgrades, tests, and documentation
+
+### Simulations (89 registered, all implemented)
+
+- Completed full implementations of `rayleigh_taylor` (Rayleigh–Taylor Instability, Fluid — 96x64 variable-density Boussinesq vorticity–density solver) and `izhikevich_network` (Izhikevich Spiking Network, Neuroscience — 100-neuron excitatory/inhibitory network).
+- Completed full implementations of `maxwell_2d` (2D Maxwell FDTD, Electromagnetism — 128x96 TMz Yee-grid solver) and `orbital_resonance` (Orbital Resonances / Restricted 3-Body, Gravity — asteroid belt, Kirkwood gaps, Trojans at L4/L5).
+- Added `fpu_chain` (FPU Nonlinear Chain, Mechanics — 128 masses with quadratic `α` and quartic `β` springs) and `quantum_walk` (Discrete Quantum Walk, Quantum — 256 sites with tunable coin `C(θ)` and shift `S`), bringing the catalog to **89 registered simulations** (all implemented).
+
+### Browser studio (web/)
+
+- Added the **metrics history chart** (`#metric-history-panel`, `#metric-history-canvas`) tracking up to 300 samples of the primary metric with step-by-step CSV export (`#metric-history-csv-btn`) and telemetry recording/clipboard metrics CSV.
+- Added **URL deep-link sharing** (`#share-link-btn`, `copyURL`/`shareLink`) and `?sim=…&preset=…&lang=…#…` query/hash state restoration, plus state JSON export/import and Lab Notebook import/export.
+- Added the **command palette** (`Ctrl+K` or `Lệnh` button) with keyboard navigation, focus trapping, simulation search, and quick actions (export PNG, toggle language/theme, share link, reset, metrics toggle).
+- Added toolbar **PNG export** (`#toolbar-export-png-btn`, `P` shortcut) with status toast/readout, plus **accessibility polish** (ARIA labels/roles, skip link, `aria-expanded`/`aria-selected`/`aria-activedescendant`, dialog focus management, mobile rail toggles, favorites/recents, search filter, and `?` help overlay).
+
+### Tests and validation
+
+- Added Rust test suites: `sim_invariants` (physics invariants and conservation checks across simulations), `state_roundtrip` (state serialization/deserialization round-trip), and `i18n_logic` (localization lookup and fallback behavior), alongside expanded physics validation tests for the new and completed simulations.
+
+### Documentation
+
+- Added bilingual learning and reference materials across `docs/`: deep dives (`docs/chuyen-sau/`), family comparison tables (`docs/so-sanh/`), per-simulation guides (`docs/sims-en/`, `docs/sims-vi/`), tutorials (`docs/tutorials-en/`, `docs/tutorials-vi/`), and exercises (`docs/exercises-en/`, `docs/bai-tap-vi/`).
+- Added teaching and assessment materials: teaching guides (`docs/teaching-guide.md`, `docs/giao-an-giang-day-vi.md`), lab workbook (`docs/lab-workbook.md`, `docs/so-tay-thi-nghiem-vi.md`), sample exams (`docs/sample-exams.md`, `docs/de-thi-mau-vi.md`), and the 8-week curriculum (`docs/curriculum.md`, `docs/lo-trinh-hoc-tap-vi.md`).
+- Added preset and physics catalogs (`docs/physics-catalog.md`, `docs/danh-muc-vat-ly-vi.md`), annotated references (`docs/references.md`, `docs/tai-lieu-tham-khao.md`), WASM internals and ABI guides (`docs/wasm-internals.md`, `docs/wasm-internals-vi.md`, `docs/wasm-abi.md`), troubleshooting (`docs/khac-phuc-su-co-vi.md`), cheatsheets, FAQ, glossary, numerical methods survey, code tour, CLI/server guide, benchmark report, data formats, testing, and contribution guides.

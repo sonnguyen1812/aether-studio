@@ -46,6 +46,10 @@ Related documentation:
 - **Topics:** a transport network without a brain: foraging, Tero–Nakagaki maze solving, shuttle streaming, and memory/habituation.
 - **Related sims:** [slime_mold](../sims-en/slime_mold.md), [physarum](../sims-en/physarum.md), [dla](../sims-en/dla.md), [reaction](../sims-en/reaction.md).
 
+### [new-simulations.md](new-simulations.md) — Newly Added Simulations
+- **Topics:** a guided tour of the simulations added to Aether beyond the original topic groups, with an exploration order and parameters and phenomena worth watching.
+- **Related sims:** the newly added simulations covered in the tutorial (see the full catalog in [sims-en/README.md](../sims-en/README.md)).
+
 ---
 
 ## 2. Suggested learning order for newcomers
@@ -68,3 +72,4 @@ Related documentation:
 - **Classical physics & engineering:** [mechanics.md](mechanics.md) → [fluids.md](fluids.md) → [fields_optics.md](fields_optics.md) → [materials_stats.md](materials_stats.md).
 - **Complex systems & biology:** [biology_emergence.md](biology_emergence.md) → [chaos.md](chaos.md) → [slime_mold.md](slime_mold.md).
 - **Universe & quantum:** [quantum_waves.md](quantum_waves.md) → [astronomy.md](astronomy.md) → [materials_stats.md](materials_stats.md).
+- **Explore new simulations:** [new-simulations.md](new-simulations.md) — simulations added beyond the topic groups.

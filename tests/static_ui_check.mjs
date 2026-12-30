@@ -1,16 +1,18 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 const readWeb = (name) => readFile(path.join(webDir, name), "utf8");
 
-const [indexHtml, appJs, swJs, i18nJs, manifestRaw] = await Promise.all([
+const [indexHtml, appJs, swJs, i18nJs, manifestRaw, webFiles] = await Promise.all([
   readWeb("index.html"),
   readWeb("app.js"),
   readWeb("sw.js"),
   readWeb("i18n.js"),
   readWeb("manifest.webmanifest"),
+  readdir(webDir),
 ]);
 
 const { UI_STRINGS } = await import(pathToFileURL(path.join(webDir, "i18n_ui.js")).href);
@@ -39,7 +41,7 @@ check(
   "i18n_ui.js UI_STRINGS must define en and vi tables"
 );
 const i18nKeys = new Set(
-  [...indexHtml.matchAll(/\bdata-i18n(?:-title|-aria)?=["']([^"']+)["']/g)].map((m) => m[1])
+  [...indexHtml.matchAll(/\bdata-i18n(?:-title|-aria|-placeholder)?=["']([^"']+)["']/g)].map((m) => m[1])
 );
 check(i18nKeys.size > 0, "index.html has no data-i18n keys");
 for (const key of i18nKeys) {
@@ -61,9 +63,34 @@ const appJsChecks = [
   ["renderExplanation", /\brenderExplanation\b/],
   ["applyLanguage", /\bapplyLanguage\b/],
   ["lang-toggle-btn", /lang-toggle-btn/],
+  // New feature handlers and DOM IDs
+  ["metric-history-canvas", /metric-history-canvas/],
+  ["metric-history-csv-btn", /metric-history-csv-btn/],
+  ["drawMetricHistory", /\bdrawMetricHistory\b/],
+  ["exportMetricHistoryCsv", /\bexportMetricHistoryCsv\b/],
+  ["exportCSV", /\bexportCSV\b/],
+  ["export-csv-btn", /export-csv-btn/],
+  ["shareLink", /\bshareLink\b/],
+  ["share-link-btn", /share-link-btn/],
+  ["command-palette", /command-palette/],
+  ["commandPalette", /\bcommandPalette/],
+  ["paletteOpen", /\bpaletteOpen\b/],
+  ["renderCommandPalette", /\brenderCommandPalette\b/],
+  ["exportPNG", /\bexportPNG\b/],
+  ["toolbar-export-png-btn", /toolbar-export-png-btn/],
+  ["export-png-btn", /export-png-btn/],
 ];
 for (const [label, pattern] of appJsChecks) {
   check(pattern.test(appJs), `app.js missing reference to ${label}`);
+}
+// app.js must parse without obvious syntax breakage (strip static import declarations, then compile as a script).
+try {
+  const scriptBody = appJs
+    .replace(/^\s*import\s+[^\n]*?\s+from\s+["'][^"']+["'];?\s*$/gm, "")
+    .replace(/^\s*import\s+["'][^"']+["'];?\s*$/gm, "");
+  new vm.Script(scriptBody, { filename: "web/app.js" });
+} catch (err) {
+  failures.push(`app.js has a syntax error: ${err.message}`);
 }
 
 // 4. sw.js CACHE prefix and required precached ASSETS
@@ -71,6 +98,14 @@ const cacheMatch = swJs.match(/\bconst\s+CACHE\s*=\s*["']([^"']+)["']/);
 check(Boolean(cacheMatch), "sw.js missing CACHE declaration");
 if (cacheMatch) {
   check(cacheMatch[1].startsWith("aether-"), `sw.js CACHE "${cacheMatch[1]}" does not start with "aether-"`);
+  const versionMatch = cacheMatch[1].match(/^aether-v(\d+)$/);
+  check(Boolean(versionMatch), `sw.js CACHE "${cacheMatch[1]}" does not match "aether-v<N>"`);
+  if (versionMatch) {
+    check(
+      Number(versionMatch[1]) >= 24,
+      `sw.js CACHE "${cacheMatch[1]}" is older than aether-v24`
+    );
+  }
 }
 const assetsMatch = swJs.match(/\bconst\s+ASSETS\s*=\s*\[([\s\S]*?)\]/);
 check(Boolean(assetsMatch), "sw.js missing ASSETS array");
@@ -85,6 +120,15 @@ if (assetsMatch) {
   ];
   for (const asset of requiredAssets) {
     check(assets.has(asset), `sw.js ASSETS missing ${asset}`);
+  }
+  // Every i18n*.js file present in web/ must be precached.
+  const i18nFiles = webFiles.filter((f) => /^i18n.*\.js$/.test(f)).sort();
+  check(
+    i18nFiles.length >= 8,
+    `web/ should contain i18n.js, i18n_ui.js and i18n_sims_*.js (found ${i18nFiles.length})`
+  );
+  for (const file of i18nFiles) {
+    check(assets.has(`./${file}`), `sw.js ASSETS missing ./${file}`);
   }
 }
 
@@ -119,6 +163,121 @@ check(
     typeof i18nModule.SIM_TRANSLATIONS === "object",
   "i18n.js does not export SIM_TRANSLATIONS object"
 );
+
+// 7. New feature DOM hooks in index.html
+const featureHooks = {
+  "metric-history-panel": "metrics history panel",
+  "metric-history-canvas": "metrics history canvas",
+  "metric-history-csv-btn": "metrics history export CSV button",
+  "metric-history-empty": "metrics history empty state",
+  "share-link-btn": "share / copy-link button",
+  "toolbar-export-png-btn": "toolbar export PNG button",
+  "export-png-status": "export PNG status",
+  "command-palette": "command palette overlay",
+  "command-palette-dialog": "command palette dialog",
+  "command-palette-input": "command palette input",
+  "command-palette-list": "command palette list",
+  "command-palette-empty": "command palette empty state",
+  "command-palette-btn": "command palette open button",
+  "command-palette-close": "command palette close button",
+};
+for (const [id, label] of Object.entries(featureHooks)) {
+  check(new RegExp(`\\bid=["']${id}["']`).test(indexHtml), `index.html missing #${id} (${label})`);
+}
+check(
+  /<canvas\b[^>]*\bid=["']metric-history-canvas["']/.test(indexHtml) ||
+    /\bid=["']metric-history-canvas["'][^>]*>/.test(indexHtml),
+  "index.html #metric-history-canvas must be a canvas element"
+);
+check(
+  /<div\b[^>]*\bid=["']command-palette["']/.test(indexHtml),
+  "index.html #command-palette must be a container element"
+);
+
+// 8. i18n_ui.js has matching en/vi keys and the new UI strings
+check(Object.keys(enTable).length > 0, "UI_STRINGS.en is empty");
+check(Object.keys(viTable).length > 0, "UI_STRINGS.vi is empty");
+const enKeys = Object.keys(enTable).sort();
+const viKeys = Object.keys(viTable).sort();
+check(
+  enKeys.length === viKeys.length,
+  `UI_STRINGS en/vi key count mismatch (en=${enKeys.length}, vi=${viKeys.length})`
+);
+const enKeySet = new Set(enKeys);
+const viKeySet = new Set(viKeys);
+for (const key of enKeySet) {
+  check(viKeySet.has(key), `UI_STRINGS.vi missing key "${key}" (present in en)`);
+}
+for (const key of viKeySet) {
+  check(enKeySet.has(key), `UI_STRINGS.en missing key "${key}" (present in vi)`);
+}
+for (const subTable of ["metrics", "shortcuts"]) {
+  const enSub = enTable[subTable];
+  const viSub = viTable[subTable];
+  check(
+    Boolean(enSub && viSub && typeof enSub === "object" && typeof viSub === "object"),
+    `UI_STRINGS en/vi missing "${subTable}" sub-table`
+  );
+  if (enSub && viSub) {
+    const a = Object.keys(enSub).sort();
+    const b = Object.keys(viSub).sort();
+    check(
+      a.length === b.length,
+      `UI_STRINGS.${subTable} en/vi key count mismatch (en=${a.length}, vi=${b.length})`
+    );
+    const aSet = new Set(a);
+    const bSet = new Set(b);
+    for (const key of aSet) {
+      check(bSet.has(key), `UI_STRINGS.${subTable}.vi missing key "${key}"`);
+    }
+    for (const key of bSet) {
+      check(aSet.has(key), `UI_STRINGS.${subTable}.en missing key "${key}"`);
+    }
+  }
+}
+const newUiKeys = [
+  "metricHistoryTitle",
+  "metricHistoryExportCsv",
+  "metricHistoryExportCsvTitle",
+  "metricHistoryChartAria",
+  "metricHistoryEmpty",
+  "toastMetricHistoryExported",
+  "shareLink",
+  "shareLinkTitle",
+  "shareCopied",
+  "commandPaletteButton",
+  "commandPaletteButtonTitle",
+  "commandPaletteAria",
+  "commandPalettePlaceholder",
+  "commandPaletteClose",
+  "commandPaletteListAria",
+  "commandPaletteEmpty",
+  "cmdGroupSimulations",
+  "cmdGroupActions",
+  "cmdToggleLang",
+  "cmdExportState",
+  "cmdCopyShare",
+  "cmdResetSim",
+  "cmdToggleTheme",
+  "cmdToggleHelp",
+  "cmdToggleMetrics",
+  "cmdTogglePlay",
+  "cmdExportPng",
+  "exportPng",
+  "exportPngTitle",
+  "langToggleLabel",
+  "explanationTitle",
+];
+for (const key of newUiKeys) {
+  check(
+    typeof enTable[key] === "string" && enTable[key].trim().length > 0,
+    `UI_STRINGS.en missing non-empty new key "${key}"`
+  );
+  check(
+    typeof viTable[key] === "string" && viTable[key].trim().length > 0,
+    `UI_STRINGS.vi missing non-empty new key "${key}"`
+  );
+}
 
 if (failures.length > 0) {
   console.error(`FAIL static UI check (${failures.length} failure${failures.length === 1 ? "" : "s"}):`);

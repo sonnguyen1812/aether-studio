@@ -183,6 +183,158 @@ function testSim(meta) {
   return `${setKeys.join("+")} | ${renderNote} | ${metrics.metrics.length} metrics${plotNote}`;
 }
 
+function createSim(id, presetId) {
+  const idLen = writeScratch(id);
+  const created = wasm.aether_create(scratchPtr, idLen, WIDTH, HEIGHT, SEED);
+  assert(created === 1, `aether_create(${id}) returned ${created}`);
+  wasm.aether_resize(WIDTH, HEIGHT);
+  if (presetId) applyPreset(presetId);
+}
+
+function readMetrics() {
+  const ptr = wasm.aether_metrics_ptr();
+  const len = wasm.aether_metrics_len();
+  assert(len > 0, "metrics JSON is empty");
+  const text = decoder.decode(memU8(ptr, len));
+  try { return JSON.parse(text); }
+  catch (err) { fail(`metrics JSON parse failed: ${err.message}`); }
+}
+
+function metricMap(metrics) {
+  const map = new Map();
+  for (const entry of metrics.metrics) map.set(entry[0], entry[1]);
+  return map;
+}
+
+function assertDrawlistFinite(label) {
+  const mode = wasm.aether_render(COLORMAP_ID);
+  assert(mode === 1, `${label}: expected drawlist mode 1, got ${mode}`);
+  const segPtr = wasm.aether_segments_ptr();
+  const segLen = wasm.aether_segments_len();
+  const circPtr = wasm.aether_circles_ptr();
+  const circLen = wasm.aether_circles_len();
+  assert(segLen % 8 === 0, `${label}: segments len ${segLen} is not a multiple of 8`);
+  assert(circLen % 7 === 0, `${label}: circles len ${circLen} is not a multiple of 7`);
+  const segments = segLen > 0 ? memF32(segPtr, segLen) : new Float32Array(0);
+  for (let i = 0; i < segments.length; i++) {
+    assert(Number.isFinite(segments[i]), `${label}: non-finite segment value at ${i}`);
+  }
+  const circles = circLen > 0 ? memF32(circPtr, circLen) : new Float32Array(0);
+  for (let i = 0; i < circles.length; i++) {
+    assert(Number.isFinite(circles[i]), `${label}: non-finite circle value at ${i}`);
+  }
+  wasm.aether_background(scratchPtr);
+  const bg = memF32(scratchPtr, 3);
+  for (let i = 0; i < 3; i++) {
+    assert(Number.isFinite(bg[i]), `${label}: non-finite background channel ${i}`);
+  }
+  return { segCount: segLen / 8, circleCount: circLen / 7 };
+}
+
+function deepCheckFpuChain() {
+  createSim("fpu_chain", "alpha_chain");
+  for (let i = 0; i < 60; i++) wasm.aether_step(DT);
+  const metrics = readMetrics();
+  const map = metricMap(metrics);
+  assert(map.has("Mode Energy Spread"), "fpu_chain: missing metric \"Mode Energy Spread\"");
+  assert(map.has("Recurrence"), "fpu_chain: missing metric \"Recurrence\"");
+  const spread = Number(map.get("Mode Energy Spread"));
+  const recurrence = Number(map.get("Recurrence"));
+  assert(Number.isFinite(spread), `fpu_chain: Mode Energy Spread is not finite: ${map.get("Mode Energy Spread")}`);
+  assert(Number.isFinite(recurrence), `fpu_chain: Recurrence is not finite: ${map.get("Recurrence")}`);
+  assert(spread >= 0 && spread <= 1, `fpu_chain: Mode Energy Spread out of [0,1]: ${spread}`);
+  assert(recurrence >= -1 && recurrence <= 1, `fpu_chain: Recurrence out of [-1,1]: ${recurrence}`);
+  assert(metrics.plotKey === "Recurrence", `fpu_chain: unexpected plotKey ${metrics.plotKey}`);
+  assert(typeof metrics.plotValue === "number" && Number.isFinite(metrics.plotValue),
+    `fpu_chain: plotValue is not finite: ${metrics.plotValue}`);
+  const dl = assertDrawlistFinite("fpu_chain");
+  assert(dl.segCount > 0 && dl.circleCount > 0, "fpu_chain: empty drawlist");
+  return `alpha_chain x60 | spread=${map.get("Mode Energy Spread")} rec=${map.get("Recurrence")} | dl ${dl.segCount}s/${dl.circleCount}c`;
+}
+
+function deepCheckQuantumWalk() {
+  createSim("quantum_walk", "hadamard_ballistic");
+  for (let i = 0; i < 40; i++) wasm.aether_step(DT);
+  const metrics = readMetrics();
+  const map = metricMap(metrics);
+  assert(map.has("Spread (σ)"), "quantum_walk: missing metric \"Spread (σ)\"");
+  assert(map.has("Norm"), "quantum_walk: missing metric \"Norm\"");
+  const spread = Number(map.get("Spread (σ)"));
+  const norm = Number(map.get("Norm"));
+  assert(Number.isFinite(spread) && spread > 2, `quantum_walk: Spread (σ) not > 2: ${map.get("Spread (σ)")}`);
+  assert(Number.isFinite(norm) && Math.abs(norm - 1) < 0.05, `quantum_walk: Norm not ~1: ${map.get("Norm")}`);
+  assert(metrics.plotKey === "Spread (σ)", `quantum_walk: unexpected plotKey ${metrics.plotKey}`);
+  assert(typeof metrics.plotValue === "number" && Number.isFinite(metrics.plotValue) && metrics.plotValue > 2,
+    `quantum_walk: bad plotValue ${metrics.plotValue}`);
+  const dl = assertDrawlistFinite("quantum_walk");
+  assert(dl.segCount > 0, "quantum_walk: empty drawlist");
+  return `hadamard_ballistic x40 | spread=${map.get("Spread (σ)")} norm=${map.get("Norm")} | dl ${dl.segCount}s/${dl.circleCount}c`;
+}
+
+function deepCheckRayleighTaylor() {
+  createSim("rayleigh_taylor", "single_mode");
+  for (let i = 0; i < 20; i++) wasm.aether_step(DT);
+  const metrics = readMetrics();
+  const map = metricMap(metrics);
+  assert(map.has("Mixing Fraction"), "rayleigh_taylor: missing metric \"Mixing Fraction\"");
+  const mixing = Number(map.get("Mixing Fraction"));
+  assert(Number.isFinite(mixing) && mixing >= 0 && mixing <= 1,
+    `rayleigh_taylor: Mixing Fraction not finite in [0,1]: ${map.get("Mixing Fraction")}`);
+  assert(metrics.plotKey === "Mixing Fraction", `rayleigh_taylor: unexpected plotKey ${metrics.plotKey}`);
+  assert(typeof metrics.plotValue === "number" && Number.isFinite(metrics.plotValue) && metrics.plotValue >= 0 && metrics.plotValue <= 1,
+    `rayleigh_taylor: bad plotValue ${metrics.plotValue}`);
+  const mode = wasm.aether_render(COLORMAP_ID);
+  assert(mode === 0, `rayleigh_taylor: expected field render mode 0, got ${mode}`);
+  const ptr = wasm.aether_pixel_ptr();
+  const len = wasm.aether_pixel_len();
+  const pw = wasm.aether_pixel_width();
+  const ph = wasm.aether_pixel_height();
+  assert(pw === WIDTH && ph === HEIGHT, `rayleigh_taylor: pixel dims ${pw}x${ph} != ${WIDTH}x${HEIGHT}`);
+  assert(len === WIDTH * HEIGHT * 4, `rayleigh_taylor: pixel len ${len} != ${WIDTH * HEIGHT * 4}`);
+  const pixels = memU8(ptr, len);
+  let nonZero = 0;
+  for (let i = 0; i < pixels.length; i++) if (pixels[i] !== 0) nonZero++;
+  assert(nonZero > 0, "rayleigh_taylor: pixel buffer is all zeros");
+  return `single_mode x20 | mixing=${map.get("Mixing Fraction")} | pixel ${WIDTH}x${HEIGHT} (${nonZero} non-zero)`;
+}
+
+function deepCheckIzhikevich() {
+  createSim("izhikevich_network", "tonic_spiking");
+  for (let i = 0; i < 60; i++) wasm.aether_step(DT);
+  const metrics = readMetrics();
+  const map = metricMap(metrics);
+  assert(map.has("Firing Rate"), "izhikevich_network: missing metric \"Firing Rate\"");
+  const rate = Number(map.get("Firing Rate"));
+  assert(Number.isFinite(rate) && rate >= 0 && rate <= 1,
+    `izhikevich_network: Firing Rate not finite in [0,1]: ${map.get("Firing Rate")}`);
+  assert(metrics.plotKey === "Firing Rate", `izhikevich_network: unexpected plotKey ${metrics.plotKey}`);
+  assert(typeof metrics.plotValue === "number" && Number.isFinite(metrics.plotValue) && metrics.plotValue >= 0 && metrics.plotValue <= 1,
+    `izhikevich_network: bad plotValue ${metrics.plotValue}`);
+  const dl = assertDrawlistFinite("izhikevich_network");
+  assert(dl.segCount > 0 || dl.circleCount > 0, "izhikevich_network: empty drawlist");
+  return `tonic_spiking x60 | rate=${map.get("Firing Rate")} | dl ${dl.segCount}s/${dl.circleCount}c`;
+}
+
+function primaryAfterSteps(id, presetId, steps) {
+  createSim(id, presetId);
+  for (let i = 0; i < steps; i++) wasm.aether_step(DT);
+  const metrics = readMetrics();
+  assert(typeof metrics.plotKey === "string" && metrics.plotKey.length > 0,
+    `${id}: missing plotKey for determinism check`);
+  assert(typeof metrics.plotValue === "number" && Number.isFinite(metrics.plotValue),
+    `${id}: non-finite plotValue for determinism check`);
+  return { key: metrics.plotKey, value: metrics.plotValue };
+}
+
+function checkDeterminism() {
+  for (const [id, presetId] of [["fpu_chain", "alpha_chain"], ["quantum_walk", "hadamard_ballistic"]]) {
+    const a = primaryAfterSteps(id, presetId, 30);
+    const b = primaryAfterSteps(id, presetId, 30);
+    assert(a.key === b.key, `${id}: primary_metric key mismatch (${a.key} vs ${b.key})`);
+    assert(a.value === b.value, `${id}: non-deterministic primary_metric (${a.value} vs ${b.value})`);
+  }
+}
+
 async function main() {
   const bytes = await fs.readFile(WASM_PATH);
   const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -232,6 +384,31 @@ async function main() {
   }
   if (failures > 0) fail(`${failures}/${metaList.length} simulations failed`);
   console.log(`ALL PASS: ${metaList.length}/${metaList.length} simulations`);
+
+  const deepChecks = [
+    ["fpu_chain", deepCheckFpuChain],
+    ["quantum_walk", deepCheckQuantumWalk],
+    ["rayleigh_taylor", deepCheckRayleighTaylor],
+    ["izhikevich_network", deepCheckIzhikevich],
+  ];
+  let deepFailures = 0;
+  for (const [id, fn] of deepChecks) {
+    try {
+      console.log(`PASS ${id.padEnd(18)} ${fn()}`);
+    } catch (err) {
+      deepFailures++;
+      console.error(`FAIL ${id.padEnd(18)} ${err.message}`);
+    }
+  }
+  try {
+    checkDeterminism();
+    console.log(`PASS ${"determinism".padEnd(18)} fpu_chain + quantum_walk identical primary_metric after 30 steps`);
+  } catch (err) {
+    deepFailures++;
+    console.error(`FAIL ${"determinism".padEnd(18)} ${err.message}`);
+  }
+  if (deepFailures > 0) fail(`${deepFailures} deep check(s) failed`);
+  console.log("ALL DEEP CHECKS PASS");
 }
 
 main().catch((err) => {

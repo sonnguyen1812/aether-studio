@@ -2,7 +2,7 @@
 
 Bộ tài liệu đối chiếu các mô phỏng trong **Aether** (studio vật lý tính toán viết bằng Rust và biên dịch sang WebAssembly) theo nhóm lĩnh vực. Toàn bộ phương pháp số, tham số, preset và chỉ số đo được trích trực tiếp từ mã nguồn Rust (`META`, `CONTROLS`, `PRESETS`, `step`, `metrics` trong `crates/aether-core/src/sims/`), không thêm chỉ số ngoài mã.
 
-Thư mục này gồm **4 tài liệu so sánh**, tổng cộng **82 mô phỏng** được phân loại và đối chiếu theo góc nhìn vật lý và phương pháp số.
+Thư mục này gồm **5 tài liệu so sánh**: **4 tài liệu theo nhóm lĩnh vực** bao phủ đầy đủ **82 mô phỏng** (không trùng lặp) được phân loại và đối chiếu theo góc nhìn vật lý và phương pháp số, cùng **1 tài liệu tóm tắt bổ sung** cho 7 mô phỏng mới được thêm gần đây (cả 7 mô phỏng này đã được tích hợp vào các bảng của 4 tài liệu nhóm).
 
 ## Tổng quan theo nhóm mô phỏng
 
@@ -12,7 +12,8 @@ Thư mục này gồm **4 tài liệu so sánh**, tổng cộng **82 mô phỏng
 | Sóng & Lượng tử | 17 | [`song-luong-tu-vi.md`](./song-luong-tu-vi.md) |
 | Chất lỏng – Điện tử – Plasma | 14 | [`chat-long-dien-tu-vi.md`](./chat-long-dien-tu-vi.md) |
 | Thống kê – Sinh học – Thiên văn – Fractal | 36 | [`thong-ke-sinh-hoc-thien-van-vi.md`](./thong-ke-sinh-hoc-thien-van-vi.md) |
-| **Tổng cộng** | **82** | 4 tài liệu |
+| **Tổng cộng (không trùng lặp)** | **82** | 4 tài liệu nhóm |
+| Bảy mô phỏng mới (tóm tắt bổ sung, đã nằm trong 4 nhóm trên) | 7 | [`mo-phong-moi-vi.md`](./mo-phong-moi-vi.md) |
 
 ## Chi tiết từng tài liệu
 
@@ -45,6 +46,12 @@ Tổng hợp 36 mô phỏng chia thành 5 phần:
 - **Fractal (2):** `fractal`, `mandelbulb`.
 
 - **Nội dung chính:** đối chiếu các cặp mô hình cùng hiện tượng nhưng khác cấp độ mô tả (`ising` vs `ising_3d`, `slime_mold` vs `physarum`, `nbody` vs `orbital3d` vs `orbital_resonance`, `fractal` vs `mandelbulb`) và đề xuất thứ tự học theo từng nhóm.
+
+### 5. [Bảy mô phỏng mới — bảng so sánh và ghi chú](./mo-phong-moi-vi.md) — 7 mô phỏng (bổ sung cho 4 tài liệu nhóm)
+
+Tóm tắt 7 mô phỏng bổ sung cho Aether (`fpu_chain`, `quantum_walk`, `maxwell_2d`, `orbital_resonance`, `rayleigh_taylor`, `izhikevich_network`, `slime_mold`) — đều đã có mặt trong các bảng của 4 tài liệu nhóm ở trên.
+
+- **Nội dung chính:** bảng so sánh tổng hợp theo nhóm, phương pháp số, điều khiển chính, 5 preset, chỉ số chính + phụ và chế độ hiển thị; ghi chú tương tác chuột từng mô phỏng; liên hệ với các mô phỏng hiện có (`maxwell_2d` vs `em_wave`, `rayleigh_taylor` vs `rayleigh_benard`, `quantum_walk` vs `quantum`, `fpu_chain` vs `wave`/`soliton`, `orbital_resonance`, `izhikevich_network`, `slime_mold`) cùng lộ trình học gợi ý 6 bước.
 
 ## Tài liệu liên quan
 
