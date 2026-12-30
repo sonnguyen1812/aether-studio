@@ -21,6 +21,11 @@
         <span id="sim-category" class="sim-category"></span>
       </div>
       <div class="topbar-right">
+        <div class="mobile-rail-toggles" role="group" aria-label="Panel toggles">
+          <button id="btn-toggle-sims" class="preset-btn rail-toggle" type="button" data-rail-target="rail-left" aria-controls="rail-left" aria-expanded="true" title="Toggle simulations panel">Simulations</button>
+          <button id="btn-toggle-controls" class="preset-btn rail-toggle" type="button" data-rail-target="rail-right" aria-controls="rail-right" aria-expanded="true" title="Toggle controls panel">Controls</button>
+        </div>
+        <div id="fps-badge" class="credit-readout fps-badge" title="Frames per second"><span id="fps-val">60</span> FPS</div>
         <div id="credit-badge" class="credit-readout" title="Delify GOAT credit monitor">
           <span class="credit-dot" aria-hidden="true"></span>
           <span id="credit-text">Credit —</span>
@@ -44,7 +49,7 @@
     </header>
 
     <div class="workspace">
-      <aside class="rail-left" aria-label="Simulations">
+      <aside id="rail-left" class="rail-left" aria-label="Simulations">
         <div class="rail-heading">Disciplines</div>
         <nav id="sim-list" class="sim-list"></nav>
         <div class="rail-foot">
@@ -66,7 +71,7 @@
         </div>
       </main>
 
-      <aside class="rail-right" aria-label="Controls and telemetry">
+      <aside id="rail-right" class="rail-right" aria-label="Controls and telemetry">
         <section class="panel-block">
           <div class="block-title">Presets</div>
           <div id="preset-list" class="preset-list"></div>

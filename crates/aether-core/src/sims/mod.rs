@@ -8,6 +8,7 @@ pub mod chladni;
 pub mod cloth;
 pub mod crystal_growth;
 pub mod dla;
+pub mod elastic_beam;
 pub mod electrostatic;
 pub mod em_wave;
 pub mod epidemic;
@@ -16,6 +17,7 @@ pub mod falling_sand;
 pub mod fluid;
 pub mod fractal;
 pub mod galton;
+pub mod gpe;
 pub mod hard_disks;
 pub mod hydrogen;
 pub mod ising;
@@ -25,12 +27,14 @@ pub mod lorenz;
 pub mod nbody;
 pub mod orbital3d;
 pub mod pendulum;
+pub mod percolation;
 pub mod physarum;
 pub mod plasma;
 pub mod quantum;
 pub mod raymarch3d;
 pub mod rayoptics;
 pub mod reaction;
+pub mod rigid_body;
 pub mod sandpile;
 pub mod seismic;
 pub mod soliton;
@@ -85,6 +89,10 @@ pub fn create_sim(id: &str, width: u32, height: u32, seed: u64) -> Option<Box<dy
         "brownian" => Some(Box::new(brownian::BrownianSim::new(width, height, seed))),
         "crystal_growth" => Some(Box::new(crystal_growth::CrystalGrowthSim::new(width, height, seed))),
         "seismic" => Some(Box::new(seismic::SeismicSim::new(width, height, seed))),
+        "rigid_body" => Some(Box::new(rigid_body::RigidBodySim::new(width, height, seed))),
+        "percolation" => Some(Box::new(percolation::PercolationSim::new(width, height, seed))),
+        "gpe" => Some(Box::new(gpe::GpeSim::new(width, height, seed))),
+        "elastic_beam" => Some(Box::new(elastic_beam::ElasticBeamSim::new(width, height, seed))),
         _ => None,
     }
 }
@@ -132,5 +140,9 @@ pub fn all_meta() -> Vec<&'static SimMeta> {
         &brownian::BrownianSim::META,
         &crystal_growth::CrystalGrowthSim::META,
         &seismic::SeismicSim::META,
+        &rigid_body::RigidBodySim::META,
+        &percolation::PercolationSim::META,
+        &gpe::GpeSim::META,
+        &elastic_beam::ElasticBeamSim::META,
     ]
 }

@@ -45,7 +45,7 @@ function buildThemeToggle() {
 initTheme();
 
 let wasm = null, metaList = [], currentMeta = null, currentSim = null;
-let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0;
+let running = true, colormapId = 9, lastTs = 0, fps = 60, lastMetricsAt = 0, lastFpsUiAt = 0;
 let plotHistory = [], plotTimes = [], plotKey = null;
 let stageW = 800, stageH = 600, scratchPtr = 0;
 let paramState = {}, activePresetId = null, urlTimer = null;
@@ -54,7 +54,7 @@ let loopStarted = false, eventsWired = false, helpOverlay = null, lastMetrics = 
 const els = {
   canvas: $("sim-canvas"), stage: $("stage"), loading: $("loading-overlay"),
   simSelect: $("sim-select"), simCategory: $("sim-category"), simList: $("sim-list"),
-  creditText: $("credit-text"), equation: $("equation"), metricStrip: $("metric-strip"),
+  creditText: $("credit-text"), fpsVal: $("fps-val"), equation: $("equation"), metricStrip: $("metric-strip"),
   metricsTable: $("metrics-table"), presetList: $("preset-list"), controlsList: $("controls-list"),
   colormapSelect: $("colormap-select"), plotHeader: $("plot-header"), plotCanvas: $("plot-canvas"),
   simDescription: $("sim-description"), btnPlay: $("btn-play"), btnStep: $("btn-step"),
@@ -736,10 +736,31 @@ function stepOnce() {
   if (!wasm) return;
   wasm.aether_step(1 / 60); renderFrame(); updateMetrics(true);
 }
+function toggleRail(targetId) {
+  const rail = document.getElementById(targetId);
+  if (!rail) return;
+  const collapsed = rail.classList.toggle("rail-collapsed");
+  const btn = document.querySelector(`[data-rail-target="${targetId}"]`);
+  if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
+  resizeCanvas();
+}
+function wireRailToggles() {
+  document.querySelectorAll("[data-rail-target]").forEach((btn) => {
+    const targetId = btn.dataset.railTarget;
+    const rail = document.getElementById(targetId);
+    if (!rail) return;
+    btn.setAttribute("aria-expanded", String(!rail.classList.contains("rail-collapsed")));
+    btn.addEventListener("click", () => toggleRail(targetId));
+  });
+}
 function loop(ts) {
   const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
   lastTs = ts;
   if (dt > 0) fps = fps * 0.92 + (1 / dt) * 0.08;
+  if (ts - lastFpsUiAt >= 500) {
+    lastFpsUiAt = ts;
+    if (els.fpsVal) els.fpsVal.textContent = String(Math.max(0, Math.round(fps)));
+  }
   if (wasm && currentMeta) {
     if (running) wasm.aether_step(dt);
     renderFrame(); updateMetrics(false);
@@ -759,6 +780,7 @@ function wireEvents() {
   if (eventsWired) return;
   eventsWired = true;
   buildThemeToggle();
+  wireRailToggles();
   els.simSelect.addEventListener("change", () => selectSim(els.simSelect.value));
   els.btnPlay.addEventListener("click", togglePlay);
   els.btnStep.addEventListener("click", stepOnce);
@@ -834,6 +856,7 @@ function exposeDebugApi() {
     getNotebook: loadNotebook, saveSnapshot, restoreSnapshot,
     getFavorites: () => favorites.slice(), getRecents: () => recents.slice(), toggleFavorite,
     toggleRecording, get recording() { return recording; },
+    toggleRail,
   };
 }
 async function boot() {

@@ -518,3 +518,117 @@ fn celauto_life_blinker_oscillates_and_block_is_still_life() {
     assert_eq!(metric_f64(&sim, "Activity"), 0.0);
     assert_eq!(b1, b0, "2x2 block must be stable still life");
 }
+
+#[test]
+fn wildfire_spreads_leaves_ash_and_moisture_reduces_burn() {
+    use aether_core::sims::wildfire::WildfireSim;
+    let setup = |seed: i64, moisture: f64| -> WildfireSim {
+        let mut sim = WildfireSim::new(140, 100, seed as u64);
+        sim.apply_preset("forest_fire");
+        sim.set_param("seed", ParamValue::Int(seed));
+        sim.set_param("wind_speed", ParamValue::Float(0.0));
+        sim.set_param("slope_effect", ParamValue::Float(0.0));
+        sim.set_param("ignition_rate", ParamValue::Float(0.0));
+        sim.set_param("fuel_density", ParamValue::Float(0.9));
+        sim.set_param("moisture", ParamValue::Float(moisture));
+        sim.set_param("time_scale", ParamValue::Float(8.0));
+        sim.reset();
+        sim
+    };
+
+    let mut dry = setup(7, 0.0);
+    for _ in 0..60 {
+        dry.step(0.1);
+    }
+    let dry_frac = metric_f64(&dry, "Burned Fraction");
+    assert!(dry_frac > 0.1, "dry fire should spread beyond origin: {dry_frac}%");
+    assert!(metric_f64(&dry, "Steps") > 0.0);
+    assert!(metric_f64(&dry, "Peak Intensity").is_finite());
+    let mut buf = vec![0u8; 140 * 100 * 4];
+    assert!(dry.render_field(&mut buf, 140, 100, "copper"));
+    assert!(buf.chunks_exact(4).all(|px| px[3] == 255));
+    let ash_pixels = buf
+        .chunks_exact(4)
+        .filter(|px| (42..=60).contains(&px[0]) && (40..=54).contains(&px[1]) && px[2] == 38)
+        .count();
+    assert!(ash_pixels > 0, "burned cells must render as ash");
+
+    let mut wet = setup(7, 0.95);
+    for _ in 0..60 {
+        wet.step(0.1);
+    }
+    let wet_frac = metric_f64(&wet, "Burned Fraction");
+    assert!(wet_frac.is_finite());
+    assert!(dry_frac > wet_frac, "higher moisture should reduce burned fraction: dry={dry_frac}% wet={wet_frac}%");
+}
+
+#[test]
+fn chaos_map_logistic_fixed_point_chaos_and_render() {
+    use aether_core::sims::chaos_map::ChaosMapSim;
+    let mut sim = ChaosMapSim::new(800, 600, 1337);
+    sim.set_param("r", ParamValue::Float(2.8));
+    let fixed = 1.0 - 1.0 / 2.8;
+    let mean = metric_f64(&sim, "Orbit Mean");
+    assert!((mean - fixed).abs() < 1e-3, "r=2.8 fixed point mismatch: {mean} vs {fixed}");
+    let lyap_fixed = sim.primary_metric().expect("lyapunov metric").1;
+    assert!(lyap_fixed.is_finite() && lyap_fixed < 0.0, "r=2.8 should be non-chaotic: {lyap_fixed}");
+    assert!(sim.metrics().iter().any(|(k, v)| k == "Regime" && v == "Period-1"));
+
+    sim.set_param("r", ParamValue::Float(4.0));
+    let lyap_chaos = sim.primary_metric().expect("lyapunov metric").1;
+    assert!(lyap_chaos.is_finite() && lyap_chaos > 0.3, "r=4 should be chaotic: {lyap_chaos}");
+    let chaos_mean = metric_f64(&sim, "Orbit Mean");
+    assert!((chaos_mean - 0.5).abs() < 0.05, "r=4 invariant mean off: {chaos_mean}");
+    assert!(sim.metrics().iter().any(|(k, v)| k == "Regime" && v == "Chaotic"));
+
+    for view in ["bifurcation", "cobweb", "lyapunov"] {
+        sim.set_param("view", ParamValue::Str(view.into()));
+        let mut dl = DrawList::default();
+        assert!(sim.render_drawlist(&mut dl, 800, 600), "render failed for {view}");
+        assert!(!dl.segments.is_empty() || !dl.circles.is_empty(), "no geometry for {view}");
+        assert_drawlist_finite(&dl, 0.0, 800.0, 0.0, 600.0);
+        assert!(metric_f64(&sim, "Points Plotted") > 0.0, "no points plotted for {view}");
+    }
+}
+
+#[test]
+fn vortex_dipole_translates_conserves_momentum_and_finite_energy() {
+    use aether_core::sims::vortex::VortexSim;
+    let mut sim = VortexSim::new(800, 600, 7);
+    sim.apply_preset("dipole");
+    sim.set_param("softening", ParamValue::Float(0.0));
+    sim.set_param("dt", ParamValue::Float(0.005));
+    sim.set_param("time_scale", ParamValue::Float(1.0));
+    let inner_x_mean = |s: &mut VortexSim| -> f64 {
+        let mut dl = DrawList::default();
+        assert!(s.render_drawlist(&mut dl, 800, 600));
+        let xs: Vec<f64> = dl
+            .circles
+            .chunks_exact(7)
+            .filter(|c| (c[2] - 2.2).abs() < 0.2)
+            .map(|c| c[0] as f64)
+            .collect();
+        assert_eq!(xs.len(), 2, "expected two dipole cores");
+        xs.iter().sum::<f64>() / xs.len() as f64
+    };
+    let p0 = metric_f64(&sim, "Momentum");
+    let h0 = sim.primary_metric().expect("energy metric").1;
+    let x0 = inner_x_mean(&mut sim);
+    assert!(p0 > 0.0 && h0.is_finite());
+    assert_eq!(metric_f64(&sim, "Total Circulation"), 0.0);
+
+    for _ in 0..200 {
+        sim.step(1.0 / 60.0);
+    }
+    let p1 = metric_f64(&sim, "Momentum");
+    let h1 = sim.primary_metric().expect("energy metric").1;
+    let max_speed = metric_f64(&sim, "Max Speed");
+    let dx = inner_x_mean(&mut sim) - x0;
+    // d = h * 0.09 = 54, expected dipole speed = Gamma / (2 d), total time = 200 * 0.005 = 1.
+    let expected_dx = 120.0 / (2.0 * 54.0);
+    assert!((dx - expected_dx).abs() / expected_dx < 0.02, "dipole moved {dx}, expected {expected_dx}");
+    assert!((p1 - p0).abs() / p0 < 0.05, "momentum drifted: {p0} -> {p1}");
+    assert!(h1.is_finite() && h1.abs() < h0.abs() * 3.0 + 1e3, "energy blew up: {h0} -> {h1}");
+    assert!(max_speed.is_finite() && max_speed > 0.0);
+    assert_eq!(metric_f64(&sim, "Steps"), 200.0);
+}
