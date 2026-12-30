@@ -294,10 +294,18 @@ impl Simulation for SeismicSim {
     fn render_field(&mut self, out: &mut [u8], width: u32, height: u32, colormap: &str) -> bool {
         let (w, h, sw, sh) = (width as usize, height as usize, self.width as usize, self.height as usize);
         if w == 0 || h == 0 || out.len() < w * h * 4 { return false; }
-        let vmax = (self.display_peak.max(0.15) * 1.3) as f32;
+        let mut peak = 0.0f32;
+        for i in 0..self.vx.len() {
+            let v = (self.vx[i] * self.vx[i] + self.vy[i] * self.vy[i]).sqrt();
+            if v > peak { peak = v; }
+        }
+        let vmax = peak.max(1e-6);
         if w == sw && h == sh {
-            for i in 0..self.vx.len() { self.render_buf[i] = (self.vx[i] * self.vx[i] + self.vy[i] * self.vy[i]).sqrt(); }
-            write_field(&self.render_buf, w, h, out, colormap, 0.0, vmax);
+            for i in 0..self.vx.len() {
+                let v = (self.vx[i] * self.vx[i] + self.vy[i] * self.vy[i]).sqrt();
+                self.render_buf[i] = (v / vmax).sqrt();
+            }
+            write_field(&self.render_buf, w, h, out, colormap, 0.0, 1.0);
             return true;
         }
         self.render_buf.resize(w * h, 0.0);
@@ -305,10 +313,11 @@ impl Simulation for SeismicSim {
             let sy = (y * sh / h).min(sh - 1);
             for x in 0..w {
                 let idx = sy * sw + (x * sw / w).min(sw - 1);
-                self.render_buf[y * w + x] = (self.vx[idx] * self.vx[idx] + self.vy[idx] * self.vy[idx]).sqrt();
+                let v = (self.vx[idx] * self.vx[idx] + self.vy[idx] * self.vy[idx]).sqrt();
+                self.render_buf[y * w + x] = (v / vmax).sqrt();
             }
         }
-        write_field(&self.render_buf, w, h, out, colormap, 0.0, vmax);
+        write_field(&self.render_buf, w, h, out, colormap, 0.0, 1.0);
         true
     }
 }

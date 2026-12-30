@@ -1,6 +1,6 @@
 # Aether Simulations Reference — Extended Set
 
-Supplement to `docs/simulations.md`. Covers the 16 newer simulation IDs registered in `crates/aether-core/src/sims/mod.rs`: twelve implemented simulations and four pending stubs (`hard_disks`, `erosion`, `billiards`, `chladni`).
+Supplement to `docs/simulations.md`. Covers the extended simulation set registered in `crates/aether-core/src/sims/mod.rs`, including the Wave 10 additions (`soliton`, `em_wave`, `hydrogen`, `brownian`, `crystal_growth`, `seismic`).
 
 Units marked `—` are dimensionless simulation units. Pointer `buttons` bitmask follows DOM MouseEvent conventions: `1` = left, `2` = right, `4` = middle.
 
@@ -1166,3 +1166,372 @@ Changing `rule` resets the grid; `density` and `seed` apply on the next reset; `
 - Let Rule 110 evolve from the ether background and observe chaotic gliders and domain boundaries.
 - Run Langton's Ant for several thousand steps to observe the emergent highway after the initial chaos.
 - Compare Life vs HighLife soup evolution and `Entropy` decay.
+
+---
+
+## 23. KdV Solitons (`soliton`)
+
+- **Category**: Waves
+- **Render mode**: Field (256-point 1D domain scrolled over a 192-row space-time kymograph; copper colormap)
+
+### Governing Equations
+
+```text
+Korteweg-de Vries equation:
+  ∂u/∂t + 6·nl·u ∂u/∂x + disp·∂³u/∂x³ = 0
+Single soliton profile (periodic domain L = 64, N = 256):
+  u(x,t) = A sech²(κ (x - 2·disp·nl·A·t)),   κ = sqrt(nl·A / 2)
+```
+
+### Numerical Method
+
+- **Strang split-step**: Half linear dispersion step in Fourier space (`exp(-i·disp·k³·h/2)`) -> RK4 nonlinear advection step (`-3·nl/(2 dx) (u_{i+1}² - u_{i-1}²)`) -> half linear step, with optional exponential damping `exp(-damping·h)`.
+- **Substepping**: Adaptive `h_max = 2.4 dx / (6 π nl max|u|)` with 1..16 substeps per `dt`, and up to 16 frames substeps per `step(dt)` scaled by `time_scale`.
+- **Preservation**: With `damping = 0`, collisions are elastic: soliton shapes and speeds survive and `L2` / mass integrals are conserved to within discretization error.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `amplitude1` | Soliton 1 Amp | 0.1..2.5 (step 0.05) | 1.4 | — |
+| `amplitude2` | Soliton 2 Amp | 0.0..2.5 (step 0.05) | 0.7 | — |
+| `dispersion` | Dispersion | 0.2..2.0 (step 0.05) | 1.0 | — |
+| `nonlinearity` | Nonlinearity | 0.1..2.0 (step 0.05) | 1.0 | — |
+| `damping` | Damping | 0.0..0.2 (step 0.005) | 0.0 | — |
+| `dt` | Time Step | 0.002..0.03 (step 0.001) | 0.02 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 42 | — |
+
+Changing `amplitude1`, `amplitude2`, or `seed` resets the wave field.
+
+### Presets
+
+- **Two-Soliton Collision** (`two_soliton`): `amp1 = 1.4, amp2 = 0.7`; larger soliton overtakes the smaller and both emerge intact.
+- **Single Soliton** (`single_soliton`): `amp1 = 1.2, amp2 = 0.0`; translates at `2·disp·nl·A`.
+- **Soliton Train** (`soliton_train`): 5 solitons with amplitudes `[1.0, 0.82, 0.68, 0.55, 0.42] × amp1` (`amp1 = 1.1`).
+- **KdV Turbulence** (`kdv_turbulence`): 10 seeded low-wavenumber Fourier modes (`amp1 = 1.0`) that disintegrate into a soliton gas.
+- **Wave Breaking** (`wave_breaking`): tanh shelf plus `sech²` bump (`amp1 = 1.6, amp2 = 0.8`), developing dispersive shock oscillations.
+
+### Metrics
+
+- **Max Amplitude**: Peak value of `u`.
+- **L2 Norm**: `sqrt(sum u² dx)`.
+- **Mass**: `sum u dx` (conserved invariant when `damping = 0`).
+- **Peaks**: Local maxima above `0.15 × Max Amplitude`.
+- **Steps**: Substep count executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Adds a Gaussian wave bump `amp · exp(-0.5 (d/2.2)²)` around the cursor's `x` (`amp = 0.9·amplitude1` on click, `0.4·amplitude1` on drag).
+- **Mouse wheel**: Unused.
+
+---
+
+## 24. 1D Maxwell EM Waves (`em_wave`)
+
+- **Category**: Electromagnetism
+- **Render mode**: Field (`NX = 400` grid; upper 2/3 space-time kymograph of `E_y`, lower 1/3 live `E_y + 0.5 B_z` waveform with shaded dielectric slab; copper colormap)
+
+### Governing Equations
+
+```text
+1D Maxwell curl equations (Yee grid, E_y and B_z):
+  ∂B_z/∂t = -∂E_y/∂x
+  ∂E_y/∂t = -(1/ε) ∂B_z/∂x,   ε = n²
+Mur 1st-order absorbing boundary (default):
+  E_edge = E_prev_adj + ((s - 1)/(s + 1)) (E_adj - E_prev_edge)
+Continuous source at x = 24:
+  E[24] += 0.4 sin(2π f t) · s
+```
+
+### Numerical Method
+
+- **Yee FDTD**: `NX = 400`, Courant number `s = dt` (`0.1..0.9`); 1..4 Yee substeps per frame scaled by `time_scale`; global damping `(1 - damping)`.
+- **Dielectric slab**: Centered at `NX/2` with width `slab_width` cells (`ε = n_dielectric²`); pulse injected as Gaussian `exp(-0.5 ((i - x_src)/pulse_width)²)` shifted slightly by `seed`.
+- **Diagnostics**: `E Energy = 0.5 sum E²`, `B Energy = 0.5 sum B²`, Reflection/Transmission split by total energy left/right of the slab.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `source_mode` | Source | pulse, continuous | pulse | — |
+| `pulse_freq` | Pulse Freq | 0.01..0.15 (step 0.005) | 0.04 | — |
+| `pulse_width` | Pulse Width | 4.0..40.0 (step 1.0) | 12.0 | cells |
+| `n_dielectric` | Index n | 1.0..4.0 (step 0.1) | 2.0 | — |
+| `slab_width` | Slab Width | 0.0..200.0 (step 5.0) | 60.0 | cells |
+| `damping` | Damping | 0.0..0.02 (step 0.0005) | 0.0005 | — |
+| `dt` | CFL dt | 0.1..0.9 (step 0.05) | 0.5 | — |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.1) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 42 | — |
+
+Changing `n_dielectric` or `slab_width` rebuilds the dielectric permittivity profile immediately.
+
+### Presets
+
+- **Vacuum Pulse** (`vacuum_pulse`): `n = 1.0, slab_width = 0, damping = 0.0002`; pulse propagates at `c = 1`.
+- **Dielectric Slab** (`dielectric_slab`): `n = 2.0, slab_width = 60`; partial reflection and transmission at both interfaces.
+- **Fabry-Perot Cavity** (`fabry_perot`): `n = 2.5, slab_width = 90, continuous, freq = 0.035, damping = 0.0001`; resonant buildup inside the slab.
+- **Standing Wave** (`standing_wave`): `n = 1.0, slab_width = 0, continuous, freq = 0.02, reflective = true, damping = 0.0`; PEC walls (`E = 0`) form a standing wave.
+- **Impedance Mismatch** (`impedance_mismatch`): `n = 3.5, slab_width = 30, pulse_width = 10`; strong interface reflection.
+
+### Metrics
+
+- **E Energy / B Energy**: Electric and magnetic field energies `0.5 sum E²` and `0.5 sum B²`.
+- **Total Energy**: `E Energy + B Energy`.
+- **Reflection / Transmission**: Fraction of total energy in the regions left / right of the slab.
+- **Steps**: Total Yee steps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects a Gaussian pulse in `E_y` at the cursor's `x` (`amp = 1.0` on click, `0.5` on drag).
+- **Mouse wheel**: Unused.
+
+---
+
+## 25. Hydrogen Atom Orbitals (`hydrogen`)
+
+- **Category**: Quantum
+- **Render mode**: Field (2D cross-section up to `resolution` vertical samples, bilinearly upsampled; copper colormap with optional phase tint and nodal contours)
+
+### Governing Equations
+
+```text
+Hydrogenic wavefunction:
+  ψ_nlm(r,θ,φ) = R_nl(r) Y_lm(θ,φ)
+  R_nl(r) ∝ e^(-ρ/2) ρ^l L_{n-l-1}^{2l+1}(ρ),   ρ = 2r / n
+  E_n = -13.6 / n² eV,   ⟨r⟩ = 0.5 (3n² - l(l+1)) a₀
+Hybrid superposition:
+  ψ_hybrid = ψ_nlm + (±0.8) ψ_partner (sign from seed parity)
+```
+
+### Numerical Method
+
+- **Type**: Static analytic evaluator (`step()` is a no-op); recalculated on parameter, preset, pan, or zoom changes.
+- **Basis**: Generalized Laguerre recurrence for `R_nl`, associated Legendre recurrence for real spherical harmonics `Y_lm` (`m >= 0`).
+- **Cross-sections**: `xz` (`y = 0`), `xy` (`z = 0`), or `yz` (`x = 0`).
+- **Rendering**: Density `|ψ|²` mapped through the colormap; `phase_mix` tints positive amplitudes red and negative blue and highlights sign-change nodal lines.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `n` | Principal n | 1..4 (step 1) | 2 | — |
+| `l` | Angular l | 0..3 (step 1) | 1 | — |
+| `m` | Magnetic m | 0..3 (step 1) | 0 | — |
+| `slice` | Cross-Section | xz, xy, yz | xz | — |
+| `superposition` | Hybrid Superposition | toggle | false | — |
+| `phase_mix` | Phase Hue / Contour | 0.0..1.0 (step 0.05) | 0.35 | — |
+| `zoom` | Scale / Zoom (a₀) | 4.0..80.0 (step 1.0) | 18.0 | a₀ |
+| `resolution` | Resolution | 64..512 (step 32) | 192 | samples |
+| `seed` | Seed | 0..9999 (step 1) | 1337 | — |
+
+`l` is clamped to `n - 1` and `m` to `l` when `n` or `l` changes.
+
+### Presets
+
+- **1s Ground State** (`1s`): `n = 1, l = 0, m = 0, zoom = 12 a₀`.
+- **2s** (`2s`): `n = 2, l = 0, m = 0, zoom = 24 a₀`; spherical node at `r = 2 a₀`.
+- **2p** (`2p`): `n = 2, l = 1, m = 0, zoom = 24 a₀`; planar angular node.
+- **3d** (`3d`): `n = 3, l = 2, m = 0, zoom = 40 a₀`; two angular nodes plus radial nodes.
+- **4f** (`4f`): `n = 4, l = 3, m = 0, zoom = 60 a₀`.
+- **Hybrid Superposition** (`hybrid`): `n = 2, l = 1, m = 0, zoom = 24 a₀, superposition = true`; mixes `2p` with `2s`/`3d` partner.
+
+### Metrics
+
+- **n / l / m**: Quantum numbers of the active state.
+- **Energy Eₙ**: `-13.6 / n²` in eV.
+- **Mean Radius ⟨r⟩**: Expectation value in Bohr radii `a₀`.
+- **Max Density |ψ|²**: Peak sampled probability density.
+- **Nodes**: Radial nodes `n - 1`.
+
+### Interaction Tips
+
+- **Left-click / drag**: Pans the cross-section (`pan_x`, `pan_y`) in Bohr radii.
+- **Right-click**: Cycles the cross-section plane (`xz -> xy -> yz`).
+- **Mouse wheel**: Zooms `×1.14` up / `×0.88` down (`4..80 a₀`).
+
+---
+
+## 26. Brownian Motion & Langevin (`brownian`)
+
+- **Category**: Statistical
+- **Render mode**: DrawList (particles with fading trails, optional optical-trap ring, and top-right `MSD(t)` vs `4Dt` inset plot)
+
+### Governing Equations
+
+```text
+Overdamped 2D Langevin equation:
+  dx = (v_drift - (k/γ) x + v_active) dt + sqrt(2 T / γ) dW
+Diffusion and mean-squared displacement:
+  D = T / γ,   MSD(t) = ⟨|r(t) - r(0)|²⟩ = 4 D t
+Active heading diffusion:
+  dθ = sqrt(2 (0.4 + 0.015 v_active) dt) · N(0, 1)
+```
+
+### Numerical Method
+
+- **Integrator**: Explicit Euler-Maruyama per particle (`10..300` particles) with Box-Muller normal noise; positions clamped to `[4, w-4] × [4, h-4]`.
+- **Optical trap**: Harmonic restoring force `-(k/γ)(r - r_center)` around viewport center; `Trap energy = 0.5 k ⟨r²⟩`.
+- **Diagnostics**: `MSD` is the average squared displacement from each particle's initial position `(x0, y0)`; history sampled every 12 steps (240 points max) and plotted against the theoretical line `4 D t`.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `particle_count` | Particles | 10..300 (step 1) | 120 | — |
+| `temperature` | Temperature T | 0.0..20.0 (step 0.1) | 6.0 | — |
+| `drag` | Drag γ | 0.1..4.0 (step 0.05) | 0.6 | 1/s |
+| `drift_x` | Drift X | -80.0..80.0 (step 1.0) | 0.0 | px/s |
+| `drift_y` | Drift Y | -80.0..80.0 (step 1.0) | 0.0 | px/s |
+| `trap_strength` | Optical trap k | 0.0..6.0 (step 0.05) | 0.0 | — |
+| `active_speed` | Active speed | 0.0..120.0 (step 1.0) | 0.0 | px/s |
+| `trail_length` | Trail length | 0..80 (step 1) | 40 | points |
+| `dt` | Time step | 0.002..0.05 (step 0.001) | 0.016 | s |
+| `seed` | Seed | 1..99999 (step 1) | 1337 | — |
+
+Changing `seed` resets positions, trails, and `MSD(t)` history.
+
+### Presets
+
+- **Free Diffusion** (`free_diffusion`): `pc = 120, T = 6.0, γ = 0.6`; linear `MSD(t) = 4Dt` growth.
+- **Optical Trap** (`optical_trap`): `k = 3.5, T = 4.0, γ = 0.8, pc = 100`; particles confined near center, `MSD` plateaus.
+- **Drift Flow** (`drift_flow`): `drift_x = 30, T = 4.0, γ = 0.7`; advection plus diffusion.
+- **Active Matter** (`active_matter`): `active_speed = 55, T = 3.0, γ = 0.8, pc = 160`; self-propelled particles (cyan).
+- **Colloid Mix** (`colloid_mix`): `T = 5.0, γ = 0.9, active_speed = 14, k = 0.35, pc = 200, trail = 50`.
+
+### Metrics
+
+- **MSD**: Mean squared displacement from initial positions (px²).
+- **Diffusion D**: `T / γ` in px²/s.
+- **Mean speed**: Smoothed mean particle speed in px/s.
+- **Trap energy**: `0.5 k ⟨r²⟩`.
+- **Steps**: Total simulation steps.
+
+### Interaction Tips
+
+- **Left-click / drag**: Applies a swirling vortex force field around the cursor (`2.2 Δ - 1.1 Δ⊥`).
+- **Mouse wheel**: Unused.
+
+---
+
+## 27. Dendritic Crystal Growth (`crystal_growth`)
+
+- **Category**: Patterns
+- **Render mode**: Field (`140 x 140` grid resampled to viewport; views: `mass`, `age`, `temperature`; copper colormap)
+
+### Governing Equations
+
+```text
+Supercooling diffusion on liquid cells:
+  dT/dt = D ∇²T,   T = 1 ambient boundary, T = 0.05 on crystal
+Attachment probability of a frontier cell:
+  p = clamp(attach · weight(θ) · supercooling · T[cell], 0, 0.98)
+Anisotropy weight (n-fold symmetry):
+  weight(θ) = (1 - A) + A · ((cos(n θ) + 1) / 2)³
+```
+
+### Numerical Method
+
+- **Substeps**: Up to 8 substeps per frame scaled by `time_scale`; each substep performs one 5-point diffusion sweep followed by `growth_rate` stochastic frontier attempts.
+- **Frontier**: 8-neighbor halo of crystal cells; when a cell attaches, it sets `T = sink (0.05)` and replicates across `n` rotations about the grid center (`n = 6, 4`, or `0` for isotropic).
+- **Views**: `mass` (crystal = 1, liquid = `0.25 T`), `age` (`birth / max_birth`), `temperature` (supercooling field `T`).
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `anisotropy` | Anisotropy | 0.0..1.0 (step 0.01) | 0.65 | — |
+| `supercooling` | Supercooling | 0.1..2.0 (step 0.05) | 1.0 | — |
+| `attachment_prob` | Attachment Prob | 0.05..1.0 (step 0.01) | 0.55 | — |
+| `diffusion` | Diffusion | 0.0..0.24 (step 0.01) | 0.12 | — |
+| `symmetry` | Symmetry | 6 (Hexagonal), 4 (Square), none (Isotropic) | 6 | — |
+| `growth_rate` | Growth Rate | 1..200 (step 1) | 48 | attempts/step |
+| `time_scale` | Time Scale | 0.25..4.0 (step 0.05) | 1.0 | — |
+| `view` | View | mass, age, temperature | mass | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `reset` | Reset Crystal | button | — | — |
+
+Changing `seed` or pressing `reset` clears the crystal to a single center seed.
+
+### Presets
+
+- **Snowflake** (`snowflake`): `A = 0.7, supercooling = 1.0, attach = 0.55, D = 0.12, sym = 6, rate = 48, view = mass`.
+- **Dendrite** (`dendrite`): `A = 0.9, supercooling = 1.2, attach = 0.45, D = 0.15, sym = 4, rate = 60, view = age`.
+- **Hoarfrost** (`hoarfrost`): `A = 0.3, supercooling = 0.8, attach = 0.7, D = 0.05, sym = 6, rate = 80, view = temperature`.
+- **Sea Ice** (`sea_ice`): `A = 0.15, supercooling = 1.4, attach = 0.8, D = 0.2, sym = none, rate = 100, view = mass`.
+- **Coral Crystal** (`coral`): `A = 0.5, supercooling = 0.7, attach = 0.35, D = 0.08, sym = 4, rate = 30, view = age`.
+
+### Metrics
+
+- **Crystal Fraction**: Occupied grid percentage.
+- **Radius**: Maximum crystal distance from center in grid cells.
+- **Branches / Tips**: Crystal cells with 1 or 2 occupied 8-neighbors.
+- **Mean Symmetry**: Fraction of crystal cells whose `n`-fold rotated counterparts are also crystal.
+- **Steps**: Substeps executed.
+
+### Interaction Tips
+
+- **Left-click**: Seeds a new crystal (with active symmetry replication) at the clicked cell.
+- **Mouse wheel**: Unused.
+
+---
+
+## 28. 2D Seismic Elastic Waves (`seismic`)
+
+- **Category**: Geophysics
+- **Render mode**: Field (viewport-sized grid; particle speed `|v|` mapped through copper colormap with smoothed peak normalization)
+
+### Governing Equations
+
+```text
+2D P-SV velocity-stress elastic wave equation:
+  ρ ∂v/∂t = ∇·σ
+  ∂σ/∂t = λ (∇·v) I + μ (∇v + ∇vᵀ)
+Lamé parameters:
+  μ = v_s²,   λ = max(0, v_p² - 2 μ),   v_s clamped to [0.35, 0.68] v_p
+```
+
+### Numerical Method
+
+- **Staggered-grid FDTD**: Velocity `(vx, vy)` and stress `(sxx, syy, sxy)` components with free top surface (`syy` mirrored, `sxy = 0` at `j = 0`) and quadratic sponge margins absorbing outgoing waves.
+- **CFL substeps**: `sub_dt = min(dt, 0.55 / (vp_max √2))`, 1..8 substeps per frame; viscous damping factor `1 / (1 + damping · dt)`.
+- **Sources**: Gaussian stress pulses `exp(-0.5 r²/σ²)`; `fault` injects 21 pulses along a dipping line; `lamb` injects at the free surface.
+
+### Controls
+
+| Key | Label | Range | Default | Unit |
+|---|---|---|---|---|
+| `preset` | Preset | earthquake, layered, basin, fault, lamb | earthquake | — |
+| `source_strength` | Source Strength | 0.2..5.0 (step 0.1) | 1.5 | — |
+| `vp` | P-Wave Speed | 60.0..240.0 (step 5.0) | 140.0 | cell/s |
+| `vs` | S-Wave Speed | 35.0..150.0 (step 5.0) | 80.0 | cell/s |
+| `layer_depth` | Layer Depth | 0.15..0.85 (step 0.02) | 0.45 | — |
+| `layer_contrast` | Layer Contrast | 0.4..2.2 (step 0.05) | 1.7 | — |
+| `damping` | Damping | 0.0..1.5 (step 0.02) | 0.08 | 1/s |
+| `dt` | Substep dt | 0.0005..0.005 (step 0.0005) | 0.002 | s |
+| `time_scale` | Time Scale | 0.1..3.0 (step 0.05) | 1.0 | — |
+| `seed` | Seed | 1..9999 (step 1) | 1337 | — |
+| `reset` | Reset | button | — | — |
+
+Changing `vp`, `vs`, `layer_depth`, or `layer_contrast` rebuilds the material field immediately.
+
+### Presets
+
+- **Earthquake Point Source** (`earthquake`): Homogeneous crust with a deep central source at `y = 0.48 h`.
+- **Layered Crust** (`layered`): Faster lower layer (`contrast = 1.7`) below `depth = 0.45`; reflected and refracted phases at the interface.
+- **Basin Amplification** (`basin`): Elliptical low-velocity sedimentary basin (`0.42×` velocities) near the top; source at `x = 0.18 w, y = 0.24 h` shows trapping and amplification.
+- **Fault Rupture** (`fault`): 21-pulse dipping line source along a fault trace.
+- **Lamb's Problem** (`lamb`): Homogeneous half-space (`contrast = 1.0`) with a surface source at `(0.5 w, 3)`, showing Rayleigh and surface waves.
+
+### Metrics
+
+- **Max Amplitude**: Peak particle speed `|v|`.
+- **Energy**: Mean kinetic plus scaled elastic energy density.
+- **P Front Radius / S Front Radius**: Expected P- and S-wave front radii (`v_eff · t`, clamped to half-diagonal) in cells.
+- **Layers**: Active material layer count (`1..3`).
+- **Steps**: Substeps executed.
+
+### Interaction Tips
+
+- **Left-click / drag**: Injects stress pulses at the cursor (stronger on click, weaker while dragging).
+- **Mouse wheel**: Adjusts `source_strength` by `±0.1` (`0.2..5.0`).

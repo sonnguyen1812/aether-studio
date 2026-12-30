@@ -96,6 +96,76 @@ const result = await page.evaluate(async () => {
     if (help.style.display !== "none") fail("help overlay did not close on Escape");
   }
 
+  // Wave 9/10 UI smoke checks: favorites, theme, recording, mobile rail toggles, FPS badge.
+  const favBtn = document.getElementById("fav-toggle-btn");
+  if (!favBtn) fail("missing #fav-toggle-btn");
+  else {
+    const beforeFav = favBtn.getAttribute("aria-pressed") === "true";
+    const beforeCount = A.getFavorites ? A.getFavorites().length : 0;
+    favBtn.click();
+    const midFav = favBtn.getAttribute("aria-pressed") === "true";
+    const midCount = A.getFavorites ? A.getFavorites().length : 0;
+    if (midFav === beforeFav) fail("favorite star did not toggle aria-pressed");
+    if (midCount === beforeCount) fail("favorite star did not change favorites list");
+    favBtn.click();
+    const afterFav = favBtn.getAttribute("aria-pressed") === "true";
+    if (afterFav !== beforeFav) fail("favorite star did not restore aria-pressed");
+  }
+
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  if (!themeBtn) fail("missing #theme-toggle-btn");
+  else {
+    const root = document.documentElement;
+    const beforeTheme = root.dataset.theme || "dark";
+    themeBtn.click();
+    const midTheme = root.dataset.theme || "dark";
+    if (midTheme === beforeTheme) fail("theme toggle did not switch data-theme from " + beforeTheme);
+    themeBtn.click();
+    const afterTheme = root.dataset.theme || "dark";
+    if (afterTheme !== beforeTheme) fail("theme toggle did not restore data-theme " + beforeTheme + " (got " + afterTheme + ")");
+  }
+
+  const recBtn = document.getElementById("record-telemetry-btn");
+  if (!recBtn) fail("missing #record-telemetry-btn");
+  else {
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) return; return origAnchorClick.call(this); };
+    try {
+      recBtn.click();
+      if (recBtn.getAttribute("aria-pressed") !== "true") fail("record button did not toggle on");
+      if (A.recording !== true) fail("recording state did not turn on");
+      await sleep(30);
+      recBtn.click();
+      if (recBtn.getAttribute("aria-pressed") !== "false") fail("record button did not toggle off");
+      if (A.recording !== false) fail("recording state did not turn off");
+    } finally {
+      HTMLAnchorElement.prototype.click = origAnchorClick;
+    }
+  }
+
+  for (const [btnId, railSel] of [["btn-toggle-sims", ".rail-left"], ["btn-toggle-controls", ".rail-right"]]) {
+    const btn = document.getElementById(btnId);
+    const rail = document.querySelector(railSel);
+    if (!btn) { fail("missing #" + btnId); continue; }
+    if (!rail) { fail("missing " + railSel); continue; }
+    const wasCollapsed = rail.classList.contains("rail-collapsed");
+    btn.click();
+    if (rail.classList.contains("rail-collapsed") === wasCollapsed) fail("#" + btnId + " did not toggle rail-collapsed on " + railSel);
+    btn.click();
+    if (rail.classList.contains("rail-collapsed") !== wasCollapsed) fail("#" + btnId + " did not restore " + railSel);
+  }
+
+  const fpsBadge = document.getElementById("fps-badge");
+  if (!fpsBadge) fail("missing #fps-badge");
+  else {
+    const hasNumericFps = await waitFor(() => /\d+(\.\d+)?/.test(fpsBadge.textContent || ""), 1500);
+    if (!hasNumericFps) fail("#fps-badge has no numeric text: " + JSON.stringify(fpsBadge.textContent));
+    else {
+      const m = (fpsBadge.textContent || "").match(/\d+(\.\d+)?/);
+      if (!m || !Number.isFinite(Number(m[0]))) fail("#fps-badge text is not numeric: " + JSON.stringify(fpsBadge.textContent));
+    }
+  }
+
   let minFont = Infinity, minTag = "";
   const small = [];
   const skipTags = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "HEAD", "META", "LINK", "OPTION", "svg", "path"]);

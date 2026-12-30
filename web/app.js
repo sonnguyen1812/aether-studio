@@ -643,20 +643,37 @@ function renderFrame() {
     const segPtr = wasm.aether_segments_ptr(), segLen = wasm.aether_segments_len();
     if (segLen > 0) {
       const segs = memoryF32(segPtr, segLen);
-      ctx.lineCap = "round";
+      const buckets = new Map();
       for (let i = 0; i + 7 < segLen; i += 8) {
-        ctx.strokeStyle = `rgba(${Math.round(segs[i + 4] * 255)},${Math.round(segs[i + 5] * 255)},${Math.round(segs[i + 6] * 255)},${segs[i + 7].toFixed(3)})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(segs[i], segs[i + 1]); ctx.lineTo(segs[i + 2], segs[i + 3]); ctx.stroke();
+        const style = `rgba(${Math.round(segs[i + 4] * 255)},${Math.round(segs[i + 5] * 255)},${Math.round(segs[i + 6] * 255)},${segs[i + 7].toFixed(3)})`;
+        let path = buckets.get(style);
+        if (!path) { path = new Path2D(); buckets.set(style, path); }
+        path.moveTo(segs[i], segs[i + 1]);
+        path.lineTo(segs[i + 2], segs[i + 3]);
+      }
+      ctx.lineCap = "round";
+      ctx.lineWidth = 1;
+      for (const [style, path] of buckets) {
+        ctx.strokeStyle = style;
+        ctx.stroke(path);
       }
     }
     const circPtr = wasm.aether_circles_ptr(), circLen = wasm.aether_circles_len();
     if (circLen > 0) {
       const circs = memoryF32(circPtr, circLen);
-      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const buckets = new Map();
       for (let i = 0; i + 6 < circLen; i += 7) {
-        ctx.fillStyle = `rgba(${Math.round(circs[i + 3] * 255)},${Math.round(circs[i + 4] * 255)},${Math.round(circs[i + 5] * 255)},${circs[i + 6].toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(circs[i], circs[i + 1], Math.max(0.5, circs[i + 2]), 0, Math.PI * 2); ctx.fill();
+        const style = `rgba(${Math.round(circs[i + 3] * 255)},${Math.round(circs[i + 4] * 255)},${Math.round(circs[i + 5] * 255)},${circs[i + 6].toFixed(3)})`;
+        let path = buckets.get(style);
+        if (!path) { path = new Path2D(); buckets.set(style, path); }
+        const r = Math.max(0.5, circs[i + 2]);
+        path.moveTo(circs[i] + r, circs[i + 1]);
+        path.arc(circs[i], circs[i + 1], r, 0, Math.PI * 2);
+      }
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (const [style, path] of buckets) {
+        ctx.fillStyle = style;
+        ctx.fill(path);
       }
       ctx.restore();
     }

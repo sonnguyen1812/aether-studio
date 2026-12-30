@@ -632,3 +632,282 @@ fn vortex_dipole_translates_conserves_momentum_and_finite_energy() {
     assert!(max_speed.is_finite() && max_speed > 0.0);
     assert_eq!(metric_f64(&sim, "Steps"), 200.0);
 }
+
+#[test]
+fn soliton_single_translates_at_kdv_speed_and_conserves_l2() {
+    use aether_core::sims::soliton::SolitonSim;
+    let mut sim = SolitonSim::new(320, 240, 42);
+    sim.apply_preset("single_soliton");
+    sim.set_param("amplitude1", ParamValue::Float(1.2));
+    sim.set_param("dispersion", ParamValue::Float(1.0));
+    sim.set_param("nonlinearity", ParamValue::Float(1.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.set_param("dt", ParamValue::Float(0.02));
+    sim.set_param("time_scale", ParamValue::Float(1.0));
+    sim.reset();
+
+    let amp0 = metric_f64(&sim, "Max Amplitude");
+    let l2_0 = metric_f64(&sim, "L2 Norm");
+    assert!(amp0 > 0.5 && l2_0 > 0.0);
+
+    let peak_col = |s: &mut SolitonSim| -> f64 {
+        let (w, h) = (320usize, 240usize);
+        let mut buf = vec![0u8; w * h * 4];
+        assert!(s.render_field(&mut buf, w as u32, h as u32, "copper"));
+        let y = h - 1;
+        let (mut best_x, mut best_lum) = (0usize, 0u32);
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            let lum = buf[o] as u32 + buf[o + 1] as u32 + buf[o + 2] as u32;
+            if lum > best_lum {
+                best_lum = lum;
+                best_x = x;
+            }
+        }
+        best_x as f64 * 64.0 / w as f64
+    };
+
+    let x0 = peak_col(&mut sim);
+    for _ in 0..100 {
+        sim.step(1.0 / 60.0);
+    }
+    let x1 = peak_col(&mut sim);
+    let t_total = 100.0 * 0.02;
+    let expected_dx = 2.0 * 1.0 * 1.0 * 1.2 * t_total;
+    let dx = x1 - x0;
+    assert!((dx - expected_dx).abs() < 0.6, "soliton moved {dx}, expected {expected_dx}");
+    let l2_1 = metric_f64(&sim, "L2 Norm");
+    let rel = (l2_1 - l2_0).abs() / l2_0;
+    assert!(l2_1.is_finite() && rel < 0.05, "L2 norm drifted: {l2_0} -> {l2_1} (rel {rel})");
+    assert_eq!(metric_f64(&sim, "Steps"), 100.0);
+}
+
+#[test]
+fn em_wave_pulse_propagates_at_c_and_slab_splits_energy() {
+    use aether_core::sims::em_wave::EmWaveSim;
+    let mut sim = EmWaveSim::new(400, 240, 42);
+    sim.apply_preset("vacuum_pulse");
+    sim.set_param("source_mode", ParamValue::Str("pulse".into()));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.set_param("slab_width", ParamValue::Float(0.0));
+    sim.set_param("dt", ParamValue::Float(0.5));
+    sim.reset();
+
+    let peak_col = |s: &mut EmWaveSim| -> f64 {
+        let (w, h) = (400usize, 240usize);
+        let mut buf = vec![0u8; w * h * 4];
+        assert!(s.render_field(&mut buf, w as u32, h as u32, "copper"));
+        let y = h - 1;
+        let (mut best_x, mut best_lum) = (0usize, 0u32);
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            let lum = buf[o] as u32 + buf[o + 1] as u32 + buf[o + 2] as u32;
+            if lum > best_lum {
+                best_lum = lum;
+                best_x = x;
+            }
+        }
+        best_x as f64 * 400.0 / w as f64
+    };
+
+    let x0 = peak_col(&mut sim);
+    for _ in 0..60 {
+        sim.step(1.0 / 60.0);
+    }
+    let x1 = peak_col(&mut sim);
+    let dx = x1 - x0;
+    let expected_dx = 60.0 * 0.5;
+    assert!((dx - expected_dx).abs() < 8.0, "EM pulse moved {dx} cells, expected {expected_dx}");
+    assert!(metric_f64(&sim, "Total Energy") > 0.0);
+
+    sim.apply_preset("dielectric_slab");
+    sim.set_param("n_dielectric", ParamValue::Float(2.0));
+    sim.set_param("slab_width", ParamValue::Float(40.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.reset();
+    for _ in 0..560 {
+        sim.step(1.0 / 60.0);
+    }
+    let refl = metric_f64(&sim, "Reflection");
+    let trans = metric_f64(&sim, "Transmission");
+    let energy = metric_f64(&sim, "Total Energy");
+    assert!(refl > 0.05 && trans > 0.05, "slab must reflect and transmit: refl={refl}, trans={trans}");
+    assert!((refl + trans - 1.0).abs() < 1e-2, "energy partition broken: refl={refl}, trans={trans}");
+    assert!(energy.is_finite() && energy > 0.0);
+}
+
+#[test]
+fn hydrogen_energy_spectrum_and_orbital_nodes() {
+    use aether_core::sims::hydrogen::HydrogenSim;
+    let mut sim = HydrogenSim::new(160, 120, 1337);
+    for n in 1..=4 {
+        sim.set_param("n", ParamValue::Int(n));
+        let expected = -13.6 / (n * n) as f64;
+        let energy = metric_f64(&sim, "Energy Eₙ");
+        assert!((energy - expected).abs() < 1e-3, "n={n}: got {energy}, expected {expected}");
+        assert!((sim.primary_metric().expect("energy primary").1 - expected).abs() < 1e-3);
+    }
+
+    let (w, h) = (160usize, 120usize);
+    let lum_at = |buf: &[u8], x: usize, y: usize| -> u32 {
+        let o = (y * w + x) * 4;
+        buf[o] as u32 + buf[o + 1] as u32 + buf[o + 2] as u32
+    };
+
+    sim.apply_preset("1s");
+    sim.set_param("resolution", ParamValue::Float(96.0));
+    let mut buf = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut buf, w as u32, h as u32, "copper"));
+    let center = lum_at(&buf, w / 2, h / 2);
+    let corner = lum_at(&buf, 4, 4);
+    assert!(center > corner + 100, "1s peak must be at origin: center={center}, corner={corner}");
+
+    sim.apply_preset("2p");
+    sim.set_param("resolution", ParamValue::Float(96.0));
+    sim.set_param("phase_mix", ParamValue::Float(0.0));
+    let mut buf = vec![0u8; w * h * 4];
+    assert!(sim.render_field(&mut buf, w as u32, h as u32, "copper"));
+    let node = lum_at(&buf, 3 * w / 4, h / 2);
+    let lobe = lum_at(&buf, w / 2, h / 2 - 6);
+    assert!(lobe > node + 80, "2p angular node missing: node={node}, lobe={lobe}");
+}
+
+#[test]
+fn brownian_free_msd_linear_and_trap_confines() {
+    use aether_core::sims::brownian::BrownianSim;
+    let make = |temp: f64, trap: f64| -> BrownianSim {
+        let mut s = BrownianSim::new(800, 600, 42);
+        s.set_param("particle_count", ParamValue::Float(200.0));
+        s.set_param("temperature", ParamValue::Float(temp));
+        s.set_param("drag", ParamValue::Float(0.6));
+        s.set_param("trap_strength", ParamValue::Float(trap));
+        s.set_param("dt", ParamValue::Float(0.01));
+        s.reset();
+        s
+    };
+
+    let mut free = make(6.0, 0.0);
+    for _ in 0..200 {
+        free.step(0.016);
+    }
+    let msd1 = metric_f64(&free, "MSD");
+    let d = metric_f64(&free, "Diffusion D");
+    assert!((d - 10.0).abs() < 1e-3, "D should equal kT/gamma = 10, got {d}");
+    let t1 = 200.0 * 0.01;
+    let expected1 = 4.0 * d * t1;
+    assert!(msd1 > expected1 * 0.65 && msd1 < expected1 * 1.35, "MSD1={msd1}, expected ~{expected1}");
+    for _ in 0..200 {
+        free.step(0.016);
+    }
+    let msd2 = metric_f64(&free, "MSD");
+    let ratio = msd2 / msd1;
+    assert!(ratio > 1.65 && ratio < 2.35, "MSD should grow linearly in time: ratio={ratio}");
+
+    let mut trapped = make(6.0, 3.0);
+    for _ in 0..600 {
+        trapped.step(0.016);
+    }
+    let trap_energy = metric_f64(&trapped, "Trap energy");
+    let r2_trapped = 2.0 * trap_energy / 3.0;
+    assert!(trap_energy.is_finite() && trap_energy >= 0.0);
+    assert!(r2_trapped < 40.0, "optical trap should confine particles: <r^2>={r2_trapped}");
+    assert!(msd2 > r2_trapped * 2.5, "trap must confine more than free diffusion: free={msd2}, trapped={r2_trapped}");
+}
+
+#[test]
+fn crystal_growth_seed_symmetry_and_anisotropy() {
+    use aether_core::sims::crystal_growth::CrystalGrowthSim;
+    let mut snow = CrystalGrowthSim::new(140, 140, 1337);
+    snow.apply_preset("snowflake");
+    assert_eq!(metric_f64(&snow, "Radius"), 0.0, "seed starts at center");
+    for _ in 0..30 {
+        snow.step(1.0 / 60.0);
+    }
+    let frac = metric_f64(&snow, "Crystal Fraction");
+    let radius = metric_f64(&snow, "Radius");
+    let tips = metric_f64(&snow, "Branches / Tips");
+    let sym = metric_f64(&snow, "Mean Symmetry");
+    assert!(frac > 0.0 && frac < 100.0, "bad crystal fraction: {frac}%");
+    assert!(radius > 1.0 && radius <= 102.0, "bad crystal radius: {radius}");
+    assert!(sym > 0.7, "snowflake must be 6-fold symmetric: {sym}");
+    assert!(tips > 6.0, "snowflake must branch into multiple tips: {tips}");
+
+    let (mut lo, mut hi) = (CrystalGrowthSim::new(140, 140, 7), CrystalGrowthSim::new(140, 140, 7));
+    for sim in [&mut lo, &mut hi] {
+        sim.set_param("symmetry", ParamValue::Str("6".into()));
+        sim.set_param("diffusion", ParamValue::Float(0.0));
+        sim.set_param("growth_rate", ParamValue::Int(60));
+        sim.set_param("attachment_prob", ParamValue::Float(0.7));
+        sim.set_param("supercooling", ParamValue::Float(1.0));
+    }
+    lo.set_param("anisotropy", ParamValue::Float(0.0));
+    hi.set_param("anisotropy", ParamValue::Float(0.95));
+    for _ in 0..30 {
+        lo.step(1.0 / 60.0);
+        hi.step(1.0 / 60.0);
+    }
+    let lo_tips = metric_f64(&lo, "Branches / Tips");
+    let hi_tips = metric_f64(&hi, "Branches / Tips");
+    assert!(hi_tips > lo_tips, "anisotropy must increase tips: hi={hi_tips}, lo={lo_tips}");
+}
+
+#[test]
+fn seismic_p_wave_propagates_at_vp_and_energy_finite() {
+    use aether_core::sims::seismic::SeismicSim;
+    let mut sim = SeismicSim::new(160, 120, 42);
+    sim.apply_preset("lamb");
+    sim.set_param("vp", ParamValue::Float(120.0));
+    sim.set_param("vs", ParamValue::Float(70.0));
+    sim.set_param("damping", ParamValue::Float(0.0));
+    sim.set_param("dt", ParamValue::Float(0.002));
+    sim.set_param("time_scale", ParamValue::Float(1.0));
+    sim.reset();
+
+    let (w, h) = (160usize, 120usize);
+    let front_radius = |s: &mut SeismicSim| -> f64 {
+        let mut buf = vec![0u8; w * h * 4];
+        assert!(s.render_field(&mut buf, w as u32, h as u32, "copper"));
+        let mut max_lum = 0u32;
+        for px in buf.chunks_exact(4) {
+            max_lum = max_lum.max(px[0] as u32 + px[1] as u32 + px[2] as u32);
+        }
+        let thresh = (max_lum / 3).max(30);
+        let (sx, sy) = (w as f64 * 0.5, 3.0);
+        let mut max_r = 0.0f64;
+        for y in 0..h {
+            for x in 0..w {
+                let o = (y * w + x) * 4;
+                let lum = buf[o] as u32 + buf[o + 1] as u32 + buf[o + 2] as u32;
+                if lum > thresh {
+                    let r = ((x as f64 - sx).powi(2) + (y as f64 - sy).powi(2)).sqrt();
+                    if r > max_r {
+                        max_r = r;
+                    }
+                }
+            }
+        }
+        max_r
+    };
+
+    for _ in 0..10 {
+        sim.step(0.016);
+    }
+    let r1 = front_radius(&mut sim);
+    assert!(r1 > 5.0, "wave should have expanded from source: r1={r1}");
+    for _ in 0..10 {
+        sim.step(0.016);
+    }
+    let r2 = front_radius(&mut sim);
+    let dr = r2 - r1;
+    let expected_dr = 120.0 * 0.16;
+    assert!((dr - expected_dr).abs() < 10.0, "P front moved {dr} cells in 0.16 s, expected ~{expected_dr}");
+    assert!(metric_f64(&sim, "P Front Radius") > 0.0);
+
+    for _ in 0..80 {
+        sim.step(1.0 / 60.0);
+    }
+    let energy = metric_f64(&sim, "Energy");
+    let max_amp = metric_f64(&sim, "Max Amplitude");
+    assert!(energy.is_finite() && energy >= 0.0 && energy < 1e3, "bad seismic energy: {energy}");
+    assert!(max_amp.is_finite() && max_amp > 0.0 && max_amp < 100.0, "bad seismic peak: {max_amp}");
+}

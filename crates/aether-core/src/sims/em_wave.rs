@@ -165,7 +165,7 @@ impl Simulation for EmWaveSim {
         let mut peak = 0.0f32; for v in &self.e { peak = peak.max(v.abs() as f32); } let scale = peak.max(0.2);
         for y in 0..kh {
             let age = ((kh - 1 - y) * HIST / kh).min(HIST - 1); let row = (self.hist_head + HIST - 1 - age) % HIST;
-            for x in 0..w { let cx = (x * NX / w).min(NX - 1); self.render_buf[y * w + x] = self.hist[row * NX + cx]; }
+            for x in 0..w { let cx = (x * NX / w).min(NX - 1); self.render_buf[y * w + x] = self.hist[row * NX + cx] / scale; }
         }
         for y in kh..h {
             let vy = (y - kh) as f32 / (h - kh).max(1) as f32;
@@ -174,10 +174,10 @@ impl Simulation for EmWaveSim {
                 let ev = self.e[cx] as f32; let bv = if cx < NX - 1 { self.b[cx] as f32 } else { 0.0 };
                 let wave = (ev + 0.5 * bv) / scale;
                 let band = if cx >= sa && cx < sb { 0.35 + 0.25 * (vy - 0.5).abs() } else { 0.0 };
-                self.render_buf[y * w + x] = wave * 1.2 + band;
+                self.render_buf[y * w + x] = wave + band;
             }
         }
-        write_field(&self.render_buf, w, h, out, colormap, -scale * 1.4, scale * 1.4);
+        write_field(&self.render_buf, w, h, out, colormap, -1.6, 1.6);
         true
     }
 }
